@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generatedAt": "2026-11-27T05:25:59.435Z",
+  "generatedAt": "2026-11-29T03:05:42.288Z",
   "truncated": false,
   "counts": {
     "published": 20
@@ -10,7 +10,7 @@
       "id": "2093e4fc-ac8c-4296-a1b5-deececee6a72",
       "name": "Electron | Night Owls Never Sleep (StriX Launch 14)",
       "net": "2026-11-27T00:15:00Z",
-      "lastUpdated": "2026-11-27T04:48:55Z",
+      "lastUpdated": "2026-11-29T02:55:40Z",
       "missionName": "Night Owls Never Sleep (StriX Launch 14)",
       "missionType": "Earth Science",
       "program": "",
