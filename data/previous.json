@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generatedAt": "2026-12-04T19:13:07.831Z",
+  "generatedAt": "2026-12-05T10:52:41.102Z",
   "truncated": false,
   "counts": {
     "published": 20
@@ -10,7 +10,7 @@
       "id": "8bf5f61e-a7e1-41e6-aede-7b87e4beebab",
       "name": "Falcon 9 Block 5 | CHORUS",
       "net": "2026-12-04T12:55:00Z",
-      "lastUpdated": "2026-12-04T18:58:58Z",
+      "lastUpdated": "2026-12-05T02:48:27Z",
       "missionName": "CHORUS",
       "missionType": "Earth Science",
       "program": "",
