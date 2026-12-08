@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generatedAt": "2026-12-08T08:17:32.553Z",
+  "generatedAt": "2026-12-08T20:56:01.370Z",
   "truncated": false,
   "counts": {
     "published": 20
@@ -295,7 +295,7 @@
       "id": "d74afbc7-0de5-491c-be05-4e9c31f736ac",
       "name": "Falcon 9 Block 5 | Cygnus CRS-2 NG-25 (S.S. James “Jim” A. Lovell)",
       "net": "2026-11-29T15:47:23Z",
-      "lastUpdated": "2026-12-07T15:08:39Z",
+      "lastUpdated": "2026-12-08T15:05:42Z",
       "missionName": "Cygnus CRS-2 NG-25 (S.S. James “Jim” A. Lovell)",
       "missionType": "Resupply",
       "program": "Commercial Resupply Services",
