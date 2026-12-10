@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generatedAt": "2026-12-09T21:18:55.975Z",
+  "generatedAt": "2026-12-10T09:59:25.189Z",
   "truncated": false,
   "counts": {
     "providers": 304,
@@ -24,7 +24,7 @@
       "id": "8fca9e92-5fe8-405e-8713-a4c9ccff9c95",
       "name": "Falcon 9 Block 5 | NROL-53",
       "net": "2026-12-10T14:00:00Z",
-      "lastUpdated": "2026-12-08T23:57:29Z",
+      "lastUpdated": "2026-12-10T06:02:30Z",
       "missionName": "NROL-53",
       "missionType": "Government/Top Secret",
       "program": "",
@@ -124,7 +124,7 @@
       "id": "204d06d4-dc38-4551-9f8b-129db30504c5",
       "name": "Falcon 9 Block 5 | USSF-321",
       "net": "2026-12-13T00:20:00Z",
-      "lastUpdated": "2026-12-08T20:17:20Z",
+      "lastUpdated": "2026-12-10T06:02:31Z",
       "missionName": "USSF-321",
       "missionType": "Government/Top Secret",
       "program": "",
