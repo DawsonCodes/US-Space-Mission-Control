@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generatedAt": "2026-12-11T20:11:40.866Z",
+  "generatedAt": "2026-12-12T10:35:32.412Z",
   "truncated": false,
   "counts": {
     "published": 20
@@ -10,7 +10,7 @@
       "id": "8fca9e92-5fe8-405e-8713-a4c9ccff9c95",
       "name": "Falcon 9 Block 5 | NROL-53",
       "net": "2026-12-11T14:00:00Z",
-      "lastUpdated": "2026-12-11T15:41:41Z",
+      "lastUpdated": "2026-12-12T00:00:45Z",
       "missionName": "NROL-53",
       "missionType": "Government/Top Secret",
       "program": "",
