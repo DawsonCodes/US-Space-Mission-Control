@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generatedAt": "2026-12-16T21:12:35.794Z",
+  "generatedAt": "2026-12-17T01:48:43.653Z",
   "truncated": false,
   "counts": {
     "published": 20
@@ -9,17 +9,17 @@
     {
       "id": "04522dea-1450-48f5-bc9d-2d7f1e637f9b",
       "name": "HASTE | Blizzard",
-      "net": "2026-12-16T20:40:00Z",
-      "lastUpdated": "2026-12-16T21:11:13Z",
+      "net": "2026-12-16T20:39:00Z",
+      "lastUpdated": "2026-12-16T21:46:45Z",
       "missionName": "Blizzard",
       "missionType": "Government/Top Secret",
       "program": "",
       "details": "Sub-orbital launch under Rocket Lab’s Hypersonic Accelerator Suborbital Test Electron (HASTE) program, details TBD.",
-      "statusName": "Launch in Flight",
-      "statusId": 6,
-      "statusAbbrev": "In Flight",
+      "statusName": "Payload Deployed",
+      "statusId": 9,
+      "statusAbbrev": "Deployed",
       "netPrecision": "Minute",
-      "failReason": "The launch vehicle has lifted off from the launchpad.",
+      "failReason": "Deployment of the payload(s) has been confirmed.",
       "probability": null,
       "provider": "Rocket Lab",
       "providerName": "Rocket Lab",
