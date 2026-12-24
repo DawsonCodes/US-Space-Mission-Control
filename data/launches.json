@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generatedAt": "2026-12-23T21:38:20.771Z",
+  "generatedAt": "2026-12-24T01:58:39.711Z",
   "truncated": false,
   "counts": {
     "providers": 298,
@@ -23,8 +23,8 @@
     {
       "id": "3cdb9dee-b5cb-406c-bbd1-06a219930fb7",
       "name": "Falcon 9 Block 5 | Starlink Group 15-21",
-      "net": "2026-12-23T22:49:25Z",
-      "lastUpdated": "2026-12-23T21:08:21Z",
+      "net": "2026-12-24T19:47:00Z",
+      "lastUpdated": "2026-12-24T00:17:43Z",
       "missionName": "Starlink Group 15-21",
       "missionType": "Communications",
       "program": "Starlink",
@@ -32,7 +32,7 @@
       "statusName": "Go for Launch",
       "statusId": 1,
       "statusAbbrev": "Go",
-      "netPrecision": "Second",
+      "netPrecision": "Minute",
       "failReason": "Current T-0 confirmed by official or reliable sources.",
       "probability": null,
       "provider": "SpaceX",
@@ -65,7 +65,7 @@
       "rocketImage": "",
       "providerImage": "",
       "imageCredit": "SpaceX",
-      "webcast": "https://www.youtube.com/watch?v=z9uME3O2xHk",
+      "webcast": "",
       "official": "https://www.spacex.com/launches/sl-15-21",
       "wikipedia": "https://en.wikipedia.org/wiki/Vandenberg_Space_Launch_Complex_4#SLC-4E",
       "upcoming": true

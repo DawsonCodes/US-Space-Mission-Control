@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generatedAt": "2026-12-23T16:42:52.337Z",
+  "generatedAt": "2026-12-24T01:58:39.711Z",
   "truncated": false,
   "counts": {
     "published": 20
@@ -10,7 +10,7 @@
       "id": "599ba2df-7483-4b2f-a083-2b5ddc06e069",
       "name": "Electron | LOX'd & Loaded (LOXSAT 1)",
       "net": "2026-12-23T05:16:00Z",
-      "lastUpdated": "2026-12-23T06:46:06Z",
+      "lastUpdated": "2026-12-23T23:38:57Z",
       "missionName": "LOX'd & Loaded (LOXSAT 1)",
       "missionType": "Technology",
       "program": "",
@@ -83,7 +83,7 @@
       "id": "82873f6f-dc68-46bd-a3cb-456a3871ed27",
       "name": "Starship | Starlink Group 31-3 (Starship Flight 16)",
       "net": "2026-12-21T21:13:57Z",
-      "lastUpdated": "2026-12-23T14:50:41Z",
+      "lastUpdated": "2026-12-23T23:33:40Z",
       "missionName": "Starlink Group 31-3 (Starship Flight 16)",
       "missionType": "Communications",
       "program": "SpaceX Starship",
