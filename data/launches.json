@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generatedAt": "2026-12-24T08:58:41.189Z",
+  "generatedAt": "2026-12-24T16:36:47.394Z",
   "truncated": false,
   "counts": {
     "providers": 298,
@@ -117,7 +117,7 @@
       "id": "0825dab9-0f0f-4855-818e-3e88038d5799",
       "name": "Falcon 9 Block 5 | USSF-494",
       "net": "2026-12-28T01:48:00Z",
-      "lastUpdated": "2026-12-19T23:48:02Z",
+      "lastUpdated": "2026-12-24T14:30:12Z",
       "missionName": "USSF-494",
       "missionType": "Government/Top Secret",
       "program": "",
@@ -158,7 +158,7 @@
       "rocketImage": "",
       "providerImage": "",
       "imageCredit": "SpaceX",
-      "webcast": "https://www.youtube.com/watch?v=V8VS5QP2HAQ",
+      "webcast": "https://www.youtube.com/watch?v=uIQvVStUl_k",
       "official": "https://www.spacex.com/launches/ussf494",
       "wikipedia": "https://en.wikipedia.org/wiki/Vandenberg_Space_Launch_Complex_4#SLC-4E",
       "upcoming": true
@@ -167,7 +167,7 @@
       "id": "935c53f8-218c-425f-9644-6d083e9aa2fc",
       "name": "Falcon 9 Block 5 | Starlink Group 15-19",
       "net": "2026-12-30T18:21:00Z",
-      "lastUpdated": "2026-12-20T17:22:33Z",
+      "lastUpdated": "2026-12-24T16:35:37Z",
       "missionName": "Starlink Group 15-19",
       "missionType": "Communications",
       "program": "Starlink",
@@ -208,7 +208,7 @@
       "rocketImage": "",
       "providerImage": "",
       "imageCredit": "SpaceX",
-      "webcast": "https://www.youtube.com/watch?v=sS0NXLyR0k4",
+      "webcast": "https://www.youtube.com/watch?v=MZD8P9Wz-BY",
       "official": "https://www.spacex.com/launches/sl-15-19",
       "wikipedia": "https://en.wikipedia.org/wiki/Vandenberg_Space_Launch_Complex_4#SLC-4E",
       "upcoming": true
