@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generatedAt": "2026-12-25T09:10:21.741Z",
+  "generatedAt": "2026-12-25T21:39:40.838Z",
   "truncated": false,
   "counts": {
     "providers": 298,
@@ -23,8 +23,8 @@
     {
       "id": "3cdb9dee-b5cb-406c-bbd1-06a219930fb7",
       "name": "Falcon 9 Block 5 | Starlink Group 15-21",
-      "net": "2026-12-26T19:18:00Z",
-      "lastUpdated": "2026-12-25T06:50:18Z",
+      "net": "2026-12-26T20:00:00Z",
+      "lastUpdated": "2026-12-25T20:56:31Z",
       "missionName": "Starlink Group 15-21",
       "missionType": "Communications",
       "program": "Starlink",
@@ -32,7 +32,7 @@
       "statusName": "Go for Launch",
       "statusId": 1,
       "statusAbbrev": "Go",
-      "netPrecision": "Minute",
+      "netPrecision": "Second",
       "failReason": "Current T-0 confirmed by official or reliable sources.",
       "probability": null,
       "provider": "SpaceX",
