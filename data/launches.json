@@ -1,11 +1,11 @@
 {
   "schema": 1,
-  "generatedAt": "2026-12-26T19:45:20.512Z",
+  "generatedAt": "2026-12-26T23:08:39.639Z",
   "truncated": false,
   "counts": {
-    "providers": 298,
+    "providers": 297,
     "nasa": 20,
-    "published": 304
+    "published": 303
   },
   "apiUsage": {
     "requests": 5,
@@ -20,56 +20,6 @@
     "runBudget": 7
   },
   "launches": [
-    {
-      "id": "3cdb9dee-b5cb-406c-bbd1-06a219930fb7",
-      "name": "Falcon 9 Block 5 | Starlink Group 15-21",
-      "net": "2026-12-26T21:14:27Z",
-      "lastUpdated": "2026-12-26T19:20:12Z",
-      "missionName": "Starlink Group 15-21",
-      "missionType": "Communications",
-      "program": "Starlink",
-      "details": "A batch of 27 satellites for the Starlink mega-constellation - SpaceX's project for space-based Internet communication system.",
-      "statusName": "Go for Launch",
-      "statusId": 1,
-      "statusAbbrev": "Go",
-      "netPrecision": "Second",
-      "failReason": "Current T-0 confirmed by official or reliable sources.",
-      "probability": null,
-      "provider": "SpaceX",
-      "providerName": "SpaceX",
-      "providerId": 121,
-      "providerType": "Commercial",
-      "agencies": [
-        {
-          "id": 121,
-          "name": "SpaceX",
-          "type": "Commercial",
-          "abbrev": "SpX"
-        }
-      ],
-      "rocket": "Falcon 9 Block 5",
-      "rocketFamily": "Falcon",
-      "orbitName": "Low Earth Orbit",
-      "orbitAbbrev": "LEO",
-      "padName": "Space Launch Complex 4E",
-      "location": "Vandenberg SFB, CA, USA",
-      "padLat": 34.632,
-      "padLon": -120.611,
-      "tzId": "America/Los_Angeles",
-      "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon2520925_image_20221009234147.png",
-      "missionImage": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon2520925_image_20221009234147.png",
-      "missionThumb": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/255bauto255d__image_thumbnail_20240305192320.png",
-      "patchImage": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/mission_patch_images/space2520x252_mission_patch_20221011205756.png",
-      "padImage": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon2520925_image_20231223073520.jpeg",
-      "programImage": "",
-      "rocketImage": "",
-      "providerImage": "",
-      "imageCredit": "SpaceX",
-      "webcast": "https://www.youtube.com/watch?v=usLQWdGPMII",
-      "official": "https://www.spacex.com/launches/sl-15-21",
-      "wikipedia": "https://en.wikipedia.org/wiki/Vandenberg_Space_Launch_Complex_4#SLC-4E",
-      "upcoming": true
-    },
     {
       "id": "5aa3575e-f3ff-48ec-969f-e7e4c669f866",
       "name": "Electron | BlackSky Gen-3 7",
@@ -117,7 +67,7 @@
       "id": "0825dab9-0f0f-4855-818e-3e88038d5799",
       "name": "Falcon 9 Block 5 | USSF-494",
       "net": "2026-12-30T01:20:00Z",
-      "lastUpdated": "2026-12-25T06:57:23Z",
+      "lastUpdated": "2026-12-26T22:23:57Z",
       "missionName": "USSF-494",
       "missionType": "Government/Top Secret",
       "program": "",
@@ -167,7 +117,7 @@
       "id": "935c53f8-218c-425f-9644-6d083e9aa2fc",
       "name": "Falcon 9 Block 5 | Starlink Group 15-19",
       "net": "2027-01-02T17:38:00Z",
-      "lastUpdated": "2026-12-25T06:57:23Z",
+      "lastUpdated": "2026-12-26T22:24:12Z",
       "missionName": "Starlink Group 15-19",
       "missionType": "Communications",
       "program": "Starlink",
