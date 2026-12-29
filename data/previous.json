@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generatedAt": "2026-12-28T20:09:45.010Z",
+  "generatedAt": "2026-12-29T03:02:53.402Z",
   "truncated": false,
   "counts": {
     "published": 20
@@ -448,11 +448,11 @@
       "id": "04522dea-1450-48f5-bc9d-2d7f1e637f9b",
       "name": "HASTE | Blizzard",
       "net": "2026-12-16T20:39:00Z",
-      "lastUpdated": "2026-12-18T17:20:49Z",
+      "lastUpdated": "2026-12-29T01:17:34Z",
       "missionName": "Blizzard",
       "missionType": "Government/Top Secret",
       "program": "",
-      "details": "Sub-orbital launch under Rocket Lab’s Hypersonic Accelerator Suborbital Test Electron (HASTE) program, details TBD.",
+      "details": "Sub-orbital launch under Rocket Lab’s Hypersonic Accelerator Suborbital Test Electron (HASTE) program. This launch was the first HASTE launch conducted for the U.S. Space Force’s Space Systems Command’s System Delta 80's Rocket Systems Launch Program (RSLP) in support of missile defense.",
       "statusName": "Launch Successful",
       "statusId": 3,
       "statusAbbrev": "Success",
