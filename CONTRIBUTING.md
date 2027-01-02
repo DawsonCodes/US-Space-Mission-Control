@@ -71,6 +71,7 @@ phone, tablet and desktop widths.
 | `js/launch-path.js`, `js/launch-watch.js` | The estimated path of a rocket, and when one may be shown |
 | `js/places.js` | The country or sea below a satellite |
 | `js/clouds.js` | Tells clouds from cold ground in the live cloud map |
+| `js/download.js` | Downloads that start again when they hang |
 | `js/providers.js` | Provider names, home countries and colors |
 | `js/motion.js` | Movement between renders. See [ANIMATIONS.md](ANIMATIONS.md) |
 | `js/config.js` | Addresses, limits and timings |

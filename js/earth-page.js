@@ -15,6 +15,7 @@ import { camera, clamp, dragged, FARTHEST, flight, groundAt, isHidden, mix, MOST
 import { setupControls } from "./globe-controls.js";
 import { coordinates, placeName, unpackCountries } from "./places.js";
 import { clearSky, SKY_HEIGHT, SKY_WIDTH } from "./clouds.js";
+import { download, downloadJson } from "./download.js";
 import { flightAt, flightLine, flightPlan, flightStage, FLIGHT_SECONDS, ORBIT_AT } from "./launch-path.js";
 import { askStatus, canDraw, isFlyingNow, launchNow, launchSites, launchState, nextLaunches, recentLaunches, WATCH_MS } from "./launch-watch.js";
 import { groupRows, launchCard, launchColor, launchRows, launchWhen, miles, missionClock, mph, popularRow, satelliteCard, searchRows, shortName, shortTime } from "./earth-panels.js";
@@ -87,12 +88,15 @@ const clockFormat = new Intl.DateTimeFormat("en-US", { month: "short", day: "num
 const shortFormat = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", second: "2-digit" });
 const dayFormat = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 const yearFormat = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+// All a phone has room for next to the speeds.
+const dateFormat = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
 let clockText = "";
 
 function drawTime(changed = false) {
   const time = moment();
   const near = Math.abs(time - Date.now());
-  const format = near > 300 * DAY ? yearFormat : !narrow() ? clockFormat : near < 20 * HOUR ? shortFormat : dayFormat;
+  const old = near > 300 * DAY;
+  const format = !narrow() ? (old ? yearFormat : clockFormat) : near < 20 * HOUR ? shortFormat : old || window.innerWidth < 425 ? dateFormat : dayFormat;
   const text = format.format(time);
   if (text !== clockText) {
     clockText = text;
@@ -598,8 +602,8 @@ function drawFacts(time) {
     const at = toPlace(toEarthFixed(p, earthAngle(time)));
     set('[data-live="height"]', miles(at.height));
     set('[data-live="speed"]', mph(Math.hypot(p.vx, p.vy, p.vz)));
-    const name = placeName(countries, at.lat, at.lon);
-    set('[data-live="over"]', `${name[0].toUpperCase()}${name.slice(1)}`);
+    const name = countries ? placeName(countries, at.lat, at.lon) : "";
+    set('[data-live="over"]', name.slice(0, 1).toUpperCase() + name.slice(1));
     set('[data-live="at"]', coordinates(at.lat, at.lon));
   } else if (selected?.launch) {
     const { launch } = selected;
@@ -708,7 +712,7 @@ async function watchLaunch() {
   if (t < -6 * MINUTE || launch.statusId === 4) return;
   asked = now;
   try {
-    const news = await askStatus(launch.id);
+    const news = await askStatus(launch.id, { signal: AbortSignal.timeout?.(15000) });
     const changed = news.statusId !== launch.statusId;
     Object.assign(launch, news);
     drawLaunches();
@@ -941,17 +945,8 @@ function setupCamera() {
 
 let ready = false;
 
-const json = async (path) => {
-  const response = await fetch(path, { cache: "no-cache" });
-  if (!response.ok) throw new Error(`${path}: ${response.status}`);
-  return response.json();
-};
-
-async function picture(path) {
-  const response = await fetch(path);
-  if (!response.ok) throw new Error(`${path}: ${response.status}`);
-  return createImageBitmap(await response.blob(), { colorSpaceConversion: "none", premultiplyAlpha: "none" });
-}
+const json = downloadJson;
+const picture = async (path) => createImageBitmap(await download(path), { colorSpaceConversion: "none", premultiplyAlpha: "none" });
 
 // The maps come in three sizes. The small one is on screen first, the middle one
 // follows, and the large one only when somebody zooms in on a machine that can hold it.
@@ -981,7 +976,7 @@ function upgradeTextures() {
 }
 
 async function loadClouds() {
-  const when = await fetch(`${CLOUDS}/clouds-captured-datetime.txt`, { cache: "no-cache" }).then((r) => (r.ok ? r.text() : ""));
+  const when = await download(`${CLOUDS}/clouds-captured-datetime.txt`, { cache: "no-cache" }).then((file) => file.text());
   const taken = Date.parse(when.trim());
   if (!(Date.now() - taken < CLOUDS_FRESH_MS)) return;
   const image = await picture(`${CLOUDS}/${narrow() ? "2048x1024" : "4096x2048"}/clouds.jpg`);
@@ -1033,20 +1028,29 @@ async function loadRecent() {
   wake();
 }
 
-// A link can name a satellite, or a launch from any year.
-async function openLink() {
+// A link can name a satellite, or a launch from any year. It waits only for the file the
+// answer is in, and gives way when something has been picked by then.
+async function openLink(files) {
   const params = new URLSearchParams(window.location.search);
   const sat = Number(params.get("sat"));
   const id = params.get("launch");
-  if (sat) pickSatellite(sat, { fly: true });
+  if (sat) {
+    await files.main;
+    if (!byId.has(sat)) await files.networks;
+    if (!selected) pickSatellite(sat, { fly: true });
+  }
   if (!id) return;
-  let launch = findLaunch(id);
   const year = /^\d{4}$/.test(params.get("year") || "") ? params.get("year") : "";
+  await files.launches;
+  let launch = findLaunch(id);
   if (!launch && year) {
     launch = (await yearFile(year)).find((l) => launchKey(l) === launchKey({ id }));
     extra = launch || null;
+  } else if (!launch) {
+    await files.recent;
+    launch = findLaunch(id);
   }
-  if (!launch || !Number.isFinite(launch.padLat)) return;
+  if (!launch || selected || !Number.isFinite(launch.padLat)) return;
   pickLaunch(launch, { year: extra ? year : "" });
 }
 
@@ -1062,8 +1066,13 @@ async function load() {
   // going by the time zone.
   const lon = clamp(-new Date().getTimezoneOffset() / 4, -180, 180);
   cam = camera({ lat: 22, lon, range: wholeRange() });
-  const first = [loadMaps(2048), json("assets/earth/stars.json").then(globe.setStars), json("assets/earth/borders.json").then((file) => lines.borders.set(unpackBorders(file)))];
-  await Promise.all(first);
+  const quietly = (work) => work.catch((error) => console.warn("[Earth]", error));
+  const details = [
+    quietly(json("assets/earth/stars.json").then(globe.setStars)),
+    quietly(json("assets/earth/borders.json").then((file) => lines.borders.set(unpackBorders(file))))
+  ];
+  // Only the map is needed to show the globe.
+  await loadMaps(2048);
   ready = true;
   if (!still) {
     const to = cam;
@@ -1072,23 +1081,26 @@ async function load() {
   }
   start();
 
-  const rest = [
-    json("data/satellites/main.json").then(addSatellites),
-    json("assets/earth/countries.json").then((file) => { countries = unpackCountries(file); }),
-    loadLaunches(),
-    loadRecent()
-  ];
-  await Promise.allSettled(rest);
-  await json("data/satellites/networks.json").then(addSatellites).catch(() => {});
+  // Nothing below waits for more than it uses, so one missing file costs one feature.
+  const main = quietly(json("data/satellites/main.json").then(addSatellites));
+  const files = {
+    main,
+    networks: main.then(() => quietly(json("data/satellites/networks.json").then(addSatellites))),
+    launches: quietly(loadLaunches()),
+    recent: quietly(loadRecent())
+  };
+  details.push(quietly(json("assets/earth/countries.json").then((file) => { countries = unpackCountries(file); })));
+  const link = quietly(openLink(files));
+  const live = Promise.all([files.launches, link]).then(watchLaunch).then(() => {
+    // Opened while a rocket is on its way up: that is the thing to see.
+    const flying = launches.find((l) => isFlyingNow(l, Date.now()));
+    if (flying && !selected) pickLaunch(flying);
+  });
+  files.networks.then(loadClouds).catch(() => {});
+  await Promise.all([...details, ...Object.values(files), link, live]);
   if (!satellites.length) els.popular.innerHTML = `<p class="panel-meta">The satellites didn't load. Reload the page to try again.</p>`;
   if (!launches.length) els.launchList.innerHTML = `<p class="panel-meta">The launches didn't load. Reload the page to try again.</p>`;
-  await openLink().catch(() => {});
-  await watchLaunch();
-  // Opened while a rocket is on its way up: that is the thing to see.
-  const live = launches.find((l) => isFlyingNow(l, Date.now()));
-  if (live && !selected) pickLaunch(live);
   els.stage.dataset.ready = "true";
-  loadClouds().catch(() => {});
 }
 
 function init() {
