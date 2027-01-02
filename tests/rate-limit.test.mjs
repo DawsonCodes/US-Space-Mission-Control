@@ -37,11 +37,9 @@ globalThis.localStorage = {
 globalThis.sessionStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 globalThis.window = { matchMedia: () => ({ matches: false }), requestAnimationFrame: () => 0 };
 
-const { fetchLiveLaunches, fetchPreviousLaunches, rateLimitedUntil, clearRateLimit } =
+const { fetchLiveLaunches, rateLimitedUntil, clearRateLimit } =
   await import("../js/api.js");
 const { STORAGE_KEYS, RATE_LIMIT_COOLDOWN_MS } = await import("../js/config.js");
-const { writePreviousStore } = await import("../js/previous-store.js");
-const { buildPreviousContent } = await import("../js/render.js");
 
 const raw = (id) => ({
   id, name: `Mission ${id}`, net: "2026-09-01T00:00:00Z",
@@ -115,38 +113,6 @@ await check("clearing the cooldown lets requests through again", async () => {
   assert.ok(rateLimitedUntil() > Date.now());
   clearRateLimit();
   assert.equal(rateLimitedUntil(), 0);
-});
-
-await check("a stored previous window is served instead of an error when a refresh is refused", async () => {
-  reset("429");
-  writePreviousStore([{ id: "p1", name: "Stored launch", net: "2026-01-01T00:00:00Z" }], Date.now() - 60 * 60 * 1000);
-
-  // The stored window is stale, so a refresh is attempted, refused, and the
-  // window is shown anyway rather than replaced with an error.
-  const launches = await fetchPreviousLaunches({ force: true });
-  assert.equal(launches.length, 1);
-  assert.equal(launches[0].id, "p1");
-  assert.equal(requests, 1);
-
-  // Now cooling down: a second open must not spend another request.
-  const again = await fetchPreviousLaunches({ force: true });
-  assert.equal(again[0].id, "p1");
-  assert.equal(requests, 1, "no further request was sent while cooling down");
-});
-
-await check("with nothing stored, the previous panel reports the rate limit", async () => {
-  reset("429");
-  const error = await fetchPreviousLaunches({ force: true }).then(() => null, (e) => e);
-  assert.ok(error?.rateLimited);
-});
-
-await check("the retry button is withheld when retrying cannot help", () => {
-  const limited = buildPreviousContent([], { state: "error", message: "Rate limited.", retry: false });
-  assert.ok(!/data-previous-retry/.test(limited));
-  assert.match(limited, /Rate limited\./);
-
-  const transient = buildPreviousContent([], { state: "error", message: "Busy." });
-  assert.match(transient, /data-previous-retry/);
 });
 
 await check("an extra page failing does not lose the page already fetched", async () => {

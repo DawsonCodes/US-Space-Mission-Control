@@ -673,18 +673,6 @@ input:focus-visible {
 }
 
 /* Indicators ------------------------------------------------------------- */
-.pill-indicator {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background-color: rgba(255, 255, 255, 0.04);
-  color: var(--muted);
-  font-size: 0.82rem;
-}
-
 /* Next-launch spotlight -------------------------------------------------- */
 .next-launch-card {
   position: relative;
@@ -921,13 +909,11 @@ input:focus-visible {
    arrive as inline --accent-1..3 custom properties pointing at the live :root
    org tokens, so customizing a colour restyles every stripe instantly. */
 .launch-card[data-accent],
-.previous-item[data-accent],
 .saved-card[data-accent] {
   --card-accent: var(--accent-1, var(--accent));
 }
 
 .launch-card[data-accent]::before,
-.previous-item[data-accent]::before,
 .saved-card[data-accent]::before {
   content: "";
   position: absolute;
@@ -949,9 +935,8 @@ input:focus-visible {
    These selectors must carry at least the specificity of the solid-colour rule
    above, or the single-colour background wins and the split never renders. */
 .launch-card[data-accent-bands="2"]::before,
-.previous-item[data-accent-bands="2"]::before,
 .saved-card[data-accent-bands="2"]::before,
-.previous-detail-head[data-accent-bands="2"]::before {
+.past-head[data-accent-bands="2"]::before {
   /* A dark hairline at the midpoint. The bands are exactly equal, but NASA's
      rose is far brighter than any provider colour on this background, so
      without a divider it visually bleeds and reads as if it owns more than
@@ -965,9 +950,8 @@ input:focus-visible {
 }
 
 .launch-card[data-accent-bands="3"]::before,
-.previous-item[data-accent-bands="3"]::before,
 .saved-card[data-accent-bands="3"]::before,
-.previous-detail-head[data-accent-bands="3"]::before {
+.past-head[data-accent-bands="3"]::before {
   background: linear-gradient(
     180deg,
     var(--accent-1) 0 33.34%,
@@ -1363,10 +1347,9 @@ input:focus-visible {
   box-shadow: 0 0 0 4px var(--focus-ring-glow);
 }
 
-/* Saved state: neutral ☆ Save → green ★ Saved (star baked into the label). */
+/* Saved. The green is a layer of its own, so it can spread from the star. */
 .favorite-btn.is-active {
   border-color: rgba(98, 215, 163, 0.5);
-  background-color: rgba(98, 215, 163, 0.16);
   color: #d6ffe9;
 }
 
@@ -1485,17 +1468,6 @@ input:focus-visible {
 .overlay.is-opening :is(.details-content > *, .saved-card):nth-child(4) { animation-delay: 170ms; }
 .overlay.is-opening :is(.details-content > *, .saved-card):nth-child(n + 5) { animation-delay: 210ms; }
 
-/* ANIM-38. Into a launch from the list, and back out of it. */
-.details-content.is-forward > * { animation: stepForward 360ms var(--ease-out) backwards; }
-.details-content.is-back > * { animation: stepBack 360ms var(--ease-out) backwards; }
-
-@keyframes stepForward {
-  from { opacity: 0; transform: translateX(28px); }
-}
-@keyframes stepBack {
-  from { opacity: 0; transform: translateX(-28px); }
-}
-
 .overlay-head {
   display: flex;
   justify-content: space-between;
@@ -1540,8 +1512,7 @@ input:focus-visible {
   font-size: 1rem;
   transition:
     background-color var(--motion-normal) var(--ease-standard),
-    border-color var(--motion-normal) var(--ease-standard),
-    transform var(--motion-fast) var(--ease-spring);
+    border-color var(--motion-normal) var(--ease-standard);
 }
 
 .icon-btn:hover {
@@ -1549,11 +1520,7 @@ input:focus-visible {
   border-color: var(--line-strong);
 }
 
-/* The × turns a quarter as the pointer reaches it. */
-@media (hover: hover) {
-  .icon-btn:hover { transform: rotate(90deg); }
-}
-.icon-btn:active { transform: rotate(90deg) scale(0.92); }
+.icon-btn:active { background-color: var(--btn-bg-active); }
 
 .icon-btn:focus-visible {
   outline: none;
@@ -2178,59 +2145,6 @@ input:focus-visible {
   .debug-toggle.is-active { border-color: rgba(255, 209, 102, 0.55); }
 }
 
-/* Rolling refresh window -------------------------------------------------
-   Replaces the old Refresh button. Updating is automatic, so this is a
-   readout, not a control: no pointer cursor, no hover state, nothing to press. */
-.refresh-window {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 9px 14px;
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--line);
-  background-color: rgba(255, 255, 255, 0.03);
-  color: var(--muted);
-  font-size: 0.82rem;
-  line-height: 1.2;
-  min-width: 0;
-}
-
-.refresh-window-text { overflow-wrap: anywhere; }
-
-.refresh-window-dot {
-  flex: none;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background-color: var(--success);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--success) 18%, transparent);
-}
-
-.refresh-window[data-state="checking"] .refresh-window-dot {
-  background-color: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
-  animation: refreshPulse 1.4s var(--ease-standard) infinite;
-}
-
-.refresh-window[data-state="paused"] .refresh-window-dot {
-  background-color: var(--warning);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--warning) 18%, transparent);
-}
-
-/* ANIM-30 — the dot breathes only while a check is actually in flight. */
-@keyframes refreshPulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.35; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .refresh-window[data-state="checking"] .refresh-window-dot { animation: none; }
-}
-
-@supports not (color: color-mix(in srgb, red 50%, blue)) {
-  .refresh-window-dot { box-shadow: none; }
-}
-
 /* More menu (native <details> disclosure) -------------------------------- */
 .more-menu {
   position: relative;
@@ -2250,7 +2164,7 @@ input:focus-visible {
   position: absolute;
   z-index: 60;
   top: calc(100% + 8px);
-  left: 0;
+  right: 0;
   min-width: 200px;
   max-width: calc(100vw - 48px);
   display: flex;
@@ -2261,13 +2175,14 @@ input:focus-visible {
   border: 1px solid var(--line);
   background: #1a1d24;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
-  transform-origin: top left;
+  transform-origin: top right;
   animation: menuIn 240ms var(--ease-out);
 }
 
 .more-menu-item {
   cursor: pointer;
   text-align: left;
+  text-decoration: none;
   border-radius: 10px;
   background-color: transparent;
   color: var(--text);
@@ -2286,14 +2201,6 @@ input:focus-visible {
   box-shadow: inset 0 0 0 1px var(--focus-ring);
 }
 
-/* Flip the menu above the button when vertical space is constrained
-   (e.g. mobile landscape) so it never extends past the viewport bottom. */
-@media (max-height: 480px) {
-  .more-menu-list {
-    top: auto;
-    bottom: calc(100% + 8px);
-  }
-}
 
 /* Mission overview ------------------------------------------------------- */
 .overview {
@@ -2841,19 +2748,6 @@ button.directory-country { cursor: pointer; }
   line-height: 1.3;
 }
 
-.fresh-line {
-  position: absolute;
-  inset: auto 0 0;
-  height: 2px;
-  background-color: color-mix(in srgb, var(--accent) 18%, transparent);
-}
-
-.fresh-line > span {
-  display: block;
-  height: 100%;
-  background-color: var(--accent);
-  transform-origin: left;
-}
 
 .about-figures {
   display: grid;
@@ -3047,11 +2941,6 @@ button.directory-country { cursor: pointer; }
 /* ANIM-12. The bars draw themselves from the left as the panel opens. */
 .overlay.is-opening .budget-fill,
 .overlay.is-opening .date-scale > span,
-.overlay.is-opening .fresh-line { transform-origin: left; animation: barGrow 700ms var(--ease-out) 180ms backwards; }
-
-@keyframes barGrow {
-  from { transform: scaleX(0); }
-}
 
 .about-notes li {
   position: relative;
@@ -3701,79 +3590,93 @@ html.is-booting .boot[hidden] { display: grid; }
 .insights-body.is-revealing .insight-chip:nth-child(5)  { animation-delay: 120ms; }
 .insights-body.is-revealing .insight-chip:nth-child(n + 6) { animation-delay: 150ms; }
 
-/* ANIM-16. Saving: the star pops, a ring opens around it, confetti flies out. */
+/* ANIM-16. Saving: the star turns a notch and fills with gold, rays leave it, green
+   spreads from it across the button, and Save rolls over to Saved. Everything but
+   the rays is a transition, so removing a mission plays it backwards. */
+.favorite-btn { isolation: isolate; }
+
+.favorite-btn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-color: rgba(98, 215, 163, 0.18);
+  clip-path: circle(0 at 23px 50%);
+  transition: clip-path 620ms var(--ease-standard) 60ms;
+}
+.favorite-btn.is-active::before { clip-path: circle(150% at 23px 50%); }
+
 .fav-star {
-  position: relative;
-  display: inline-block;
-  margin-right: 6px;
-  line-height: 1;
+  flex: none;
+  width: 17px;
+  height: 17px;
+  margin-right: 5px;
 }
 
-/* Saved = green pill, gold star. */
-.favorite-btn.is-active .fav-star { color: #ffcf5c; }
-
-.favorite-btn.is-bursting { overflow: visible; }
-.favorite-btn.is-bursting::after { display: none; }
-.favorite-btn.is-bursting .fav-star { animation: starPop 460ms var(--ease-spring); }
-
-@keyframes starPop {
-  0%   { transform: scale(0.4) rotate(-40deg); }
-  55%  { transform: scale(1.35) rotate(8deg); }
-  100% { transform: none; }
+.fav-star svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
 }
 
-.confetti-ring {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 34px;
-  height: 34px;
-  margin: -17px 0 0 -17px;
-  border: 2px solid #ffcf5c;
-  border-radius: 50%;
-  pointer-events: none;
-  animation: ringOut 480ms var(--ease-out) forwards;
+.fav-turn,
+.fav-fill { transform-origin: 12px 12px; }
+
+.fav-turn { transition: transform 680ms var(--ease-spring); }
+.favorite-btn.is-active .fav-turn { transform: rotate(72deg); }
+
+.fav-line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linejoin: round;
+  transition: stroke 200ms var(--ease-standard);
+}
+.favorite-btn.is-active .fav-line { stroke: #ffcf5c; }
+
+.fav-fill {
+  fill: #ffcf5c;
+  transform: scale(0);
+  transition: transform 300ms var(--ease-out);
+}
+.favorite-btn.is-active .fav-fill {
+  transform: none;
+  transition: transform 460ms var(--ease-spring) 180ms;
 }
 
-@keyframes ringOut {
-  from { opacity: 0.9; transform: scale(0.2); }
-  to   { opacity: 0; transform: scale(1.25); }
+.fav-rays { opacity: 0; }
+.fav-rays path {
+  fill: none;
+  stroke: #ffcf5c;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.favorite-btn.is-active.is-saving .fav-rays { opacity: 1; }
+.favorite-btn.is-active.is-saving .fav-rays path { animation: saveRay 560ms var(--ease-standard) 240ms both; }
+
+@keyframes saveRay {
+  0%   { opacity: 0; transform: translateY(5px); }
+  25%  { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-3.5px); }
 }
 
-.confetti-bit {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 5px;
-  height: 5px;
-  border-radius: 1px;
-  pointer-events: none;
-  opacity: 0;
-  animation: confettiFly 780ms var(--ease-out) var(--delay, 0ms) forwards;
+.fav-label {
+  display: inline-grid;
+  overflow: hidden;
+  line-height: normal;
+  text-align: center;
 }
 
-.confetti-bit[data-tone="0"] { background: #ffcf5c; }
-.confetti-bit[data-tone="1"] { background: var(--success); }
-.confetti-bit[data-tone="2"] { background: #ffffff; }
-.confetti-bit[data-tone="3"] { background: #ffa94d; }
-
-@keyframes confettiFly {
-  0% {
-    opacity: 1;
-    transform: translate(-50%, -50%) translate(0, 0) scale(0.6) rotate(0deg);
-  }
-  55% {
-    opacity: 1;
-    transform: translate(-50%, -50%) translate(var(--dx, 0), var(--dy, 0)) scale(1) rotate(var(--spin, 90deg));
-  }
-  100% {
-    opacity: 0;
-    transform: translate(-50%, -50%) translate(var(--dx, 0), var(--fall, 0)) scale(0.7) rotate(calc(var(--spin, 90deg) * 1.6));
-  }
+.fav-label span {
+  grid-area: 1 / 1;
+  transition: transform 440ms var(--ease-standard) 80ms, opacity 260ms var(--ease-standard) 80ms;
 }
-
-.confetti-bit:nth-of-type(3n) { width: 4px; height: 8px; }
-.confetti-bit:nth-of-type(4n) { border-radius: 50%; }
+.fav-label span:last-child,
+.favorite-btn.is-active .fav-label span:first-child { opacity: 0; }
+.fav-label span:last-child { transform: translateY(100%); }
+.favorite-btn.is-active .fav-label span:first-child { transform: translateY(-100%); }
+.favorite-btn.is-active .fav-label span:last-child { opacity: 1; transform: none; }
 
 /* ANIM-17. A removed mission slides out, then the rest move up (js/motion.js). */
 @keyframes savedCardOut {
@@ -3911,63 +3814,13 @@ html.is-booting .boot[hidden] { display: grid; }
 .saved-card .countdown-units { align-self: flex-start; }
 
 
-/* ===== Previous launches panel ========================================== */
-.previous-note {
-  margin: 0 0 var(--space-4);
-  color: var(--muted);
-  font-size: 0.9rem;
-  line-height: 1.5;
-}
-.previous-note.is-error { color: #ffc1c9; }
-
-.previous-all {
-  align-self: center;
-  text-decoration: none;
-}
-
-.previous-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.previous-item {
-  position: relative;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-4);
-  padding-left: calc(var(--space-4) + 4px);
-  border: var(--border-subtle);
-  border-radius: var(--radius-md);
-  background-color: rgba(255, 255, 255, 0.03);
-  transition: border-color var(--motion-normal) var(--ease-standard);
-}
-
-@media (hover: hover) {
-  .previous-item:hover {
-    border-color: color-mix(in srgb, var(--card-accent, var(--accent)) 40%, transparent);
-  }
-}
-
-/* Detail view inside the panel ------------------------------------------- */
-/* .details-content is a flex column, so a bare button would stretch the full
-   width and run under the absolutely-positioned close control. Shrink it to
-   its label and keep the top-right corner clear for the ✕. */
-.previous-back {
-  align-self: flex-start;
-  width: auto;
-  max-width: calc(100% - 52px);
-  margin-bottom: var(--space-2);
-}
-
-.previous-detail-head {
+/* A launch that has flown ------------------------------------------------ */
+.past-head {
   position: relative;
   padding-left: calc(var(--space-3) + 4px);
 }
 
-.previous-detail-head[data-accent]::before {
+.past-head[data-accent]::before {
   content: "";
   position: absolute;
   inset: 0 auto 0 0;
@@ -3978,28 +3831,14 @@ html.is-booting .boot[hidden] { display: grid; }
 }
 /* The split gradient comes from the [data-accent-bands] rules above. */
 
-.previous-name {
-  margin: 0;
-  font-size: 1.02rem;
-  line-height: 1.25;
-  overflow-wrap: anywhere;
-}
-
-.previous-meta {
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.86rem;
-  overflow-wrap: anywhere;
-}
-
-.previous-meaning {
+.past-meaning {
   margin: 0;
   font-size: 0.86rem;
   color: var(--text);
   opacity: 0.85;
 }
 
-.previous-cause {
+.past-cause {
   margin: 0;
   padding: var(--space-2) var(--space-3);
   border-left: 3px solid var(--danger);
@@ -4010,11 +3849,6 @@ html.is-booting .boot[hidden] { display: grid; }
   overflow-wrap: anywhere;
 }
 
-.previous-nowatch {
-  align-self: center;
-  color: var(--muted);
-  font-size: 0.82rem;
-}
 
 /* Outcome badges — green / amber / red, matching the status language. */
 .badge.outcome-success {

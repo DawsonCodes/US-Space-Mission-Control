@@ -17,7 +17,7 @@ globalThis.localStorage = {
 globalThis.sessionStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 
 const { loadLaunches, fetchSnapshot } = await import("../js/api.js");
-const { SNAPSHOT_SCHEMA, SNAPSHOT_LAUNCHES, SNAPSHOT_PREVIOUS, AUTO_REFRESH_MS } =
+const { HISTORY_LIST, historyYearUrl, SNAPSHOT_SCHEMA, SNAPSHOT_LAUNCHES, AUTO_REFRESH_MS } =
   await import("../js/config.js");
 
 // The published file has no staleness rule, so these are just "old" durations.
@@ -164,54 +164,10 @@ await check("no snapshot and a dead API surfaces the failure", async () => {
 });
 
 await check("the snapshot paths are relative, for the Pages project subpath", () => {
-  for (const path of [SNAPSHOT_LAUNCHES, SNAPSHOT_PREVIOUS]) {
+  for (const path of [SNAPSHOT_LAUNCHES, HISTORY_LIST, historyYearUrl(1957)]) {
     assert.ok(!path.startsWith("/"), `${path} must not be root-absolute`);
     assert.ok(!/^https?:/.test(path), `${path} must be same-origin`);
   }
-});
-
-// ---------- completed launches age differently ------------------------------
-// data/previous.json is left byte-identical when nothing has changed, so its
-// generatedAt is the last time a provider actually flew, which is routinely
-// days old. Judging it by the upcoming-snapshot staleness rule sent the panel
-// to the API on open, which is exactly what publishing it exists to prevent.
-const { fetchPreviousLaunches } = await import("../js/api.js");
-const { readPreviousStore } = await import("../js/previous-store.js");
-
-await check("an old published previous.json is used, not treated as stale", async () => {
-  mem.clear();
-  apiCalls = 0;
-  apiMode = "ok";
-  snapshotResponse = {
-    schema: SNAPSHOT_SCHEMA,
-    // Far past SNAPSHOT_MAX_AGE_MS. Completed launches do not go out of date.
-    generatedAt: new Date(Date.now() - 9 * 24 * 60 * 60 * 1000).toISOString(),
-    truncated: false,
-    launches: [{ id: "flown-1", name: "Already flown", net: "2026-01-01T00:00:00Z" }]
-  };
-
-  const launches = await fetchPreviousLaunches({ force: true });
-  assert.equal(launches.length, 1);
-  assert.equal(launches[0].id, "flown-1");
-  assert.equal(apiCalls, 0, "the panel fell back to the API for data it already had");
-});
-
-await check("the published completed launches land in the rolling store", async () => {
-  assert.ok(readPreviousStore().launches.some((l) => l.id === "flown-1"));
-});
-
-await check("a fresh local store does not skip reading the published file", async () => {
-  // Reading it is free, and skipping it is how the panel went stale.
-  apiCalls = 0;
-  snapshotResponse = {
-    schema: SNAPSHOT_SCHEMA,
-    generatedAt: new Date().toISOString(),
-    truncated: false,
-    launches: [{ id: "flown-2", name: "Newer flight", net: "2026-02-01T00:00:00Z" }]
-  };
-  const launches = await fetchPreviousLaunches({});
-  assert.ok(launches.some((l) => l.id === "flown-2"), "the newly published launch was not picked up");
-  assert.equal(apiCalls, 0);
 });
 
 if (failures > 0) { console.error(`\n${failures} snapshot test(s) failed.`); process.exit(1); }

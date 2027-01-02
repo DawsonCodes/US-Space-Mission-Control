@@ -58,7 +58,8 @@ phone, tablet and desktop widths.
 | `index.html`, `history.html` | The two pages |
 | `styles/` | Base tokens, layout, components and breakpoints |
 | `js/main.js` | Loads data and connects everything |
-| `js/render.js` | Draws the page |
+| `js/render.js` | Draws the dashboard |
+| `js/launch-view.js` | The parts of a launch both pages show, and the details of a past one |
 | `js/filters.js`, `js/filter-options.js`, `js/menu.js` | Search, filters and their menus |
 | `js/history-page.js`, `js/history-filters.js`, `js/history-data.js` | The history page |
 | `js/providers.js` | Provider names, home countries and colors |
@@ -70,9 +71,10 @@ phone, tablet and desktop widths.
 
 ## Launch data
 
-Launch Library allows about 15 requests an hour. `refresh-data.yml` runs at 17 and 47
-minutes past the hour and uses at most seven requests, plus retries. Requests left
-over go to `data/history/`, which is collecting every launch since 1957. Each year
+Launch Library allows about 15 requests an hour. `refresh-data.yml` is scheduled
+for 17 and 47 minutes past the hour, but GitHub only starts it about four times a day.
+A run uses at most seven requests, plus retries. While `data/history/` is collecting
+every launch since 1957, one run an hour also uses what is left of the allowance. Each year
 has a file with full details, and `all.json` is the short list the history page reads.
 
 To fetch the data yourself:

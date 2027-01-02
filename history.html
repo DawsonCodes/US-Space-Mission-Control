@@ -146,6 +146,22 @@
       </footer>
     </div>
 
+    <!-- One launch -->
+    <div
+      id="launchModal"
+      class="overlay modal-overlay"
+      aria-hidden="true"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="pastTitle"
+    >
+      <div class="overlay-backdrop" data-overlay-backdrop></div>
+      <div class="overlay-panel modal-panel" data-overlay-panel tabindex="-1">
+        <button class="icon-btn modal-close" data-overlay-close type="button" aria-label="Close launch details">✕</button>
+        <div id="launchContent" class="details-content"></div>
+      </div>
+    </div>
+
     <div id="menuScrim" class="menu-scrim" hidden></div>
     <div id="menu" class="menu" hidden></div>
 

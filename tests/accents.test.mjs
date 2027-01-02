@@ -28,8 +28,7 @@ globalThis.localStorage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), se
 globalThis.sessionStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 globalThis.window = { matchMedia: () => ({ matches: false }), requestAnimationFrame: () => 0 };
 
-const { accentStripe, buildPreviousContent, buildPreviousDetail, buildWeatherHtml } =
-  await import("../js/render.js");
+const { accentStripe, buildPastLaunch, buildWeatherHtml } = await import("../js/launch-view.js");
 
 let failures = 0;
 const check = (label, fn) => {
@@ -84,73 +83,20 @@ check("bands go through a custom property, so choosing a colour restyles them", 
 });
 
 // ---------- markup ---------------------------------------------------------
-check("a previous-launch row carries the band count for the stylesheet", () => {
-  const html = buildPreviousContent([{ ...nasaOnSpacex, statusId: 3, statusName: "Launch Successful" }]);
+check("a past launch carries the band count for the stylesheet", () => {
+  const html = buildPastLaunch({ ...nasaOnSpacex, statusId: 3, statusName: "Launch Successful" });
   assert.match(html, /data-accent="nasa"/);
   assert.match(html, /data-accent-bands="2"/);
   assert.match(html, /--accent-1:var\(--org-nasa, #[0-9a-f]{6}\)/);
   assert.match(html, /--accent-2:var\(--org-spacex, #[0-9a-f]{6}\)/);
 });
 
-check("a single-provider row is marked as one band, not two", () => {
-  const html = buildPreviousContent([{ ...rocketLab, statusId: 3, statusName: "Launch Successful" }]);
+check("a single-provider launch is marked as one band, not two", () => {
+  const html = buildPastLaunch({ ...rocketLab, statusId: 3, statusName: "Launch Successful" });
   assert.match(html, /data-accent-bands="1"/);
 });
 
-// ---------- previous-launch detail view ------------------------------------
-const flown = {
-  ...nasaOnSpacex,
-  statusId: 4,
-  statusName: "Launch Failure",
-  failReason: "Upper stage shut down early.",
-  rocket: "Falcon 9",
-  location: "Cape Canaveral",
-  padName: "SLC-40",
-  webcast: "https://youtu.be/abc"
-};
-
-check("every previous row offers a details action", () => {
-  const html = buildPreviousContent([flown]);
-  assert.match(html, /data-previous-id="ns"/);
-  assert.match(html, /View details/);
-});
-
-check("the detail view repeats the outcome, cause and a way back", () => {
-  const html = buildPreviousDetail(flown);
-  assert.match(html, /data-previous-back/);
-  assert.match(html, /Failure/);
-  assert.match(html, /What went wrong/);
-  assert.match(html, /Upper stage shut down early/);
-  assert.match(html, /Falcon 9/);
-});
-
-check("the detail view mounts a recorded-weather slot in its loading state", () => {
-  const html = buildPreviousDetail(flown);
-  assert.match(html, /data-previous-weather/);
-  assert.match(html, /Weather recorded at launch/);
-  assert.match(html, /Loading recorded conditions/);
-});
-
-check("stored weather renders immediately without a loading flash", () => {
-  const html = buildPreviousDetail(flown, {
-    weather: { status: "ok", data: { temperature: 24, weatherCode: 0, precipitationProbability: 5, units: {} } }
-  });
-  assert.ok(!/Loading recorded conditions/.test(html));
-  assert.match(html, /Clear sky/);
-  assert.match(html, /75°F \/ 24°C/);
-});
-
-check("an unsafe webcast is not linked from the detail view", () => {
-  const html = buildPreviousDetail({ ...flown, webcast: "javascript:alert(1)" });
-  assert.ok(!/javascript:/.test(html));
-  assert.match(html, /No video available/);
-});
-
-check("a missing launch degrades to a message plus the back action", () => {
-  const html = buildPreviousDetail(null);
-  assert.match(html, /Launch not found/);
-  assert.match(html, /data-previous-back/);
-});
+const flown = { ...nasaOnSpacex, statusId: 4, statusName: "Launch Failure", rocket: "Falcon 9", location: "Cape Canaveral" };
 
 // ---------- recorded-weather wording ---------------------------------------
 check("recorded weather is never presented as a forecast", () => {
@@ -217,7 +163,7 @@ check("the split gradient out-specifies the solid single-colour stripe", () => {
 });
 
 check("every element type that can carry a stripe can also carry a split one", () => {
-  for (const cls of ["launch-card", "previous-item", "saved-card"]) {
+  for (const cls of ["launch-card", "past-head", "saved-card"]) {
     assert.ok(
       cssSource.includes(`.${cls}[data-accent-bands="2"]::before`),
       `${cls} has no two-band rule`
@@ -264,23 +210,23 @@ check("a split card does not also tint its whole border with one accent", () => 
 });
 
 // ---------- detail imagery -------------------------------------------------
-check("both detail views show mission imagery", () => {
-  const html = buildPreviousDetail({ ...flown, image: "https://example.com/rocket.jpg" });
+check("the details show mission imagery", () => {
+  const html = buildPastLaunch({ ...flown, image: "https://example.com/rocket.jpg" });
   assert.match(html, /details-media/);
   assert.match(html, /example\.com\/rocket\.jpg/);
 });
 
 check("a launch with no usable image gets the neutral placeholder, not a broken img", () => {
-  const html = buildPreviousDetail({ ...flown, image: "", missionImage: "", rocketImage: "" });
+  const html = buildPastLaunch({ ...flown, image: "", missionImage: "", rocketImage: "" });
   assert.match(html, /details-media is-empty/);
   assert.ok(!/<img/.test(html.split("details-actions")[0]));
 });
 
 check("an unsafe image URL is rejected rather than rendered", () => {
-  const html = buildPreviousDetail({ ...flown, image: "javascript:alert(1)", missionImage: "", rocketImage: "" });
+  const html = buildPastLaunch({ ...flown, image: "javascript:alert(1)", missionImage: "", rocketImage: "" });
   assert.ok(!/javascript:/.test(html));
   assert.match(html, /details-media is-empty/);
 });
 
 if (failures > 0) { console.error(`\n${failures} accent/detail test(s) failed.`); process.exit(1); }
-console.log("\nAll accent + previous-detail tests passed.");
+console.log("\nAll accent tests passed.");

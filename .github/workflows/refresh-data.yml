@@ -1,6 +1,6 @@
 name: Refresh launch data
 
-# Calls Launch Library 2 twice an hour and commits the result as static JSON
+# Calls Launch Library 2 on a schedule and commits the result as static JSON
 # under data/. The dashboard reads those files from its own origin, so visitors
 # make no API request and cannot be rate limited.
 #
@@ -16,14 +16,13 @@ name: Refresh launch data
 on:
   schedule:
     # Off the hour and the half hour on purpose. Those are the busiest minutes
-    # for scheduled runs across GitHub, and on "0,30" about three quarters of
-    # this workflow's slots never ran at all while the rest started a median of
-    # fourteen minutes late. js/config.js SCHEDULE_MINUTES mirrors these minutes
+    # for scheduled runs across GitHub. Most slots are still skipped: over the
+    # last two weeks of 2026 GitHub started about four runs a day. js/config.js SCHEDULE_MINUTES mirrors these minutes
     # and tests/refresh-window.test.mjs fails if the two disagree.
     - cron: "17,47 * * * *"
   workflow_dispatch:
   # Also run on a push to main, so a fresh checkout has a snapshot immediately
-  # rather than sending everyone to the API until the next half hour. Changes to
+  # rather than sending everyone to the API until the next run. Changes to
   # data/ are ignored, otherwise this workflow's own commit would retrigger it.
   push:
     branches: [main]

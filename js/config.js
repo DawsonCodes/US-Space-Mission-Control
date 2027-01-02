@@ -28,13 +28,11 @@ export function toDevEndpoint(url) {
 export const NASA_AGENCY_ID = 44;
 
 // ---- Snapshot (the normal source of data) --------------------------------
-// A scheduled workflow calls LL2 twice an hour and commits the result to the
-// repository as plain JSON. The dashboard loads that file from its own origin,
-// so a visitor makes no Launch Library request, cannot be rate limited, and
+// A scheduled workflow calls LL2 and commits the result to the repository as
+// plain JSON. The dashboard loads that file from its own origin, so a visitor makes no Launch Library request, cannot be rate limited, and
 // sees the same complete list as everybody else. Relative paths keep this
 // working under the GitHub Pages project subpath.
 export const SNAPSHOT_LAUNCHES = "data/launches.json";
-export const SNAPSHOT_PREVIOUS = "data/previous.json";
 
 // Bump when the snapshot shape changes so an old committed file is ignored.
 export const SNAPSHOT_SCHEMA = 1;
@@ -78,7 +76,7 @@ export const API_FALLBACK_MIN_AGE_MS = 1000 * 60 * 60;
 export const FEED_PAGE_SIZE = 100;
 export const FEED_MAX_PAGES = 2;
 
-// The scheduled workflow runs twice an hour from a CI runner, so it can afford
+// The scheduled workflow runs from a CI runner, so it can afford
 // to page until the feed is exhausted. Bounded anyway so a misreported count
 // cannot loop.
 export const WORKFLOW_MAX_PAGES = 8;
@@ -90,17 +88,26 @@ export const WORKFLOW_MAX_PAGES = 8;
 //
 // The completed-launch feed takes one request and is never paged, so six of the
 // seven are available to the upcoming feed. Whatever that leaves goes to filling
-// gaps in the launch history, which can always wait for the next run. At 100 records a request that is up
-// to 600 launches, against 495 worldwide when the feed was widened in v4.0.0. If
-// the schedule ever outgrows that, the furthest-out launches are the ones left
-// off, the run logs a warning and the page says its list is partial.
+// gaps in the launch history, which can always wait for the next run. At 100
+// records a request that is up to 600 launches, against 495 worldwide when the
+// feed was widened in v4.0.0. If the schedule ever outgrows that, the furthest-out
+// launches are the ones left off, the run logs a warning and the page says its
+// list is partial.
 export const WORKFLOW_REQUEST_BUDGET = 7;
 export const LL2_HOURLY_BUDGET = 15;
 // Ceiling for one run once retries are counted. Pages are planned against the
 // budget above; retries are on top of it, and without a ceiling a bad run could
 // spend sixteen requests, more than the whole hourly allowance.
 export const WORKFLOW_REQUEST_CEILING = 12;
-export const WORKFLOW_RUNS_PER_HOUR = 2;
+
+// While the history is being collected, a run may use what Launch Library says is
+// left of the allowance, keeping this many requests back. At most one run an hour
+// does it. GitHub starts about four scheduled runs a day, and at one page each the
+// collection would take more than two weeks.
+export const HISTORY_SPARE_REQUESTS = 1;
+export const HISTORY_BATCH_GAP_MS = 1000 * 60 * 60;
+// What is left for the address that asks. Asking does not use a request.
+export const LL2_THROTTLE = `${LL2_BASE}/api-throttle/`;
 
 // Every upcoming launch, from every provider, in one feed. Suborbital flights
 // are asked for explicitly because LL2 leaves them out by default, and New
@@ -110,21 +117,17 @@ export const API_UPCOMING =
   `&ordering=net&hide_recent_previous=true`;
 
 // The workflow retries a feed that fails or is refused, since one bad response
-// on a CI runner should not leave every visitor with a partial list for the
-// next half hour.
+// on a CI runner should not leave every visitor with a partial list until
+// the next one.
 export const WORKFLOW_RETRIES = 3;
 export const WORKFLOW_RETRY_BASE_MS = 5000;
 // Spacing between the workflow's own requests, so a full page sweep stays a
 // polite caller rather than a burst.
 export const WORKFLOW_REQUEST_GAP_MS = 1500;
 
-// Recently completed launches from every provider, used by the "Previous
-// launches" panel. Only requested when the user opens that
-// panel, so it costs nothing on a normal visit and stays inside LL2's budget.
+// The newest completed launches, for the history.
 export const LL2_PREVIOUS = `${LL2_BASE}/launches/previous/`;
-// How many completed launches the panel keeps. The store is a rolling window:
-// when a newer launch arrives the oldest entry falls out, taking its recorded
-// weather with it, so the saved payload can never grow.
+// How many of them each run asks for. Far more than fly between two runs.
 export const PREVIOUS_LIMIT = 20;
 
 export const API_PREVIOUS =
@@ -137,6 +140,8 @@ export const HISTORY_SCHEMA = 1;
 
 // All of it in one small file, for the list on the history page.
 export const HISTORY_LIST = "data/history/all.json";
+// Everything about the launches of one year.
+export const historyYearUrl = (year) => `data/history/${year}.json`;
 
 // Completed launches from a moment onward, oldest first. Ordered this way the
 // pages never shift underneath a slow collection, because anything new lands at
@@ -147,9 +152,6 @@ export function historyUrl(from) {
     `&ordering=net&net__gte=${from}`
   );
 }
-
-// How long the previous-launch list stays fresh before the panel refetches.
-export const PREVIOUS_TTL_MS = 1000 * 60 * 30;
 
 // Open-Meteo serves past hours from the same keyless forecast endpoint for
 // roughly the last 92 days. Older launches honestly report no recorded weather
@@ -171,9 +173,7 @@ export const STORAGE_KEYS = {
   // schema-versioned) for cache-first rendering.
   manifest: "us-space-mission-control-manifest",
   weather: "us-space-mission-control-weather-v1",
-  // Rolling window of the most recent completed launches, plus any recorded
-  // weather already fetched for them. Lives in localStorage so the recorded
-  // outlook is paid for once, not once per visit.
+  // No longer written. storage.js clears it from browsers that still have it.
   previous: "us-space-mission-control-previous-v2",
   // When LL2 last rate-limited us, so a reload doesn't immediately retry.
   cooldown: "us-space-mission-control-ll2-cooldown"

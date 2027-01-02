@@ -34,6 +34,13 @@ const MENU_KEY = /^[a-z0-9-]{1,60}$/;
 // data is ignored safely and the new keys remain the source of truth.
 export function migrateLegacyStorage() {
   try {
+    // The Previous launches panel kept its list here until v4.0.0.
+    localStorage.removeItem(STORAGE_KEYS.previous);
+  } catch {
+    // storage is unavailable
+  }
+
+  try {
     if (!localStorage.getItem(STORAGE_KEYS.favorites)) {
       const oldFav = localStorage.getItem(LEGACY_STORAGE_KEYS.favorites);
       if (oldFav) {

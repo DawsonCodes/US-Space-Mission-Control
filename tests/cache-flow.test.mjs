@@ -84,9 +84,6 @@ globalThis.fetch = async (url) => {
   // Small macrotask delay so the cached render phase is observable before the
   // snapshot resolves.
   await new Promise((r) => setTimeout(r, 30));
-  if (String(url).includes("previous.json")) {
-    return { ok: true, json: async () => ({ schema: 1, generatedAt: new Date().toISOString(), launches: [] }) };
-  }
   return {
     ok: true,
     json: async () => ({

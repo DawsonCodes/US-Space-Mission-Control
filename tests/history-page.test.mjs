@@ -200,15 +200,33 @@ await check("every element the script looks up is on the page", () => {
 
 await check("names from Launch Library are escaped", () => {
   const body = /function rowHtml\(launch\) \{[\s\S]*?\n\}/.exec(page)[0];
-  for (const field of ["launch.mission", "launch.site", "launch.provider.full", "launch.key"]) assert.ok(body.includes(`escapeHtml(${field})`), field);
+  for (const field of ["launch.mission", "launch.site", "launch.key"]) assert.ok(body.includes(`escapeHtml(${field})`), field);
   assert.match(body, /escapeHtml\(launch\.rocket \|\|/);
 });
 
-await check("the page reads one published file and never calls Launch Library", () => {
-  assert.equal(page.match(/fetch\(/g).length, 1);
-  assert.ok(/fetch\(HISTORY_/.test(page));
+await check("the page reads published files only, and a year's file when it is needed", () => {
+  const reads = page.match(/fetch\(\w+/g).sort();
+  assert.deepEqual(reads, ["HISTORY_" + "LIST", "historyYearUrl"].map((name) => `fetch(${name}`));
   assert.ok(!/thespacedevs\.com\/2/.test(page + html));
   assert.ok(existsSync("data/history/all.json"));
+});
+
+await check("every launch is a real link to its own details", () => {
+  const body = /function rowHtml\(launch\) \{[\s\S]*?\n\}/.exec(page)[0];
+  assert.match(body, /<a class="history-open" href="\$\{escapeHtml\(pageUrl\(launch\.key\)\)\}"/);
+  assert.match(page, /event\.ctrlKey \|\| event\.metaKey/, "opening in a new tab was taken over");
+  assert.match(html, /id="launchModal"[\s\S]*?aria-labelledby="pastTitle"[\s\S]*?data-overlay-panel/);
+});
+
+await check("the address keeps the filters next to the launch", () => {
+  const choices = { ...emptyChoices(), search: "apollo" };
+  assert.deepEqual(fromQuery(`${toQuery(choices)}&launch=abc`), fromQuery(toQuery(choices)), "the launch leaked into the filters");
+});
+
+await check("a link to a mission that has flown goes to its entry here", () => {
+  const main = readFileSync("js/main.js", "utf8");
+  assert.match(main, /location\.replace\(`history\.html\?launch=/);
+  assert.match(readFileSync("index.html", "utf8"), /<a class="more-menu-item" href="history\.html"[^>]*>Launch history<\/a>/);
 });
 
 await check("both pages link to each other and mark where you are", () => {

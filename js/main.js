@@ -8,7 +8,8 @@ import {
   AUTO_REFRESH_MS,
   API_FALLBACK_MIN_AGE_MS,
   SCHEDULE_MINUTES,
-  SCHEDULE_GRACE_MS
+  SCHEDULE_GRACE_MS,
+  HISTORY_LIST
 } from "./config.js";
 import { state } from "./state.js";
 import { getDemoLaunches } from "./demo-data.js";
@@ -30,7 +31,6 @@ import { setupMenus } from "./menu.js";
 import { prefersReducedMotion, replay, rollNumber, slideToggle } from "./motion.js";
 import {
   loadLaunches as loadLaunchData,
-  fetchPreviousLaunches,
   fetchDevLaunches
 } from "./api.js";
 import { ORG, orgTags } from "./organizations.js";
@@ -42,12 +42,14 @@ import { setupSearchHint } from "./search-hint.js";
 import { setupBoot, signalBootReady, onBootRevealed } from "./boot.js";
 import { buildICS, icsFilename } from "./calendar.js";
 import { buildMissionUrl, parseMissionId, stripMissionParam } from "./deeplink.js";
+import { launchKey } from "./history-data.js";
+import { formatCompactDate } from "./utils.js";
+import { setupImageFallback } from "./images.js";
 import { setupStarfield } from "./starfield.js";
 import { openOverlay, closeOverlay, isOverlayOpen } from "./modal.js";
 import { keepFocus } from "./focus.js";
 import { isApproximateNet } from "./net-precision.js";
-import { getWeatherForLaunch, getRecordedWeatherForLaunch } from "./weather.js";
-import { setRecordedWeather } from "./previous-store.js";
+import { getWeatherForLaunch } from "./weather.js";
 import {
   els,
   setStatus,
@@ -59,23 +61,19 @@ import {
   setupStatusBanner,
   updateInputsFromState,
   syncSearchClear,
-  syncGridFavorite,
+  syncSaveButtons,
+  playSaved,
   setLoadingState,
   renderHero,
   renderResults,
   renderOverview,
   renderOrgControls,
-  renderCoverageNote,
   renderDrawer,
   renderSavedCount,
   buildDetailsContent,
   aboutStatusHtml,
   buildAboutContent,
   dataSourceLabel,
-  buildPreviousContent,
-  buildPreviousDetail,
-  buildWeatherHtml,
-  favoriteButtonInner,
   renderWeatherInto,
   updateCountdownNodes,
   refreshFooterMeta,
@@ -94,11 +92,6 @@ function heroWeatherMount() {
 
 function paintHeroWeather() {
   renderWeatherInto(heroWeatherMount(), heroWeather, { compact: true });
-}
-
-function refreshHero() {
-  renderHero();
-  paintHeroWeather();
 }
 
 async function loadHeroWeather() {
@@ -136,75 +129,20 @@ function updateHeroSpotlight() {
 
 // ----- Favorites ----------------------------------------------------------
 
-function syncModalFavorite(id) {
-  if (state.selectedLaunchId !== id) return;
-  const btn = els.detailsContent.querySelector(`[data-favorite-id=${JSON.stringify(id)}]`);
-  if (!btn) return;
-  const fav = isFavorite(id);
-  btn.classList.toggle("is-active", fav);
-  btn.setAttribute("aria-pressed", String(fav));
-  btn.innerHTML = favoriteButtonInner(fav);
-}
-
-// ANIM-16. The star pops, a ring opens around it and confetti flies out. The
-// button itself stays still.
-const CONFETTI_BITS = 14;
-
-function burstConfetti(id) {
-  if (prefersReducedMotion()) return;
-  try {
-    document.querySelectorAll(`[data-favorite-id=${JSON.stringify(id)}]`).forEach((btn) => {
-      const star = btn.querySelector?.(".fav-star");
-      if (!star || typeof document.createElement !== "function") return;
-
-      // The button clips its hover sheen, so open it up for the burst only.
-      btn.classList?.add("is-bursting");
-      const ring = document.createElement("i");
-      ring.className = "confetti-ring";
-      star.appendChild(ring);
-
-      for (let i = 0; i < CONFETTI_BITS; i += 1) {
-        const bit = document.createElement("i");
-        bit.className = "confetti-bit";
-        // Even spread with a little jitter so it never looks mechanical.
-        const angle = (i / CONFETTI_BITS) * Math.PI * 2 + Math.random() * 0.5;
-        const distance = 18 + Math.random() * 20;
-        bit.style.setProperty("--dx", `${Math.cos(angle) * distance}px`);
-        bit.style.setProperty("--dy", `${Math.sin(angle) * distance}px`);
-        // Thrown up and out, then pulled down a little before it goes.
-        bit.style.setProperty("--fall", `${Math.sin(angle) * distance + 12}px`);
-        bit.style.setProperty("--spin", `${Math.round(Math.random() * 240 - 120)}deg`);
-        bit.style.setProperty("--delay", `${Math.round(Math.random() * 60)}ms`);
-        bit.dataset.tone = String(i % 4); // gold / green / white / gold-dim
-        star.appendChild(bit);
-      }
-
-      window.setTimeout(() => {
-        btn.classList?.remove("is-bursting");
-        star.querySelectorAll?.(".confetti-bit, .confetti-ring").forEach((b) => b.remove());
-      }, 900);
-    });
-  } catch {
-    /* decorative only — never break saving */
-  }
-}
-
 function afterFavoriteChange(id) {
   saveFavorites();
-  refreshHero();
-  syncGridFavorite(id);
+  syncSaveButtons(id);
   renderOverview();
   renderOrgControls();
   renderDrawer();
   renderSavedCount();
-  syncModalFavorite(id);
 }
 
 function addFavorite(launch) {
   if (!launch || !launch.id || isFavorite(launch.id)) return;
   state.favorites.unshift(launch);
   afterFavoriteChange(launch.id);
-  burstConfetti(launch.id); // ANIM-16
+  playSaved(launch.id);
   setStatus(`Saved ${shortName(launch)}`, "success");
 }
 
@@ -221,7 +159,7 @@ function restoreFavorites(before) {
   saveFavorites();
   renderAll(); // rebuilds the hero, so its weather has to go back in afterwards
   paintHeroWeather();
-  before.forEach((launch) => syncModalFavorite(launch.id));
+  before.forEach((launch) => syncSaveButtons(launch.id));
 }
 
 function removeFavorite(id) {
@@ -381,13 +319,13 @@ function startInitialLoad() {
 }
 
 // ----- Automatic refresh --------------------------------------------------
-// The snapshot is republished twice an hour, so the page re-reads it on that
-// cadence instead of asking the user to press Refresh. It also checks when a
-// backgrounded tab comes back, which is the case that used to show hours-old
-// data until someone noticed.
+// The page reads the published file again every half hour, just after the times the
+// workflow is scheduled for, and when a backgrounded tab comes back. GitHub starts
+// the workflow when it has room, often hours later, so this says when to look and
+// never when new data is due.
 
 let autoRefreshTimer = null;
-let windowTicker = null;
+let aboutTicker = null;
 let lastRefreshAt = 0;
 // When this browser last received a complete list, from any source.
 let lastDataAt = 0;
@@ -403,69 +341,11 @@ function apiWorthSpending() {
   return Date.now() - lastDataAt > API_FALLBACK_MIN_AGE_MS;
 }
 
-function markRefreshed() {
-  lastRefreshAt = Date.now();
-  setRefreshWindow();
-}
-
-// When the data on screen was actually published. For the snapshot this is the
-// workflow run time, which is identical for everyone, so the countdown reads
-// the same in every tab and survives a reload. It falls back to this browser's
-// last check only when there is no published stamp to anchor to.
+// When the data on screen was published. For the published file that is the same
+// for everyone. Zero when nothing says.
 function publishedAt() {
   const stamp = Number(state.lastUpdated);
   return Number.isFinite(stamp) && stamp > 0 ? stamp : 0;
-}
-
-// Whole minutes, rounded so the reading never sits on "0 minutes" while there
-// is still time on the clock. Only used for the countdown, which is bounded by
-// the schedule and never exceeds half an hour. The age is a different problem:
-// a file that has not changed in six hours was reading "344 minutes ago", so
-// that one goes through cacheAgeLabel and rolls up into hours and days.
-function minutesLabel(ms) {
-  const minutes = Math.max(1, Math.round(ms / 60000));
-  return minutes === 1 ? "1 minute" : `${minutes} minutes`;
-}
-
-// The rolling window, in words. This replaced the Refresh button: there is
-// nothing to press, so the UI's job is to show where the cycle stands.
-function setRefreshWindow({ checking = false } = {}) {
-  syncAboutStatus();
-  const el = els.refreshWindowText;
-  if (!el) return;
-
-  if (inDebugMode()) {
-    els.refreshWindow?.setAttribute("data-state", "paused");
-    el.textContent = "Debug data. Automatic updates paused.";
-    return;
-  }
-  if (checking) {
-    els.refreshWindow?.setAttribute("data-state", "checking");
-    el.textContent = "Checking for new launch data…";
-    return;
-  }
-  const published = publishedAt();
-  if (!published && !lastRefreshAt) {
-    els.refreshWindow?.setAttribute("data-state", "checking");
-    el.textContent = "Loading launch data…";
-    return;
-  }
-
-  // Two separate facts, and they were being conflated. The AGE comes from when
-  // the data was published, which is honest and identical for everyone. The
-  // COUNTDOWN comes from the workflow's own schedule, not from the age: a run
-  // that finds nothing changed publishes nothing, so the age keeps growing while
-  // the next check is still minutes away. Deriving the countdown from the age
-  // meant it stuck on "due now" until something happened to change.
-  const anchor = published || lastRefreshAt;
-  const since = Math.max(0, Date.now() - anchor);
-  const until = msUntilNextScheduledCheck();
-
-  els.refreshWindow?.setAttribute("data-state", "idle");
-  // "Last change" rather than "Updated": the file only moves when a launch does,
-  // so a quiet day made a site that checks every half hour look abandoned.
-  const age = `Last change ${cacheAgeLabel(since)}`;
-  el.textContent = `${age}. Next check in ${minutesLabel(until)}.`;
 }
 
 // Updating is automatic on a rolling window: a timer while the tab is open, plus
@@ -501,32 +381,23 @@ function setupAutoRefresh() {
     autoRefreshTimer = window.setTimeout(() => {
       if (!inDebugMode()) {
         refreshData({ background: true, auto: true, allowApi: apiWorthSpending() });
-        syncPreviousWindow();
       }
       scheduleNext();
     }, msUntilNextScheduledCheck());
   };
   scheduleNext();
 
-  // Keep the countdown honest between refreshes without re-rendering anything.
-  if (windowTicker) window.clearInterval(windowTicker);
-  windowTicker = window.setInterval(() => setRefreshWindow(), 30000);
-
-  // Completed launches ride the same cycle. The workflow republishes
-  // data/previous.json every half hour whether or not anybody is looking, and
-  // this keeps the stored window in step with it, so opening the panel shows
-  // current data instead of fetching on demand.
-  syncPreviousWindow();
+  // "3 minutes ago" in About this data has to keep up while it is open.
+  if (aboutTicker) window.clearInterval(aboutTicker);
+  aboutTicker = window.setInterval(syncAboutStatus, 30000);
 
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState !== "visible") return;
-    setRefreshWindow();
+    syncAboutStatus();
     if (inDebugMode()) return;
     if (Date.now() - lastRefreshAt < AUTO_REFRESH_MS) return;
     refreshData({ background: true, auto: true, allowApi: apiWorthSpending() });
   });
-
-  setRefreshWindow();
 }
 
 // Short conservative delay before a single automatic retry when the very first
@@ -553,14 +424,11 @@ async function refreshData({ background = false, auto = false, attempt = 0, allo
   const controller = new AbortController();
   state.activeRequest = controller;
 
-  // No notification for loading: the header readout and the skeletons say so.
-  setRefreshWindow({ checking: true });
-
   try {
     const result = await loadLaunchData({ signal: controller.signal, allowApi });
     if (state.activeRequest !== controller) return; // superseded by a newer refresh
     lastDataAt = Date.now();
-    markRefreshed();
+    lastRefreshAt = Date.now();
 
     const { truncated, source, generatedAt, apiUsage } = result;
     // Filtered here, once, so every comparison below sees the same list that
@@ -600,7 +468,7 @@ async function refreshData({ background = false, auto = false, attempt = 0, allo
     // wiping the "Showing saved launch data" banner a few hundred milliseconds
     // after it appeared, which is why it seemed to flash and vanish on reload.
     if (error?.noSnapshot) {
-      markRefreshed();
+      lastRefreshAt = Date.now();
       const cached = getLaunchCache();
       if (isUsableCache(cached)) {
         setStatus(`Showing saved launch data from ${cacheAgeLabel(cached.ageMs)}.`, "warning");
@@ -641,7 +509,7 @@ async function refreshData({ background = false, auto = false, attempt = 0, allo
   } finally {
     if (state.activeRequest === controller) {
       state.activeRequest = null;
-      setRefreshWindow();
+      syncAboutStatus();
     }
   }
 }
@@ -676,7 +544,6 @@ function toggleDebugData() {
       // restore; go through the normal path, which prefers the saved data.
       startInitialLoad();
     }
-    setRefreshWindow();
     syncDebugToggle();
     return;
   }
@@ -752,7 +619,6 @@ async function useDebugData() {
     debugPending = false;
   }
 
-  setRefreshWindow();
   syncDebugToggle();
   openMissionFromUrl();
 }
@@ -861,21 +727,18 @@ function openAbout(opener) {
   els.aboutContent.querySelectorAll(".about-figure strong").forEach((el) => rollNumber(el, 0, Number(el.textContent), 700));
 }
 
-// Where the data stands: when it last changed, which copy this is, and when it is
-// next checked.
+// Where the data stands: when it last changed and which copy this is.
 function aboutStatus() {
   const source = ["Loaded from", dataSourceLabel()];
   if (inDebugMode()) return { tone: "debug", facts: [source, ["Automatic updates", "Paused"]] };
   const published = publishedAt();
-  const until = msUntilNextScheduledCheck();
   return {
     tone: state.dataSource === "snapshot" || state.dataSource === "live" ? "ok" : "saved",
     facts: [
       ["Last change", published ? cacheAgeLabel(Math.max(0, Date.now() - published)) : "Not loaded yet"],
-      source,
-      ["Next check", `in ${minutesLabel(until)}`]
-    ],
-    progress: 1 - until / AUTO_REFRESH_MS
+      ...(published ? [["Updated", formatCompactDate(published)]] : []),
+      source
+    ]
   };
 }
 
@@ -888,159 +751,6 @@ function syncAboutStatus() {
 function openLegend(opener) {
   els.legendModal.setAttribute("aria-labelledby", "legendTitle");
   openOverlay(els.legendModal, { returnFocusTo: opener || els.btnLegend });
-}
-
-// ----- Previous launches (lazy) -------------------------------------------
-// The list is fetched the first time the panel is opened and then cached, so a
-// normal visit never spends an LL2 request on it.
-let previousRequest = null;
-let previousWeatherRequest = null;
-// The window currently on screen, so the detail view and its recorded weather
-// can be resolved without another fetch.
-let previousLaunches = [];
-
-async function loadPreviousInto({ force = false } = {}) {
-  if (!els.previousContent) return;
-  els.previousContent.innerHTML = buildPreviousContent([], { state: "loading" });
-
-  if (previousRequest) previousRequest.abort();
-  const controller = new AbortController();
-  previousRequest = controller;
-
-  try {
-    const launches = await fetchPreviousLaunches({ signal: controller.signal, force });
-    if (previousRequest !== controller) return; // superseded
-    previousLaunches = launches;
-    els.previousContent.innerHTML = buildPreviousContent(launches);
-  } catch (error) {
-    if (error?.name === "AbortError" && controller.signal.aborted) return;
-    els.previousContent.innerHTML = buildPreviousContent([], {
-      state: "error",
-      message: error?.rateLimited
-        ? rateLimitMessage(error)
-        : "Couldn't load previous launches. The launch API may be busy. Try again in a moment.",
-      retry: !error?.rateLimited
-    });
-  } finally {
-    if (previousRequest === controller) previousRequest = null;
-  }
-}
-
-// Recorded conditions are fetched at most once per launch, then written into
-// the rolling store alongside it. Reopening a launch, or coming back to it in a
-// later visit, costs no request at all; when the launch ages out of the window
-// its snapshot is discarded with it.
-async function loadRecordedWeather(launch) {
-  const mount = () => els.previousContent?.querySelector("[data-previous-weather]");
-  // Normally already published with the launch, so nothing is fetched at all.
-  // The lookup below only runs for a launch the workflow has not covered yet.
-  if (launch.weather) return;
-
-  if (previousWeatherRequest) previousWeatherRequest.abort();
-  const controller = new AbortController();
-  previousWeatherRequest = controller;
-
-  try {
-    const result = await getRecordedWeatherForLaunch(launch, { signal: controller.signal });
-    if (previousWeatherRequest !== controller) return; // superseded
-    const node = mount();
-    if (node) node.innerHTML = buildWeatherHtml(result, { recorded: true });
-
-    // Only a real reading is worth keeping; a transient failure should retry.
-    if (result.status !== "error") {
-      launch.weather = result;
-      previousLaunches = setRecordedWeather(launch.id, result);
-    }
-  } catch (error) {
-    if (error?.name === "AbortError") return;
-    const node = mount();
-    if (node) node.innerHTML = buildWeatherHtml({ status: "error" }, { recorded: true });
-  } finally {
-    if (previousWeatherRequest === controller) previousWeatherRequest = null;
-  }
-}
-
-// The element that actually scrolls is the panel, not the content inside it.
-function previousPanel() {
-  return els.previousContent?.closest?.("[data-overlay-panel]") || null;
-}
-
-// Where the list was, so Back returns to the same place in it.
-let previousListScroll = 0;
-let previousShownId = null;
-
-function showPreviousDetail(id) {
-  if (!els.previousContent) return;
-  const launch = previousLaunches.find((l) => l.id === id);
-  const panel = previousPanel();
-  if (panel && !previousShownId) previousListScroll = panel.scrollTop;
-  const fromList = Boolean(els.previousContent.querySelector?.("[data-previous-id]"));
-  previousShownId = id;
-  els.previousContent.innerHTML = buildPreviousDetail(launch, { weather: launch?.weather });
-  if (fromList) replay(els.previousContent, "is-forward", 500); // ANIM-38
-  if (panel) panel.scrollTop = 0;
-  els.previousContent.querySelector?.("[data-previous-back]")?.focus?.({ preventScroll: true });
-  if (launch) loadRecordedWeather(launch);
-}
-
-function showPreviousList() {
-  if (!els.previousContent) return;
-  if (previousWeatherRequest) {
-    previousWeatherRequest.abort();
-    previousWeatherRequest = null;
-  }
-  els.previousContent.innerHTML = buildPreviousContent(previousLaunches);
-  replay(els.previousContent, "is-back", 500);
-  const from = previousShownId;
-  previousShownId = null;
-  const panel = previousPanel();
-  if (panel) panel.scrollTop = previousListScroll;
-  if (from) {
-    els.previousContent
-      .querySelector?.(`[data-previous-id=${JSON.stringify(from)}]`)
-      ?.focus?.({ preventScroll: true });
-  }
-}
-
-// Pull the published completed-launch file into the rolling store. Reading it
-// is a static same-origin request, so this is free and safe to do on the cycle
-// rather than waiting for someone to open the panel.
-async function syncPreviousWindow() {
-  if (inDebugMode()) return;
-  try {
-    // Background sync: read the published file, never spend an API request.
-    previousLaunches = await fetchPreviousLaunches({ allowApi: false });
-    // If the panel happens to be open on its list view, keep it in step.
-    if (isOverlayOpen(els.previousModal) && !els.previousContent?.querySelector?.("[data-previous-back]")) {
-      keepFocus(els.previousContent, () => {
-        els.previousContent.innerHTML = buildPreviousContent(previousLaunches);
-      });
-    }
-  } catch {
-    // Nothing published yet and nothing stored: the panel will say so if opened.
-  }
-}
-
-function openPrevious(opener, { showId = null } = {}) {
-  if (!els.previousModal || !els.previousContent) return;
-  previousShownId = null;
-  previousListScroll = 0;
-  els.previousModal.setAttribute("aria-labelledby", "previousTitle");
-  openOverlay(els.previousModal, {
-    returnFocusTo: opener || menuButton(),
-    onClose: () => {
-      if (previousRequest) {
-        previousRequest.abort();
-        previousRequest = null;
-      }
-      if (previousWeatherRequest) {
-        previousWeatherRequest.abort();
-        previousWeatherRequest = null;
-      }
-    }
-  });
-  if (showId) showPreviousDetail(showId);
-  else loadPreviousInto();
 }
 
 let colorCustomizerWired = false;
@@ -1164,20 +874,25 @@ async function openMissionFromUrl() {
     return;
   }
 
-  // A shared link outlives the launch it points at. Once it has flown it is in
-  // Previous launches, which is where the link should now lead.
-  try {
-    previousLaunches = await fetchPreviousLaunches({ allowApi: false });
-  } catch {
-    /* nothing published or stored; fall through to the message */
-  }
+  // A shared link outlives the launch it points at. Once it has flown it is on the
+  // History page, which is where the link should lead.
+  const flown = await isInHistory(id);
   if (parseMissionId(window.location.search) !== id) return; // moved on meanwhile
+  if (flown) {
+    window.location.replace(`history.html?launch=${encodeURIComponent(launchKey({ id }))}`);
+    return;
+  }
   history.replaceState({}, "", stripMissionParam(window.location.href));
-  if (previousLaunches.some((launch) => launch.id === id)) {
-    openPrevious(null, { showId: id });
-    setStatus("This mission has already flown.", "info");
-  } else {
-    setStatus("This mission is no longer listed.", "warning");
+  setStatus("This mission is no longer listed.", "warning");
+}
+
+async function isInHistory(id) {
+  try {
+    const response = await fetch(HISTORY_LIST, { cache: "no-cache" });
+    const list = response.ok ? await response.json() : null;
+    return Boolean(list?.launches?.some(([key]) => key === launchKey({ id })));
+  } catch {
+    return false;
   }
 }
 
@@ -1282,37 +997,6 @@ function startCountdownTicker() {
   }, 1000);
 }
 
-function setupImageFallback() {
-  document.addEventListener(
-    "error",
-    (event) => {
-      const img = event.target;
-      if (!(img instanceof HTMLImageElement)) return;
-      // The detail views caption their picture, so the whole figure goes: a
-      // caption crediting an image that never loaded is worse than none.
-      const figure = img.closest(".details-media");
-      if (figure) {
-        const empty = document.createElement("div");
-        empty.className = "details-media is-empty";
-        empty.setAttribute("aria-hidden", "true");
-        empty.textContent = "No mission image available";
-        figure.replaceWith(empty);
-        return;
-      }
-      const media = img.closest(".launch-card-media");
-      if (!media) return;
-      media.querySelector("img")?.remove();
-      if (!media.querySelector(".media-fallback")) {
-        const fallback = document.createElement("div");
-        fallback.className = "media-fallback";
-        fallback.textContent = "No mission image available";
-        media.prepend(fallback);
-      }
-    },
-    true
-  );
-}
-
 // Organization tabs: roving-tabindex keyboard navigation.
 function setupOrgTabs() {
   if (!els.orgTabs) return;
@@ -1408,11 +1092,6 @@ function attachEventListeners() {
       closeMoreMenu();
       openLegend(menuButton());
     });
-  if (els.btnPrevious)
-    els.btnPrevious.addEventListener("click", () => {
-      closeMoreMenu();
-      openPrevious(menuButton());
-    });
   if (els.btnCustomizeColors)
     els.btnCustomizeColors.addEventListener("click", (e) => openColorCustomizer(e.currentTarget));
 
@@ -1471,23 +1150,6 @@ function attachEventListeners() {
     const retry = event.target.closest("[data-retry]");
     if (retry) {
       refreshData({ background: true });
-      return;
-    }
-
-    const previousRetry = event.target.closest("[data-previous-retry]");
-    if (previousRetry) {
-      loadPreviousInto({ force: true });
-      return;
-    }
-
-    const previousDetails = event.target.closest("[data-previous-id]");
-    if (previousDetails) {
-      showPreviousDetail(previousDetails.getAttribute("data-previous-id"));
-      return;
-    }
-
-    if (event.target.closest("[data-previous-back]")) {
-      showPreviousList();
       return;
     }
 

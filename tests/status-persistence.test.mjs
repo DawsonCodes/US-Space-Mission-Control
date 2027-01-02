@@ -99,6 +99,7 @@ globalThis.fetch = async (url) => {
 };
 
 await import("../js/main.js");
+const { state } = await import("../js/state.js");
 
 let failures = 0;
 const check = (label, fn) => {
@@ -131,15 +132,11 @@ check("no API request was spent to reach that state", () => {
   assert.equal(apiCalls, 0);
 });
 
-check("the countdown on a cached first paint follows the publish time", () => {
-  // Without the publish stamp travelling through the cache, this would anchor
-  // to when the browser saved the file and read about 22 minutes instead.
-  const text = nodes.get("refreshWindowText").textContent;
-  const ago = Number(/Last change (\d+) minutes? ago/.exec(text)?.[1]);
-  assert.ok(
-    Math.abs(ago - PUBLISHED_MINUTES_AGO) <= 1,
-    `expected about ${PUBLISHED_MINUTES_AGO} minutes, got ${ago} (${text})`
-  );
+check("a cached first paint still knows when the data was published", () => {
+  // Without the publish stamp travelling through the cache, About this data would
+  // count from when the browser saved the file.
+  const ago = Math.round((Date.now() - state.lastUpdated) / 60000);
+  assert.ok(Math.abs(ago - PUBLISHED_MINUTES_AGO) <= 1, `expected about ${PUBLISHED_MINUTES_AGO} minutes, got ${ago}`);
 });
 
 if (failures > 0) { console.error(`\n${failures} status-persistence check(s) failed.`); process.exit(1); }

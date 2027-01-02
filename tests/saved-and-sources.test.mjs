@@ -20,7 +20,6 @@ const { STORAGE_KEYS } = await import("../js/config.js");
 const { loadLaunches } = await import("../js/api.js");
 const { getLaunchCache, saveLaunchCache } = await import("../js/storage.js");
 const { simplifyLaunch } = await import("../js/normalize.js");
-const { mergePreviousLaunches } = await import("../js/previous-store.js");
 const { focusKey, keepFocus } = await import("../js/focus.js");
 
 const good = [{ id: "a", name: "A", net: "2035-01-01T10:00:00Z" }];
@@ -54,14 +53,6 @@ await check("a failure with no published cause says so", () => {
   assert.equal(simplifyLaunch({ id: "g", failreason: "Second stage engine shut down early." }).failReason, "Second stage engine shut down early.");
 });
 
-await check("a published weather reading wins over an older stored one", () => {
-  const [merged] = mergePreviousLaunches(
-    [{ id: "p", net: "2026-12-01T00:00:00Z", weather: { status: "error" } }],
-    [{ id: "p", net: "2026-12-01T00:00:00Z", weather: { status: "ok" } }]
-  );
-  assert.equal(merged.weather.status, "ok");
-});
-
 // ---------- saved missions follow the launch ---------------------------------
 const main = readFileSync("js/main.js", "utf8");
 const body = (name) => new RegExp(`function ${name}\\([\\s\\S]*?\\n}`).exec(main)?.[0] || "";
@@ -81,7 +72,7 @@ await check("undo puts back exactly what was removed, and keeps what came after"
   const before = [{ id: "a" }, { id: "b" }, { id: "c" }];
   const state = { favorites: [{ id: "new" }, { id: "a" }, { id: "c" }] };
   const noop = () => {};
-  const restore = new Function("state", "saveFavorites", "renderAll", "paintHeroWeather", "syncModalFavorite",
+  const restore = new Function("state", "saveFavorites", "renderAll", "paintHeroWeather", "syncSaveButtons",
     `${body("restoreFavorites")}; return restoreFavorites;`)(state, noop, noop, noop, noop);
   restore(before);
   assert.deepEqual(state.favorites.map((l) => l.id), ["new", "a", "b", "c"]);

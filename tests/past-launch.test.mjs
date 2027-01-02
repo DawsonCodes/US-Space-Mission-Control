@@ -29,7 +29,7 @@ globalThis.sessionStorage = { getItem: () => null, setItem() {}, removeItem() {}
 globalThis.window = { matchMedia: () => ({ matches: false }), requestAnimationFrame: () => 0 };
 
 const { launchOutcome, OUTCOME_LABELS, OUTCOME_MEANING, normalizeStatus } = await import("../js/organizations.js");
-const { buildPreviousContent } = await import("../js/render.js");
+const { buildPastLaunch, hasRecordedWeather } = await import("../js/launch-view.js");
 const { simplifyLaunch } = await import("../js/api.js");
 const { API_PREVIOUS } = await import("../js/config.js");
 
@@ -75,61 +75,67 @@ check("every outcome has a plain-language meaning", () => {
   }
 });
 
-// ---------- panel rendering ------------------------------------------------
-check("loading and error states render without a list", () => {
-  assert.match(buildPreviousContent([], { state: "loading" }), /Loading recent launches/);
-  const err = buildPreviousContent([], { state: "error", message: "Boom" });
-  assert.match(err, /Boom/);
-  assert.match(err, /data-previous-retry/);
-});
-
-check("empty result is stated honestly", () => {
-  assert.match(buildPreviousContent([]), /No recent launches/);
-});
+// ---------- the details on the History page ---------------------------------
+const success = { statusId: 3, statusName: "Launch Successful" };
 
 check("a failed launch shows the published cause", () => {
-  const html = buildPreviousContent([
-    { ...base, statusId: 4, statusName: "Launch Failure", failReason: "Second stage engine anomaly." }
-  ]);
-  assert.match(html, /Failure/);
+  const html = buildPastLaunch({ ...base, statusId: 4, statusName: "Launch Failure", failReason: "Second stage engine anomaly." });
+  assert.match(html, />Failure</);
   assert.match(html, /What went wrong/);
   assert.match(html, /Second stage engine anomaly/);
 });
 
 check("a partial failure is labelled and explained, not called a success", () => {
-  const html = buildPreviousContent([
-    { ...base, statusId: 7, statusName: "Partial Failure", failReason: "Reached a lower orbit than planned." }
-  ]);
+  const html = buildPastLaunch({ ...base, statusId: 7, statusName: "Partial Failure", failReason: "Reached a lower orbit than planned." });
   assert.match(html, /Partial failure/);
   assert.match(html, /lower orbit than planned/);
   assert.ok(!/>Success</.test(html));
 });
 
 check("a failure with no published cause says so instead of inventing one", () => {
-  const html = buildPreviousContent([{ ...base, statusId: 4, statusName: "Launch Failure", failReason: "" }]);
+  const html = buildPastLaunch({ ...base, statusId: 4, statusName: "Launch Failure", failReason: "" });
   assert.match(html, /No cause has been published/);
 });
 
 check("a successful launch shows no failure block", () => {
-  const html = buildPreviousContent([{ ...base, statusId: 3, statusName: "Launch Successful" }]);
-  assert.match(html, /Success/);
+  const html = buildPastLaunch({ ...base, ...success });
+  assert.match(html, />Success</);
   assert.ok(!/What went wrong/.test(html));
 });
 
-check("a valid webcast becomes a watch link; missing video is stated", () => {
-  const withVid = buildPreviousContent([{ ...base, statusId: 3, webcast: "https://youtu.be/abc" }]);
-  assert.match(withVid, /Watch launch/);
-  assert.match(withVid, /https:\/\/youtu\.be\/abc/);
-  assert.match(withVid, /rel="noopener noreferrer"/);
-
-  const noVid = buildPreviousContent([{ ...base, statusId: 3, webcast: "" }]);
-  assert.match(noVid, /No video available/);
+check("a webcast becomes a watch link, and an unsafe or missing one does not", () => {
+  const html = buildPastLaunch({ ...base, ...success, webcast: "https://youtu.be/abc" });
+  assert.match(html, /href="https:\/\/youtu\.be\/abc" target="_blank" rel="noopener noreferrer"/);
+  assert.match(html, /Watch launch/);
+  for (const webcast of ["", "javascript:alert(1)"]) {
+    const none = buildPastLaunch({ ...base, ...success, webcast });
+    assert.ok(!/javascript:|Watch launch/.test(none));
+  }
 });
 
-check("an unsafe webcast URL is rejected, not linked", () => {
-  const html = buildPreviousContent([{ ...base, statusId: 3, webcast: "javascript:alert(1)" }]);
-  assert.ok(!/javascript:/.test(html));
-  assert.match(html, /No video available/);
+check("a date without a time is not given one", () => {
+  const html = buildPastLaunch({ ...base, ...success, net: "1957-10-04T00:00:00Z", netPrecision: "Day" });
+  assert.match(html, /<dt>Launched<\/dt>/);
+  assert.ok(!/12:00|AM|PM/.test(html), "midnight was shown as the launch time");
+});
+
+check("names from Launch Library are escaped", () => {
+  const html = buildPastLaunch({ ...base, ...success, name: "<img src=x>", rocket: "<b>r</b>", details: "<i>d</i>", failReason: "<u>" });
+  assert.ok(!/<img src=x>|<b>r|<i>d/.test(html));
+});
+
+check("the dialog is named by its heading", () => {
+  assert.match(buildPastLaunch({ ...base, ...success }), /<h2 id="pastTitle"/);
+});
+
+check("recorded weather is only offered where it can exist", () => {
+  const now = Date.parse("2027-01-02T00:00:00Z");
+  const recent = { ...base, net: "2026-12-20T10:00:00Z", netPrecision: "Minute", padLat: 28.5, padLon: -80.5 };
+  assert.equal(hasRecordedWeather(recent, now), true);
+  assert.equal(hasRecordedWeather({ ...recent, net: "1969-07-16T13:32:00Z" }, now), false);
+  assert.equal(hasRecordedWeather({ ...recent, netPrecision: "Day" }, now), false);
+  assert.equal(hasRecordedWeather({ ...recent, padLat: null }, now), false);
+  assert.ok(!/data-weather/.test(buildPastLaunch({ ...recent, ...success, net: "1969-07-16T13:32:00Z" })));
 });
 
 // ---------- feed + normalization ------------------------------------------
@@ -169,5 +175,5 @@ check("status id and abbrev survive normalization", () => {
   assert.equal(launchOutcome(l), "partial");
 });
 
-if (failures > 0) { console.error(`\n${failures} previous-launch test(s) failed.`); process.exit(1); }
-console.log("\nAll previous-launch tests passed.");
+if (failures > 0) { console.error(`\n${failures} past-launch test(s) failed.`); process.exit(1); }
+console.log("\nAll past-launch tests passed.");

@@ -77,9 +77,6 @@ const signals = [];
 globalThis.fetch = async (url, opts = {}) => {
   signals.push(opts.signal);
   await new Promise((r) => setTimeout(r, 50)); // stay in-flight a moment
-  if (String(url).includes("previous.json")) {
-    return { ok: true, json: async () => ({ schema: 1, generatedAt: new Date().toISOString(), launches: [] }) };
-  }
   return {
     ok: true,
     json: async () => ({

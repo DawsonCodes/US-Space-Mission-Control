@@ -1,10 +1,10 @@
 // Builds the launch snapshots that the dashboard actually reads.
 //
-// Run by .github/workflows/refresh-data.yml twice an hour. It calls Launch
-// Library 2 from a CI runner, normalizes the payload with the same module the
-// browser uses, and writes data/launches.json, data/previous.json and the launch
-// history under data/history/. Visitors then load those static files from their own origin and make no API call at
-// all, so no one can be rate limited and everyone sees the same complete list.
+// Run by .github/workflows/refresh-data.yml. It calls Launch Library 2 from a CI
+// runner, normalizes the payload with the same module the browser uses, and writes
+// data/launches.json and the launch history under data/history/. Visitors load
+// those static files from the site itself and make no API call at all, so no one
+// can be rate limited and everyone sees the same complete list.
 //
 // Because this runs on a schedule rather than per visitor, it can afford to do
 // the job properly: page until the feed is exhausted, and retry a feed that
@@ -13,7 +13,7 @@
 // Plain Node 22, no dependencies, no API key. Run it locally with:
 //   node scripts/fetch-data.mjs
 
-import { mkdir, writeFile, readFile } from "node:fs/promises";
+import { mkdir, writeFile, readFile, rm } from "node:fs/promises";
 import { basename, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -24,13 +24,12 @@ import {
   WORKFLOW_MAX_PAGES,
   WORKFLOW_REQUEST_BUDGET,
   LL2_HOURLY_BUDGET,
-  WORKFLOW_RUNS_PER_HOUR,
+  HISTORY_SPARE_REQUESTS,
+  HISTORY_BATCH_GAP_MS,
   WORKFLOW_REQUEST_GAP_MS
 } from "../js/config.js";
 import { simplifyLaunch, dedupeLaunches } from "../js/normalize.js";
-import { mergePreviousLaunches } from "../js/previous-store.js";
-import { getRecordedWeatherForLaunch } from "../js/weather.js";
-import { log, plannedRequests, request, sleep, usage } from "./launch-library.mjs";
+import { log, plannedRequests, request, requestsLeft, sleep, usage } from "./launch-library.mjs";
 import { catchUp, readHistory, writeHistory } from "./history-store.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -43,7 +42,8 @@ const OUT_DIR = process.env.USMC_DATA_DIR
 const REQUEST_GAP_MS = Number(process.env.USMC_REQUEST_GAP_MS ?? WORKFLOW_REQUEST_GAP_MS);
 
 const OUT_LAUNCHES = resolve(OUT_DIR, "launches.json");
-const OUT_PREVIOUS = resolve(OUT_DIR, "previous.json");
+// Published until v4.0.0 for a panel the History page replaced. Removed if found.
+const OLD_PREVIOUS = resolve(OUT_DIR, "previous.json");
 const OUT_HISTORY = resolve(OUT_DIR, "history");
 
 // Page a feed until it is exhausted. Bounded so a misreported count cannot loop.
@@ -117,37 +117,6 @@ async function writeSnapshot(path, payload) {
   return true;
 }
 
-// Recorded conditions for the completed launches, fetched here so every visitor
-// reads the same stored reading instead of each browser calling Open-Meteo for
-// itself. Carried forward from the previous publish, so a launch is looked up
-// once and never again: a steady run costs nothing here, and the first one
-// costs at most PREVIOUS_LIMIT lookups.
-async function attachRecordedWeather(launches) {
-  let carried = 0;
-  let fetched = 0;
-  const out = [];
-  for (const launch of launches) {
-    if (launch.weather) {
-      carried += 1;
-      out.push(launch);
-      continue;
-    }
-    try {
-      if (fetched > 0) await sleep(REQUEST_GAP_MS);
-      const weather = await getRecordedWeatherForLaunch(launch);
-      fetched += 1;
-      // Only a real reading is worth storing; a transient failure retries next
-      // run rather than being cached as "unavailable" forever.
-      out.push(weather.status === "error" ? { ...launch } : { ...launch, weather });
-    } catch {
-      out.push({ ...launch });
-    }
-  }
-
-  log(`weather: ${carried} carried forward, ${fetched} looked up`);
-  return out;
-}
-
 async function readPublished(path) {
   try {
     const existing = JSON.parse(await readFile(path, "utf8"));
@@ -158,31 +127,41 @@ async function readPublished(path) {
   return { launches: [], truncated: true };
 }
 
-// The completed-launch window. Merged into what is already published rather
-// than replacing it, the way the browser's own store does, so one short answer
-// cannot empty the panel or throw away weather readings already looked up.
-// Empty lists when the feed fails: that leaves the published files alone, and is
-// no reason to hold back the upcoming list this run did get.
-async function buildPrevious() {
-  let feed;
+// The newest completed launches, for the history. Empty when the feed fails, which
+// is no reason to hold back the upcoming list this run did get.
+async function fetchRecent() {
   try {
-    // Never paged. The query is already ordered newest-first and limited to the
-    // window we keep, but LL2 reports `count` as every completed launch it knows
-    // about, over seven thousand, so paging it burnt most of the run budget walking
-    // backwards through history we throw away.
-    feed = await fetchAll(API_PREVIOUS, "previous", { reserve: 0, maxPages: 1 });
+    // Never paged. The query is already ordered newest-first and limited to what
+    // is needed, but LL2 reports `count` as every completed launch it knows about,
+    // over seven thousand, so paging it burnt most of the run budget.
+    const feed = await fetchAll(API_PREVIOUS, "previous", { reserve: 0, maxPages: 1 });
+    return feed.results.map(simplifyLaunch);
   } catch (error) {
     console.log(`::warning::Completed launches were not refreshed this run: ${error.message}`);
-    return { recent: [], previous: [] };
+    return [];
   }
-  const recent = feed.results.map(simplifyLaunch);
-  if (recent.length === 0) return { recent, previous: [] };
-  const merged = mergePreviousLaunches((await readPublished(OUT_PREVIOUS)).launches, recent);
-  return { recent, previous: await attachRecordedWeather(merged) };
 }
 
-// File the launches just fetched into the history, and spend whatever is left of
-// the budget closing a gap in it. Never a reason to fail the run: the two lists
+// How many pages of history this run may ask for. Normally what is left of its own
+// budget. While the history is still being collected it is what Launch Library says
+// is left for this runner, at most once an hour.
+async function historyPages(history) {
+  const planned = Math.max(0, WORKFLOW_REQUEST_BUDGET - plannedRequests());
+  if (history.complete) return planned;
+  if (Date.now() - Date.parse(history.collectedAt || 0) < HISTORY_BATCH_GAP_MS) return planned;
+  try {
+    const pages = Math.max(0, (await requestsLeft()) - HISTORY_SPARE_REQUESTS);
+    if (pages > planned) history.collectedAt = new Date().toISOString();
+    log(`history: ${pages} requests to spare`);
+    return pages;
+  } catch (error) {
+    log(`history: ${error.message}`);
+    return planned;
+  }
+}
+
+// File the launches just fetched into the history, and spend whatever is left
+// closing a gap in it. Never a reason to fail the run: the two lists
 // above matter more, and the next run picks up wherever this one stopped.
 async function updateHistory(recent) {
   if (recent.length === 0) return false;
@@ -192,7 +171,7 @@ async function updateHistory(recent) {
     try {
       await catchUp(history, {
         recent,
-        maxRequests: Math.max(0, WORKFLOW_REQUEST_BUDGET - plannedRequests()),
+        maxRequests: await historyPages(history),
         request: async (url) => {
           await sleep(REQUEST_GAP_MS);
           return request(url);
@@ -245,8 +224,8 @@ async function main() {
   }
 
   await sleep(REQUEST_GAP_MS);
-  const { recent, previous } = await buildPrevious();
-  const changedHistory = await updateHistory(recent);
+  const changedHistory = await updateHistory(await fetchRecent());
+  await rm(OLD_PREVIOUS, { force: true });
 
   // Recorded before the write so the published number covers the whole run.
   const apiUsage = {
@@ -255,14 +234,13 @@ async function main() {
     retries: usage.retries,
     // LL2's anonymous allowance, for context on how much headroom is left.
     hourlyBudget: LL2_HOURLY_BUDGET,
-    runsPerHour: WORKFLOW_RUNS_PER_HOUR,
     runBudget: WORKFLOW_REQUEST_BUDGET
   };
   log(
     `API requests this run: ${apiUsage.requests}` +
       ` (${Object.entries(apiUsage.byFeed).map(([k, v]) => `${k} ${v}`).join(", ")})` +
       `${apiUsage.retries ? `, including ${apiUsage.retries} retries` : ""}` +
-      `. About ${apiUsage.requests * apiUsage.runsPerHour} an hour against a budget of ${apiUsage.hourlyBudget}.`
+      `, of ${apiUsage.hourlyBudget} allowed an hour.`
   );
 
   const changedLaunches = await writeSnapshot(OUT_LAUNCHES, {
@@ -274,18 +252,8 @@ async function main() {
     launches
   });
 
-  const changedPrevious = previous.length
-    ? await writeSnapshot(OUT_PREVIOUS, {
-        schema: SNAPSHOT_SCHEMA,
-        generatedAt,
-        truncated: false,
-        counts: { published: previous.length },
-        launches: previous
-      })
-    : false;
-
   log(
-    changedLaunches || changedPrevious || changedHistory
+    changedLaunches || changedHistory
       ? "Snapshot updated."
       : "No changes; nothing to publish."
   );

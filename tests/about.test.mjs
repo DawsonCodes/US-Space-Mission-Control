@@ -13,7 +13,7 @@ let failures = 0;
 const check = (label, fn) => {
   state.launches = launches;
   state.truncated = false;
-  state.apiUsage = { requests: 6, byFeed: { upcoming: 5, previous: 1, history: 0 }, retries: 0, hourlyBudget: 15, runsPerHour: 2 };
+  state.apiUsage = { requests: 6, byFeed: { upcoming: 5, previous: 1, history: 0 }, retries: 0, hourlyBudget: 15 };
   try { fn(); console.log(`ok  - ${label}`); } catch (e) { failures++; console.error(`FAIL - ${label}: ${e.message}`); }
 };
 
@@ -71,11 +71,11 @@ check("a list that stopped short says so", () => {
 
 check("request use is stated in words, with the bar only repeating it", () => {
   const html = buildAboutContent({});
-  assert.match(text(html), /12 of 15 allowed an hour/);
-  assert.match(text(html), /6 requests every 30 minutes: 5 upcoming, 1 completed\. Your browser has sent none\./);
+  assert.match(text(html), /6 of 15 allowed an hour/);
+  assert.match(text(html), /Used by the last update: 5 upcoming, 1 completed\. Your browser has sent none\./);
   assert.match(html, /class="budget-track" aria-hidden="true"/);
   assert.match(html, /class="budget">/, "a normal run must not look like a warning");
-  state.apiUsage = { ...state.apiUsage, requests: 8, retries: 2 };
+  state.apiUsage = { ...state.apiUsage, requests: 16, retries: 2 };
   assert.match(buildAboutContent({}), /class="budget is-over"/);
   assert.match(text(buildAboutContent({})), /with 2 retries/);
   state.apiUsage = null;
@@ -83,17 +83,25 @@ check("request use is stated in words, with the bar only repeating it", () => {
 });
 
 check("the status strip shows what it is given, escaped", () => {
-  const html = aboutStatusHtml({ tone: "ok", facts: [["Last change", "5 minutes ago"], ["Loaded from", "<b>x</b>"]], progress: 0.5 });
+  const html = aboutStatusHtml({ tone: "ok", facts: [["Last change", "5 minutes ago"], ["Loaded from", "<b>x</b>"]] });
   assert.match(html, /<dt>Last change<\/dt><dd>5 minutes ago<\/dd>/);
-  assert.match(html, /scaleX\(0\.500\)/);
   assert.ok(!html.includes("<b>"));
-  assert.ok(!aboutStatusHtml({ tone: "debug", facts: [] }).includes("fresh-line"), "debug data has no next check to count to");
 });
 
-check("the strip keeps up while the panel is open", () => {
+check("when the data changed is in the panel, and keeps up while it is open", () => {
   const main = readFileSync("js/main.js", "utf8");
-  assert.match(/function setRefreshWindow\([\s\S]*?\n\}/.exec(main)[0], /syncAboutStatus\(\)/);
+  const facts = /function aboutStatus\([\s\S]*?\n\}/.exec(main)[0];
+  for (const label of ["Last change", "Updated", "Loaded from"]) assert.ok(facts.includes(`"${label}"`), label);
+  assert.match(main, /setInterval\(syncAboutStatus, /);
   assert.match(/function syncAboutStatus\(\)[\s\S]*?\n\}/.exec(main)[0], /is-open/, "it would rewrite a closed panel every 30 seconds");
+});
+
+check("the page no longer repeats it, and promises no exact time for the next update", () => {
+  const html = readFileSync("index.html", "utf8");
+  assert.ok(!/id="(dataSource|lastUpdated|refreshWindow)"/.test(html));
+  for (const file of ["index.html", "js/main.js", "js/render.js", "README.md"]) {
+    assert.ok(!/Next check in|twice an hour|every 30 minutes\b[^.]*new/i.test(readFileSync(file, "utf8")), file);
+  }
 });
 
 check("source links open safely in a new tab", () => {

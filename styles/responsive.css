@@ -60,13 +60,6 @@ body {
     width: 100vw;
     border-radius: 0;
   }
-
-  /* Keep the More menu inside the viewport on narrow screens. */
-  .more-menu-list {
-    left: auto;
-    right: 0;
-    max-width: calc(100vw - 24px);
-  }
 }
 
 /* Tablet+: two cards per row; overview tiles flow into a balanced grid. */
@@ -137,17 +130,6 @@ body {
   .footer {
     flex-direction: row;
     align-items: flex-end;
-  }
-}
-
-/* Phones: a tighter data readout, so it fits one line on all but the smallest. */
-@media (max-width: 480px) {
-  .refresh-window {
-    padding-inline: 12px;
-  }
-
-  .refresh-window-text {
-    font-size: 0.76rem;
   }
 }
 
