@@ -1,6 +1,6 @@
-# Contributing to U.S. Space Mission Control
+# Contributing to Space Mission Control
 
-Thanks for your interest in improving U.S. Space Mission Control! This is a
+Thanks for your interest in improving Space Mission Control! This is a
 small, friendly, dependency-free portfolio project that tracks NASA missions,
 SpaceX launches, Blue Origin flights, Rocket Lab launches, ULA launches, and
 Firefly launches, and thoughtful contributions of any
@@ -22,7 +22,7 @@ This project is intentionally simple, and we'd like to keep it that way:
   `node_modules` — please don't add one without a discussion first.
 - **Preserve GitHub Pages compatibility.** The site is served from the repo root
   under a project path
-  (`https://dawsoncodes.github.io/US-Space-Mission-Control/`), so always use
+  (`https://dawsoncodes.github.io/Space-Mission-Control/`), so always use
   **relative** asset paths (`js/main.js`, `styles/base.css`, `assets/images/...`)
   and never leading-slash absolute paths (`/js/main.js`). Keep `index.html` at
   the repo root.

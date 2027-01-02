@@ -9,11 +9,11 @@ const check = (label, fn) => {
 };
 
 // GitHub Pages project subpath must be preserved.
-const pagesHref = "https://dawsoncodes.github.io/US-Space-Mission-Control/";
+const pagesHref = "https://dawsoncodes.github.io/Space-Mission-Control/";
 
 check("buildMissionUrl preserves the GitHub Pages project subpath", () => {
   const url = buildMissionUrl(pagesHref, "ll-123");
-  assert.equal(url, "https://dawsoncodes.github.io/US-Space-Mission-Control/?mission=ll-123");
+  assert.equal(url, "https://dawsoncodes.github.io/Space-Mission-Control/?mission=ll-123");
 });
 
 check("buildMissionUrl encodes ids with special characters", () => {
@@ -39,13 +39,13 @@ check("parseMissionId returns null when absent", () => {
 });
 
 check("stripMissionParam removes only the mission param, preserving subpath", () => {
-  const rel = stripMissionParam("https://dawsoncodes.github.io/US-Space-Mission-Control/?mission=ll-1&x=2");
-  assert.equal(rel, "/US-Space-Mission-Control/?x=2");
+  const rel = stripMissionParam("https://dawsoncodes.github.io/Space-Mission-Control/?mission=ll-1&x=2");
+  assert.equal(rel, "/Space-Mission-Control/?x=2");
 });
 
 check("stripMissionParam yields a clean path when no other params remain", () => {
-  const rel = stripMissionParam("https://dawsoncodes.github.io/US-Space-Mission-Control/?mission=ll-1");
-  assert.equal(rel, "/US-Space-Mission-Control/");
+  const rel = stripMissionParam("https://dawsoncodes.github.io/Space-Mission-Control/?mission=ll-1");
+  assert.equal(rel, "/Space-Mission-Control/");
 });
 
 check("round-trip: build then parse returns the same id", () => {

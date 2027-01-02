@@ -76,7 +76,7 @@ async function request(url, attempt = 0) {
   countRequest(url, { retry: attempt > 0 });
   try {
     const response = await fetch(url, {
-      headers: { "User-Agent": "US-Space-Mission-Control data refresh (github.com/DawsonCodes)" }
+      headers: { "User-Agent": "Space-Mission-Control data refresh (github.com/DawsonCodes)" }
     });
 
     if (response.status === 429 || response.status >= 500) {

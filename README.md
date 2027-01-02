@@ -1,10 +1,10 @@
-# U.S. Space Mission Control
+# Space Mission Control
 
 A U.S. spaceflight dashboard built with plain HTML, CSS and JavaScript. It
 tracks upcoming launches from NASA, SpaceX, Blue Origin, Rocket Lab, ULA and
 Firefly with live countdowns, pad weather, filters and saved missions.
 
-Live site: <https://dawsoncodes.github.io/US-Space-Mission-Control/>
+Live site: <https://dawsoncodes.github.io/Space-Mission-Control/>
 
 No framework, no build step, no dependencies. What you see is what ships.
 

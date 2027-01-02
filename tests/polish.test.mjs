@@ -277,5 +277,26 @@ check("a missing wind reading shows a dash, not NaN", () => {
   assert.ok(!/NaN/.test(html), "a missing value leaked as NaN");
 });
 
+// The product was renamed in v3.9.1 and the site moved with the repository.
+// GitHub Pages does not forward the old address, so a link left behind is dead.
+check("the page uses the current name and address", () => {
+  const shipped = ["index.html", "favicon.svg", "README.md", "CONTRIBUTING.md", "ANIMATIONS.md", "js/calendar.js"];
+  for (const file of shipped) {
+    const text = readFileSync(file, "utf8");
+    assert.ok(!/U\.S\. Space Mission Control/.test(text), `${file} still has the old name`);
+    assert.ok(!/US-Space-Mission-Control/.test(text), `${file} still points to the old address`);
+  }
+  assert.match(html, /<title>Space Mission Control<\/title>/);
+  assert.match(html, /<h1>Space Mission Control<\/h1>/);
+  assert.match(html, /og:url" content="https:\/\/dawsoncodes\.github\.io\/Space-Mission-Control\/"/);
+});
+
+// These names are invisible to visitors, and changing one empties what it holds.
+check("the rename did not move anyone's saved data", () => {
+  const config = readFileSync("js/config.js", "utf8");
+  assert.match(config, /favorites: "us-space-mission-control-favorites"/);
+  assert.match(config, /prefs: "us-space-mission-control-prefs"/);
+});
+
 if (failures > 0) { console.error(`\n${failures} polish check(s) failed.`); process.exit(1); }
 console.log("\nPolish checks passed.");
