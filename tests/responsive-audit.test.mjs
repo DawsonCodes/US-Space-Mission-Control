@@ -60,8 +60,22 @@ check("customize-colors control + modal are present", () => {
   assert.match(html, /id="orgColorsContent"/);
 });
 
-check("footer links wrap", () => {
+check("footer links wrap, and on a phone no line starts with a dot", () => {
   assert.match(allCss, /\.footer-links\s*\{[^}]*flex-wrap:\s*wrap/s);
+  assert.match(responsive, /\.footer-links > span \{ display: none; \}/);
+});
+
+check("the page links and the More menu wrap instead of leaving the screen", () => {
+  for (const name of ["site-bar", "site-nav"]) assert.match(new RegExp(`\\.${name}\\s*\\{[^}]*\\}`).exec(layout)[0], /flex-wrap:\s*wrap/, name);
+  assert.match(layout, /\.more-menu\s*\{[^}]*margin-left:\s*auto/, "and More stays on the right");
+});
+
+check("every page says so when it cannot run, and no footer carries a year that goes stale", () => {
+  for (const page of ["index", "history", "stats", "earth"]) {
+    const text = readFileSync(`${page}.html`, "utf8");
+    assert.match(text, /<noscript><p class="[\w-]+">This page needs JavaScript\.<\/p><\/noscript>/, page);
+    assert.ok(!/©\s*\d/.test(text), page);
+  }
 });
 
 check("no leading-slash asset paths in index.html", () => {

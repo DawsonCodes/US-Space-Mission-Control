@@ -3,9 +3,9 @@
 // bottom on a phone. It follows the listbox pattern, so the arrow keys, Home,
 // End, Enter, Escape and typing all work.
 
-import { filterByText, searchText } from "./provider-view.js";
+import { filterByText } from "./provider-view.js";
 import { prefersReducedMotion } from "./motion.js";
-import { escapeHtml } from "./utils.js";
+import { escapeHtml, plainText } from "./utils.js";
 
 // Long lists get a search box. Short ones are quicker to read than to search.
 export const SEARCH_FROM = 14;
@@ -30,7 +30,7 @@ export function buildMenuHtml({ label, value, options }) {
     const empty = count === 0 && !selected;
     return `
         <div class="menu-option" role="option" id="${optionId(i)}" data-value="${escapeHtml(own)}"
-          data-search="${escapeHtml(searchText(`${text} ${group} ${search || ""}`))}"
+          data-search="${escapeHtml(plainText(`${text} ${group} ${search || ""}`))}"
           aria-selected="${selected}"${empty ? ` aria-disabled="true"` : ""}>
           <span class="menu-check" aria-hidden="true"></span>
           ${color ? `<span class="menu-dot" style="background:${escapeHtml(color)}" aria-hidden="true"></span>` : ""}
@@ -175,9 +175,9 @@ export function setupMenus(root, scrim, { menuFor, onSelect }) {
     typed = now - typedAt < 700 ? typed + letter : letter;
     typedAt = now;
     const all = options();
-    const text = (el) => searchText(el.querySelector(".menu-label").textContent);
+    const text = (el) => plainText(el.querySelector(".menu-label").textContent);
     const from = typed.length > 1 ? active : active + 1;
-    const at = [...all.slice(from), ...all.slice(0, from)].find((el) => text(el).startsWith(searchText(typed)));
+    const at = [...all.slice(from), ...all.slice(0, from)].find((el) => text(el).startsWith(plainText(typed)));
     if (at) setActive(all.indexOf(at));
   }
 

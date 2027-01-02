@@ -33,13 +33,17 @@ body {
     padding: 18px;
   }
 
-  .footer-links {
-    gap: 6px 10px;
-  }
+  /* The links wrap here, and a line should not start with a dot. */
+  .footer-links { gap: 6px 16px; }
+  .footer-links > span { display: none; }
 }
 
 /* Modal/drawer become full-height sheets on small screens (internal scroll). */
 @media (max-width: 600px) {
+  /* The drawer fills the screen, and Clear all sits where a message shows. */
+  .status { transition: translate var(--motion-normal) var(--ease-out); }
+  body:has(.drawer-overlay.is-open) .status { translate: 0 -56px; }
+
   .modal-overlay {
     padding: 0;
     align-items: stretch;
@@ -133,10 +137,21 @@ body {
   }
 }
 
-/* Three pages and the More menu on one line. */
-@media (max-width: 380px) {
+/* The smallest phones need smaller words as well to keep the pages and the More
+   menu on one line, and to keep a filter's choice from being cut off. */
+@media (max-width: 364px) {
+  .site-bar { column-gap: 4px; }
+  .site-nav { gap: 2px; }
   .site-nav a,
-  .more-menu > summary { padding-inline: 9px; font-size: 0.9rem; }
+  .more-menu > summary { font-size: 0.9rem; }
+  .filter-button { padding: 9px 26px 10px 11px; }
+  .filter-button::after { right: 12px; }
+}
+
+@media (max-width: 340px) {
+  .site-nav a,
+  .more-menu > summary { font-size: 0.84rem; }
+  .filter-value { font-size: 0.88rem; }
 }
 
 @media (max-width: 360px) {

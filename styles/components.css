@@ -673,7 +673,32 @@ input:focus-visible {
   to { opacity: 0; transform: translateY(24%); }
 }
 
-/* Indicators ------------------------------------------------------------- */
+/* Fold-out headings ------------------------------------------------------- */
+.fold > summary {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  list-style: none;
+}
+.fold > summary::-webkit-details-marker { display: none; }
+/* ANIM-54. What is under the heading opens by its height, in js/earth-motion.js, and the
+   arrow points the way it goes. */
+.fold > summary::after {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin-right: 5px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform var(--motion-slow) var(--ease-out);
+}
+.fold[open]:not(.is-closing) > summary::after { transform: translateY(2px) rotate(225deg); }
+/* Keeps the margins of what is inside within the height that moves. */
+.fold-body { display: flow-root; }
+
 /* Next-launch spotlight -------------------------------------------------- */
 .next-launch-card {
   position: relative;
@@ -3176,6 +3201,13 @@ button.directory-country { cursor: pointer; }
   overflow-wrap: anywhere;
   min-width: 0;
 }
+
+/* A long name or date splits evenly instead of leaving one word on a line of its own. */
+.spotlight-title,
+.launch-card h3,
+.saved-card h3,
+.details-title,
+.details-grid dd { text-wrap: balance; }
 
 /* Flex/grid children must be allowed to shrink so nothing forces desktop width. */
 .hero-copy,

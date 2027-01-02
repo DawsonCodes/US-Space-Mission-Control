@@ -208,5 +208,26 @@ check("the main search finds a provider by its usual name and by its country", (
   assert.ok(!matchesKeyword(flight("ariane"), "japan"));
 });
 
+const falcon = {
+  name: "Falcon 9 Block 5 | Starlink Group 6-1", rocket: "Falcon 9 Block 5", location: "Cape Canaveral SFS, FL, USA",
+  padName: "Space Launch Complex 40", providerId: 121, providerName: "SpaceX", agencies: [], details: "A batch of satellites for the first shell."
+};
+
+check("the main search takes words in any order, and the state by its name", () => {
+  for (const query of ["spacex florida", "florida SpaceX", "starlink cape", "falcon 9", "  block   5 ", "batch of satellites", "fl, usa"]) {
+    assert.ok(matchesKeyword(falcon, query), query);
+  }
+  assert.ok(!matchesKeyword(falcon, "spacex texas"));
+  assert.ok(!matchesKeyword(falcon, "shell batch"), "words spread over a description are not a match");
+});
+
+check("a number has to start a word", () => {
+  const starship = { ...falcon, name: "Starship | Demo", rocket: "Starship", padName: "Launch Complex 39A", details: "" };
+  assert.ok(matchesKeyword(starship, "39a"));
+  assert.ok(matchesKeyword(falcon, "falcon 9"));
+  assert.ok(!matchesKeyword({ ...falcon, name: "Falcon Heavy | Demo", rocket: "Falcon Heavy", padName: "Pad B39", details: "" }, "falcon 9"));
+  assert.ok(!matchesKeyword(starship, "9a"));
+});
+
 if (failures > 0) { console.error(`\n${failures} provider test(s) failed.`); process.exit(1); }
 console.log("\nAll provider tests passed.");

@@ -121,6 +121,9 @@ await check("search takes words in any order, from any column", () => {
   assert.deepEqual(find({ search: "AGENA vandenberg" }), ["KH-4 | 19"]);
   assert.deepEqual(find({ search: "nasa falcon" }), ["Crew-12"]);
   assert.deepEqual(find({ search: "nothing here" }), []);
+  assert.deepEqual(find({ search: "california" }), ["KH-4 | 19", "OV2-5"], "the state is found by its name");
+  assert.deepEqual(find({ search: "titan 5" }), ["OV2-5"]);
+  assert.deepEqual(find({ search: "titan 2" }), [], "a number has to start a word");
   assert.equal(find({ search: "   " }).length, rows.length);
 });
 

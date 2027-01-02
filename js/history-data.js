@@ -10,8 +10,9 @@
 
 import { HISTORY_SCHEMA, NASA_AGENCY_ID } from "./config.js";
 import { netPrecisionKind } from "./net-precision.js";
-import { isNASA, knownRocket, launchOutcome, launchSiteName, orgTags } from "./organizations.js";
+import { isNASA, knownRocket, launchOutcome, launchSiteName, orgTags, rocketVersion, stateName } from "./organizations.js";
 import { countryName, providerOf } from "./providers.js";
+import { plainText } from "./utils.js";
 
 export const RESULTS = ["success", "partial", "failure"];
 
@@ -123,13 +124,10 @@ export function successRate(success, count) {
 
 // ---- Unpacking ---------------------------------------------------------------
 
-const slug = (text) =>
-  String(text).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const slug = (text) => plainText(text).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 // Launch Library files Soviet launches under Russia.
 export const historyCountry = (code) => (code === "RU" ? "Russia and Soviet Union" : countryName(code));
-
-export const plainText = (text) => String(text).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 export function unpackHistory(json) {
   if (json?.schema !== HISTORY_SCHEMA || !Array.isArray(json.launches)) throw new Error("Unreadable launch history");
@@ -140,7 +138,7 @@ export function unpackHistory(json) {
   );
   const rockets = json.rockets.map(([name, family]) => {
     const line = rocketLine(name, family);
-    return { name, line: line || "Not listed", key: slug(line) || "unknown" };
+    return { name: rocketVersion({ rocket: name }), line: line || "Not listed", key: slug(line) || "unknown" };
   });
   const sites = json.sites.map((location) => launchSiteName({ location }));
 
@@ -170,7 +168,7 @@ export function unpackHistory(json) {
         site: sites[s],
         result: RESULTS[result] || "unknown",
         text: plainText(
-          [mission, rocket.name, rocket.line, provider?.name, provider?.full, historyCountry(country), sites[s], json.sites[s], nasa ? "NASA" : ""].join(" ")
+          [mission, rocket.name, rocket.line, provider?.name, provider?.full, historyCountry(country), sites[s], json.sites[s], stateName(json.sites[s]), nasa ? "NASA" : ""].join(" ")
         )
       };
     })

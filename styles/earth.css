@@ -233,29 +233,10 @@
   line-height: 1.5;
 }
 .earth-about summary {
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
   padding: 4px 0;
   border-radius: 6px;
-  list-style: none;
   transition: color var(--motion-fast) var(--ease-standard);
 }
-.earth-about summary::-webkit-details-marker { display: none; }
-/* ANIM-54. The text opens by its height, in js/earth-motion.js, and the arrow points the
-   way it goes. */
-.earth-about summary::after {
-  content: "";
-  width: 7px;
-  height: 7px;
-  margin-right: 5px;
-  border: solid currentColor;
-  border-width: 0 1.5px 1.5px 0;
-  transform: translateY(-2px) rotate(45deg);
-  transition: transform var(--motion-slow) var(--ease-out);
-}
-.earth-about[open]:not(.is-closing) summary::after { transform: translateY(2px) rotate(225deg); }
 .earth-about summary:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .earth-about p { margin: 8px 0 0; }
 .earth-about a { color: var(--text); }

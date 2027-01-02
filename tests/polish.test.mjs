@@ -243,7 +243,7 @@ check("the saved drawer reserves its scrollbar gutter", () => {
 });
 
 // ---------- units -----------------------------------------------------------
-// This is a U.S. spaceflight dashboard that was showing km and km/h next to °F.
+// The weather showed km and km/h next to °F.
 check("speed and distance read American first, then metric", () => {
   assert.equal(formatSpeed(24).text, "15 mph / 24 km/h");
   assert.equal(formatDistance(24140).text, "15 mi / 24 km");

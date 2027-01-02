@@ -3,6 +3,7 @@
 // triggers a browser download (see main.js). All timestamps are UTC.
 
 import { hasLaunchTime, isApproximateNet } from "./net-precision.js";
+import { rocketVersion } from "./organizations.js";
 
 // Escape a value for an ICS text field per RFC 5545 (backslash, comma,
 // semicolon, and newlines).
@@ -87,7 +88,8 @@ export function buildICS(launch, { now = new Date(), durationMs = 2 * 60 * 60 * 
     : "";
 
   const descLines = [];
-  if (launch?.rocket) descLines.push(`Rocket: ${launch.rocket}`);
+  const rocket = rocketVersion(launch);
+  if (rocket) descLines.push(`Rocket: ${rocket}`);
   if (launch?.providerName || launch?.provider) descLines.push(`Provider: ${launch.providerName || launch.provider}`);
   if (agencyNames) descLines.push(`Agencies: ${agencyNames}`);
   if (launch?.official) descLines.push(`Mission page: ${launch.official}`);

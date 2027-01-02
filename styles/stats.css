@@ -27,10 +27,11 @@ body.stats-page:not(.is-ready) .stats-results { visibility: hidden; }
   gap: 12px;
 }
 
-.stats-page .filter-bar { margin-top: 0; }
+.stats-page .filter-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 0; }
 .stats-page .toolbar-actions .btn { text-decoration: none; }
 
-@media (min-width: 600px) {
+/* Four across once the longest choice fits. */
+@media (min-width: 640px) {
   .stats-page .filter-bar { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
@@ -244,9 +245,8 @@ body.stats-page:not(.is-ready) .stats-results { visibility: hidden; }
 .rank-rate { font-variant-numeric: tabular-nums; }
 
 .rank-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
 }
 
 .rank-count {
@@ -332,7 +332,6 @@ body.stats-page:not(.is-ready) .stats-results { visibility: hidden; }
 .year-table summary {
   margin: -12px 0;
   padding: 12px 0;
-  cursor: pointer;
   font-weight: 600;
 }
 

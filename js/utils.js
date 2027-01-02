@@ -14,6 +14,27 @@ export function escapeHtml(value) {
     .replaceAll("'", "&#39;");
 }
 
+// What is compared in a search: lower case and without accents, so "cote" finds
+// "Côte".
+export function plainText(value) {
+  return String(value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+
+// Compares a search with texts that have been through plainText. Every word has to be
+// there, in any order. A number or a very short word has to start a word, or
+// "falcon 9" would find everything that leaves from pad 39A.
+export function searchMatcher(query) {
+  const words = plainText(query).split(/\s+/).filter(Boolean);
+  const startsWord = (text, word) => {
+    for (let at = text.indexOf(word); at >= 0; at = text.indexOf(word, at + 1)) {
+      if (!/[a-z0-9]/.test(text[at - 1] || "")) return true;
+    }
+    return false;
+  };
+  const tests = words.map((word) => (/^\D{3,}$/.test(word) ? (text) => text.includes(word) : (text) => startsWord(text, word)));
+  return (text) => tests.every((test) => test(text));
+}
+
 // Only allow http(s) URLs so untrusted data can never inject javascript:/data:
 // schemes into hrefs or image sources.
 export function safeUrl(value) {

@@ -19,13 +19,19 @@ export function canAnimate(el) {
 }
 
 // Restart a CSS animation that hangs off a class, and take the class off again
-// once it has played so the next render does not inherit it.
+// once it has played so the next render does not inherit it. Restarted on the way,
+// it gets its full time again.
+const replaying = new WeakMap();
+
 export function replay(el, className, ms = 0) {
   if (!el?.classList) return;
+  const timers = replaying.get(el) || {};
+  replaying.set(el, timers);
+  clearTimeout(timers[className]);
   el.classList.remove(className);
   void el.offsetWidth;
   el.classList.add(className);
-  if (ms) setTimeout(() => el.classList.remove(className), ms);
+  if (ms) timers[className] = setTimeout(() => el.classList.remove(className), ms);
 }
 
 // Run a render, then slide everything that is still there from its old place to

@@ -15,7 +15,7 @@ globalThis.window = { matchMedia: () => ({ matches: false }), requestAnimationFr
 
 const { API_UPCOMING, API_PREVIOUS } = await import("../js/config.js");
 const { simplifyLaunch, dedupeLaunches } = await import("../js/normalize.js");
-const { isNASA, orgTags, flightType, matchesOrg } = await import("../js/organizations.js");
+const { isNASA, orgTags, flightType, matchesOrg, rocketName, rocketVersion } = await import("../js/organizations.js");
 const { accentStripe, buildPastLaunch } = await import("../js/launch-view.js");
 
 let failures = 0;
@@ -103,6 +103,20 @@ check("orbital rockets from other countries are not left without a flight type",
     assert.equal(flightType({ rocket }), "orbital", rocket);
   }
   assert.equal(flightType({ rocket: "Somebody's Rocket" }), "unknown", "an unfamiliar rocket must not be guessed");
+});
+
+check("a rocket goes by its usual name, and an unknown one by none", () => {
+  const kairos = { rocket: "Kii-based Advanced & Instant ROcket System" };
+  assert.equal(rocketVersion(kairos), "KAIROS");
+  assert.equal(rocketName(kairos), "KAIROS");
+  assert.equal(rocketVersion({ rocket: "Falcon 9 Block 5" }), "Falcon 9 Block 5");
+  for (const rocket of ["Unknown Launch Vehicle", "", undefined]) assert.equal(rocketVersion({ rocket }), "");
+});
+
+check("a pad without coordinates has none, and is not put at zero", () => {
+  const at = (latitude, longitude) => simplifyLaunch({ id: "x", name: "A | B", net: "2035-06-30T00:00:00Z", pad: { name: "Pad", latitude, longitude, location: {} } });
+  for (const missing of [null, undefined, "", "unknown"]) assert.deepEqual([at(missing, missing).padLat, at(missing, missing).padLon], [null, null]);
+  assert.deepEqual([at("28.5", "-80.5").padLat, at("28.5", "-80.5").padLon], [28.5, -80.5]);
 });
 
 if (failures > 0) { console.error(`\n${failures} worldwide check(s) failed.`); process.exit(1); }

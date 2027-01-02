@@ -9,8 +9,8 @@ import { providerByKey } from "./providers.js";
 export const ORG_COLORS_KEY = "us-space-mission-control-org-colors";
 
 // Curated, accessible accent swatches offered in the customization panel. All
-// are tuned for readable contrast on the dark cinematic background, so users
-// can't pick an unreadable accent.
+// are tuned for readable contrast on the dark background, so users can't pick an
+// unreadable accent.
 export const CURATED_SWATCHES = [
   "#ff7a90", "#ff5e7e", "#ff8a4c", "#ffa94d", "#ffcf5c", "#ffe066",
   "#51d8a8", "#3ad6c5", "#5aa0ff", "#74c0fc", "#7d8bff", "#b69bff",

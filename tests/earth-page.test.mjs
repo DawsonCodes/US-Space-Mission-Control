@@ -181,6 +181,19 @@ check("launch details link to the globe", () => {
   assert.equal(globeLinkHtml(launch({ padLat: null })), "");
 });
 
+check("a launch that has just left is looked up where it still is", () => {
+  assert.match(page, /const detailsLink = \(launch\) =>\s*launches\.includes\(launch\) \? `\.\/\?mission=/);
+});
+
+check("what folds open on a page looks and moves the same on all of them", () => {
+  const parts = { earth: "earth-page", stats: "stats-page" };
+  for (const [name, script] of Object.entries(parts)) {
+    assert.match(readFileSync(`${name}.html`, "utf8"), /<details class="[^"]*\bfold\b/, name);
+    assert.match(readFileSync(`js/${script}.js`, "utf8"), /slideDetails\(/, name);
+  }
+  assert.match(readFileSync("styles/components.css", "utf8"), /\.fold > summary::after/);
+});
+
 check("the group list says what is hidden", () => {
   const rows = groupRows({ starlink: 11134, science: 3 }, new Set(["science"]));
   assert.match(rows, /data-group="starlink" aria-pressed="true"[\s\S]*11,134/);

@@ -2,7 +2,7 @@
 // in Mission overview, and the full list of providers grouped by country. Pure
 // string builders; render.js puts them on the page.
 
-import { escapeHtml } from "./utils.js";
+import { escapeHtml, plainText } from "./utils.js";
 import { ORG, orgTags } from "./organizations.js";
 import { countCountries, countryFromKey, countryName, countryTotals, orgColor, orgName, providerTotals } from "./providers.js";
 
@@ -114,9 +114,6 @@ export function buildTilesHtml({ launches, base, groupBy, active }) {
 
 // ----- Every provider, by country -------------------------------------------
 
-// Lower-case, and without accents, so "cote" finds "Côte".
-export const searchText = (text) => String(text).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-
 export function buildDirectoryHtml(launches, active) {
   const providers = providerTotals(launches, orgTags);
   const countries = countryTotals(launches);
@@ -129,7 +126,7 @@ export function buildDirectoryHtml(launches, active) {
 
   const item = (p, country) => `
         <button class="directory-item" type="button" data-org="${escapeHtml(p.key)}" aria-pressed="${p.key === active}"
-          data-search="${escapeHtml(searchText(`${p.name} ${p.full} ${country}`))}" style="--org-accent:${escapeHtml(orgColor(p.key))}">
+          data-search="${escapeHtml(plainText(`${p.name} ${p.full} ${country}`))}" style="--org-accent:${escapeHtml(orgColor(p.key))}">
           <span class="org-dot" aria-hidden="true"></span>
           <span class="directory-name">${escapeHtml(p.name)}${p.full !== p.name ? `<small>${escapeHtml(p.full)}</small>` : ""}</span>
           <span class="directory-count">${p.count}</span>
@@ -148,10 +145,10 @@ export function buildDirectoryHtml(launches, active) {
       </section>`;
 
   return `
-    <header class="dialog-head">
+    <div class="dialog-head">
       <h2 id="providersTitle" class="dialog-title">All providers</h2>
       <p class="dialog-sub">${providers.length} providers from ${placed} ${placed === 1 ? "country" : "countries"} with upcoming launches.</p>
-    </header>
+    </div>
     <label class="directory-search">
       <span class="sr-only">Search providers and countries</span>
       <input type="search" id="providerSearch" placeholder="Search providers or countries" autocomplete="off" spellcheck="false" />
@@ -163,7 +160,7 @@ export function buildDirectoryHtml(launches, active) {
 // Hide what does not match, in place, so the search box keeps its caret. Returns
 // the first match still showing.
 export function filterByText(container, query, { item, group }) {
-  const words = searchText(query).split(/\s+/).filter(Boolean);
+  const words = plainText(query).split(/\s+/).filter(Boolean);
   let first = null;
   for (const el of container.querySelectorAll(item)) {
     const text = el.getAttribute("data-search") || "";

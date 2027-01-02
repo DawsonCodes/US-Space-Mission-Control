@@ -86,7 +86,7 @@ export function trade(list, change, { direction = 0, rows = () => list.children 
 
 // An explanation that opens and closes by its height, and stays in view as it grows.
 export function slideDetails(details, body) {
-  details.querySelector("summary").addEventListener("click", (event) => {
+  details.querySelector("summary")?.addEventListener("click", (event) => {
     if (!canAnimate(body)) return;
     event.preventDefault();
     const open = !details.open || details.classList.contains("is-closing");
@@ -103,7 +103,7 @@ export function slideDetails(details, body) {
     };
     const scroll = details.closest(".earth-scroll");
     const follow = () => {
-      if (!open || run.playState !== "running") return;
+      if (!scroll || !open || run.playState !== "running") return;
       const inside = scroll.getBoundingClientRect();
       const box = details.getBoundingClientRect();
       const under = box.bottom + 8 - inside.bottom;

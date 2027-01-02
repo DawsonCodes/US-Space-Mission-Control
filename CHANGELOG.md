@@ -4,8 +4,6 @@ Release history for Space Mission Control, newest first.
 
 ## v4.0.0 — Every Launch Worldwide
 
-In progress.
-
 Live Earth
 
 - New Earth page with a 3D globe. Drag to spin it, scroll or pinch to zoom, and
@@ -15,8 +13,8 @@ Live Earth
 - Click a satellite or search for one to see its orbit, height, speed, owner and the
   country or sea below it, and follow it around the world. The space station also lists
   the spacecraft docked to it
-- Day and night as they are at this moment, with city lights, live clouds and the real
-  stars
+- Day and night as they are at this moment, with city lights, recent clouds from
+  weather satellites and the real stars
 - Every launch site with an upcoming launch is on the globe, and the next one counts
   down
 - When a rocket lifts off, it climbs away from its pad on the globe. The page checks
@@ -62,12 +60,12 @@ Launch stats
 - Rankings of the busiest providers, countries and rockets with their success rates.
   Click a row to filter by it
 - Records, such as the busiest month and the most successes in a row
+- A table with every year in numbers
 - See launches opens the same filters on the History page
 - A success rate only says 100% when nothing failed, here and on the History page
 
 Search and filters
 
-- The typing in the search field no longer stops early now and then
 - New filter bar. Each filter shows its current choice and has its own clear button
 - New menus in place of the browser's own. Options show how many launches they leave,
   are grouped, and can be searched when the list is long. On a phone they open from
@@ -81,7 +79,8 @@ Search and filters
 - Flight type is now part of Orbit
 - Sort by provider
 - Reset filters shows how many filters are on
-- Search finds launches by country and by a provider's usual name
+- Search takes words in any order, such as spacex florida, and finds launches by
+  country, by state and by a provider's usual name
 
 Animations
 
@@ -103,10 +102,7 @@ Design
   dates are, where the data comes from and how many requests were used
 - The data source and update times moved from the header to About this data
 - The More menu moved to the top of the page, and Coming up lists five launches
-- The countdown on the featured mission and in mission details is one wide strip
-- The page no longer jumps while the launches load
-- The caption on a photo is readable over a bright picture
-- The weather is asked for again if the first request fails
+- The countdown on the featured mission and in mission details is one strip
 - Shorter, plainer text across the site and this changelog, and a much shorter README
 
 Data
@@ -118,6 +114,14 @@ Data
   takes days instead of weeks
 - The site says the data updates several times a day, which is how often GitHub runs
   the update. It used to say every 30 minutes
+
+Fixed
+
+- The page no longer jumps while the launches load
+- The weather is asked for again if the first request fails
+- A launch about 16 days away could show the forecast for an earlier hour
+- The caption on a photo was hard to read over a bright picture
+- The typing in the search field stopped early now and then
 
 ## v3.9.1 — Space Mission Control
 

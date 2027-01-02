@@ -8,6 +8,7 @@ import { RECORDED_WEATHER_DAYS } from "./config.js";
 import { hasLaunchTime, netPeriodLabel } from "./net-precision.js";
 import {
   orgTags,
+  rocketVersion,
   classifyMissionType,
   missionTypeBadgeClass,
   MISSION_TYPE_LABELS,
@@ -36,7 +37,16 @@ export function detailDate(dateString, utc = false) {
     timeZoneName: "short"
   };
   if (utc) options.timeZone = "UTC";
-  return new Intl.DateTimeFormat(undefined, options).format(date);
+  const format = new Intl.DateTimeFormat(undefined, options);
+  if (utc || date.getTime() >= 0) return format.format(date);
+
+  // Browsers name a time zone from 1970 on, and write "GMT-4" for a launch before
+  // that. So the name comes from a later day with the same offset.
+  const offset = date.getTimezoneOffset();
+  const later = [new Date(1985, 0, 1), new Date(1985, 6, 1)].find((day) => day.getTimezoneOffset() === offset);
+  const zoneOf = (day) => format.formatToParts(day).find((part) => part.type === "timeZoneName")?.value;
+  const zone = later && zoneOf(later);
+  return format.formatToParts(date).map((part) => (part.type === "timeZoneName" ? zone || part.value : part.value)).join("");
 }
 
 // ----- Organization accent stripe -----------------------------------------
@@ -266,7 +276,7 @@ export function buildPastLaunch(launch) {
     <dl class="details-grid">
       ${exact ? row("Launched (UTC)", detailDate(launch.net, true)) : row("Launched", netPeriodLabel(launch))}
       ${exact ? row("Launched (local)", detailDate(launch.net, false)) : ""}
-      ${row("Rocket", launch.rocket || "Not listed")}
+      ${row("Rocket", rocketVersion(launch) || "Not listed")}
       ${row("Pad & location", [launch.padName, launch.location].filter(Boolean).join(" • ") || "Not listed")}
       ${row("Launch provider", launch.providerName)}
       ${row("Mission agencies", agencies)}

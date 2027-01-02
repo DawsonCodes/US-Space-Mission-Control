@@ -29,7 +29,7 @@ globalThis.sessionStorage = { getItem: () => null, setItem() {}, removeItem() {}
 globalThis.window = { matchMedia: () => ({ matches: false }), requestAnimationFrame: () => 0 };
 
 const { launchOutcome, OUTCOME_LABELS, OUTCOME_MEANING, normalizeStatus } = await import("../js/organizations.js");
-const { buildPastLaunch, hasRecordedWeather } = await import("../js/launch-view.js");
+const { buildPastLaunch, detailDate, hasRecordedWeather } = await import("../js/launch-view.js");
 const { simplifyLaunch } = await import("../js/api.js");
 const { API_PREVIOUS } = await import("../js/config.js");
 
@@ -117,6 +117,20 @@ check("a date without a time is not given one", () => {
   const html = buildPastLaunch({ ...base, ...success, net: "1957-10-04T00:00:00Z", netPrecision: "Day" });
   assert.match(html, /<dt>Launched<\/dt>/);
   assert.ok(!/12:00|AM|PM/.test(html), "midnight was shown as the launch time");
+});
+
+check("a launch before 1970 shows the time zone by its name", () => {
+  const before = process.env.TZ;
+  process.env.TZ = "America/New_York";
+  try {
+    assert.match(detailDate("1969-07-16T13:32:00Z"), /09:32\sAM EDT$/);
+    assert.match(detailDate("1957-12-06T16:44:00Z"), /11:44\sAM EST$/);
+    assert.match(detailDate("1957-12-06T16:44:00Z", true), /04:44\sPM UTC$/);
+    assert.match(detailDate("2027-01-07T23:59:00Z"), /06:59\sPM EST$/);
+  } finally {
+    if (before === undefined) delete process.env.TZ;
+    else process.env.TZ = before;
+  }
 });
 
 check("names from Launch Library are escaped", () => {
