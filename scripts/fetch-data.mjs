@@ -24,6 +24,7 @@ import {
   SNAPSHOT_SCHEMA,
   WORKFLOW_MAX_PAGES,
   WORKFLOW_REQUEST_BUDGET,
+  WORKFLOW_REQUEST_CEILING,
   LL2_HOURLY_BUDGET,
   WORKFLOW_RUNS_PER_HOUR,
   WORKFLOW_RETRIES,
@@ -31,6 +32,7 @@ import {
   WORKFLOW_REQUEST_GAP_MS
 } from "../js/config.js";
 import { simplifyLaunch, dedupeMerge } from "../js/normalize.js";
+import { mergePreviousLaunches } from "../js/previous-store.js";
 import { getRecordedWeatherForLaunch } from "../js/weather.js";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -90,6 +92,10 @@ async function request(url, attempt = 0) {
     return await response.json();
   } catch (error) {
     if (error.fatal || attempt >= WORKFLOW_RETRIES) throw error;
+    if (usage.total >= WORKFLOW_REQUEST_CEILING) {
+      log(`${error.message}. Not retrying: this run has used its ${WORKFLOW_REQUEST_CEILING} requests.`);
+      throw error;
+    }
     const wait = RETRY_BASE_MS * 2 ** attempt;
     log(`${error.message}. Retrying in ${wait / 1000}s (attempt ${attempt + 1}/${WORKFLOW_RETRIES}).`);
     await sleep(wait);
@@ -109,7 +115,9 @@ async function fetchAll(url, label, { reserve = 0, maxPages = WORKFLOW_MAX_PAGES
   let stoppedForBudget = false;
   for (let page = 1; page < maxPages; page += 1) {
     if (results.length === 0 || total <= results.length) break;
-    if (usage.total + reserve >= WORKFLOW_REQUEST_BUDGET) {
+    // Planned requests only. Counting retries here meant a few failed attempts
+    // used up the pages, and the run published a short list over a full one.
+    if (usage.total - usage.retries + reserve >= WORKFLOW_REQUEST_BUDGET) {
       stoppedForBudget = true;
       break;
     }
@@ -173,22 +181,14 @@ async function writeSnapshot(path, payload) {
 // itself. Carried forward from the previous publish, so a launch is looked up
 // once and never again: a steady run costs nothing here, and the first one
 // costs at most PREVIOUS_LIMIT lookups.
-async function attachRecordedWeather(launches, existingPath) {
-  const known = new Map();
-  try {
-    const existing = JSON.parse(await readFile(existingPath, "utf8"));
-    for (const launch of existing.launches || []) {
-      if (launch?.id && launch.weather) known.set(launch.id, launch.weather);
-    }
-  } catch {
-    /* nothing published yet */
-  }
-
+async function attachRecordedWeather(launches) {
+  let carried = 0;
   let fetched = 0;
   const out = [];
   for (const launch of launches) {
-    if (known.has(launch.id)) {
-      out.push({ ...launch, weather: known.get(launch.id) });
+    if (launch.weather) {
+      carried += 1;
+      out.push(launch);
       continue;
     }
     try {
@@ -203,8 +203,43 @@ async function attachRecordedWeather(launches, existingPath) {
     }
   }
 
-  log(`weather: ${known.size} carried forward, ${fetched} looked up`);
+  log(`weather: ${carried} carried forward, ${fetched} looked up`);
   return out;
+}
+
+async function readPublished(path) {
+  try {
+    const existing = JSON.parse(await readFile(path, "utf8"));
+    if (Array.isArray(existing?.launches)) return existing;
+  } catch {
+    /* nothing published yet */
+  }
+  return { launches: [], truncated: true };
+}
+
+// The completed-launch window. Merged into what is already published rather
+// than replacing it, the way the browser's own store does, so one short answer
+// cannot empty the panel or throw away weather readings already looked up.
+// Returns an empty list when the feed fails: that leaves the published file
+// alone, and is no reason to hold back the upcoming list this run did get.
+async function buildPrevious() {
+  let feed;
+  try {
+    // Never paged. The query is already ordered newest-first and limited to the
+    // window we keep, but LL2 reports `count` as every completed launch it knows
+    // about, over a thousand, so paging it burnt most of the run budget walking
+    // backwards through history we throw away.
+    feed = await fetchAll(API_PREVIOUS, "previous", { reserve: 0, maxPages: 1 });
+  } catch (error) {
+    console.log(`::warning::Completed launches were not refreshed this run: ${error.message}`);
+    return [];
+  }
+  if (feed.results.length === 0) return [];
+  const merged = mergePreviousLaunches(
+    (await readPublished(OUT_PREVIOUS)).launches,
+    feed.results.map(simplifyLaunch)
+  );
+  return attachRecordedWeather(merged);
 }
 
 async function main() {
@@ -239,16 +274,18 @@ async function main() {
     );
   }
 
+  // Nor a list with pages missing over a complete one. Launches leave the list a
+  // few at a time; losing some because a page came back empty is not that.
+  const truncated = !providers.complete || !nasa.complete;
+  const published = await readPublished(OUT_LAUNCHES);
+  if (truncated && !published.truncated && launches.length < published.launches.length) {
+    throw new Error(
+      `Refusing to publish an incomplete list of ${launches.length} over a complete one of ${published.launches.length}`
+    );
+  }
+
   await sleep(REQUEST_GAP_MS);
-  // Never paged. The query is already ordered newest-first and limited to the
-  // window we keep, but LL2 reports `count` as every completed launch it knows
-  // about — over a thousand — so paging it burnt most of the run budget walking
-  // backwards through history we throw away.
-  const previousFeed = await fetchAll(API_PREVIOUS, "previous", { reserve: 0, maxPages: 1 });
-  const previous = await attachRecordedWeather(
-    previousFeed.results.map(simplifyLaunch),
-    OUT_PREVIOUS
-  );
+  const previous = await buildPrevious();
 
   // Recorded before the write so the published number covers the whole run.
   const apiUsage = {
@@ -270,7 +307,7 @@ async function main() {
   const changedLaunches = await writeSnapshot(OUT_LAUNCHES, {
     schema: SNAPSHOT_SCHEMA,
     generatedAt,
-    truncated: !providers.complete || !nasa.complete,
+    truncated,
     counts: { providers: providers.count, nasa: nasa.count, published: launches.length },
     apiUsage,
     launches

@@ -5,8 +5,23 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta
       name="description"
-      content="U.S. Space Mission Control — track upcoming NASA missions, SpaceX launches, Blue Origin flights, and Rocket Lab launches with live countdowns, launch-site weather, filters, and saved missions."
+      content="Track upcoming U.S. launches from NASA, SpaceX, Blue Origin, Rocket Lab, ULA and Firefly, with live countdowns, launch pad weather, filters and saved missions."
     />
+    <meta name="theme-color" content="#07090d" />
+    <!-- What a shared link looks like in a chat or a feed. The image has to be a
+         full address: the sites that read these tags do not resolve relative ones. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="U.S. Space Mission Control" />
+    <meta
+      property="og:description"
+      content="Upcoming U.S. launches with live countdowns, launch pad weather and saved missions."
+    />
+    <meta property="og:url" content="https://dawsoncodes.github.io/US-Space-Mission-Control/" />
+    <meta
+      property="og:image"
+      content="https://dawsoncodes.github.io/US-Space-Mission-Control/assets/screenshots/dashboard.png"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
     <title>U.S. Space Mission Control</title>
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <!-- iOS ignores an SVG icon and falls back to a screenshot of the page
@@ -57,9 +72,7 @@
 
     <!-- Status messages float over the page rather than sitting inside the
          toolbar, where they scrolled out of view and were routinely missed. -->
-    <div id="status" class="status" role="status" aria-live="polite" hidden>
-      <span class="status-text">Loading launches…</span>
-    </div>
+    <div id="status" class="status" role="status" aria-live="polite" hidden></div>
 
     <div class="shell">
       <header class="hero panel">
@@ -111,6 +124,8 @@
               </div>
             </details>
           </div>
+
+          <section class="up-next" id="upNext" aria-label="Coming up" hidden></section>
         </div>
 
         <!-- Deliberately NOT an aria-live region. The countdown inside it carries a
@@ -304,7 +319,7 @@
             <h2 id="resultsTitle">Upcoming schedule</h2>
             <p id="coverageNote" class="coverage-note" hidden></p>
           </div>
-          <div id="resultsMeta" class="panel-meta">No results loaded yet.</div>
+          <div id="resultsMeta" class="panel-meta" role="status" tabindex="-1">No results loaded yet.</div>
         </div>
 
         <div id="results" class="launch-grid"></div>

@@ -20,8 +20,10 @@ const check = async (label, fn) => {
 
 // Run the real script in a child process with fetch replaced by a stub loaded
 // through --import, and with the output directory pointed at a temp checkout.
-async function runScript({ total, previousTotal = 3, failFirst = 0, gap = 0 }) {
-  const dir = await mkdtemp(join(tmpdir(), "usmc-fetch-"));
+// `fail` is a pattern of URLs that never answer, `emptyFrom` the offset at which
+// pages start coming back empty, and `dir` reuses an earlier run's output.
+async function runScript({ total, previousTotal = 3, failFirst = 0, gap = 0, fail = "", emptyFrom = Infinity, dir = null }) {
+  dir ||= await mkdtemp(join(tmpdir(), "usmc-fetch-"));
   await mkdir(join(dir, "data"), { recursive: true });
 
   const stub = join(dir, "stub.mjs");
@@ -31,21 +33,32 @@ async function runScript({ total, previousTotal = 3, failFirst = 0, gap = 0 }) {
 const TOTAL = ${total};
 const PREVIOUS_TOTAL = ${previousTotal};
 let failsLeft = ${failFirst};
+const FAIL = ${JSON.stringify(fail)};
+const EMPTY_FROM = ${emptyFrom};
+// Recent, because weather is only recorded for about the last three months.
+const DAYS_AGO = (i) => new Date(Date.now() - (i + 1) * 86400000).toISOString();
 globalThis.__calls = [];
 
 const record = (id, i) => ({
-  id: id + i, name: "Mission " + i, net: "2026-11-0" + ((i % 9) + 1) + "T00:00:00Z",
+  id: id + i, name: "Mission " + i, net: id === "prev-" ? DAYS_AGO(i) : "2035-11-0" + ((i % 9) + 1) + "T00:00:00Z",
   status: { id: 3, name: "Launch Successful" },
   launch_service_provider: { id: 121, name: "SpaceX" },
   mission: { name: "m", agencies: [] },
   rocket: { configuration: { full_name: "Falcon 9", families: [] } },
-  pad: { name: "Pad", location: { name: "Cape Canaveral" } }
+  pad: { name: "Pad", latitude: "28.56", longitude: "-80.57", location: { name: "Cape Canaveral" } }
 });
 
 globalThis.fetch = async (url) => {
   const text = String(url);
   globalThis.__calls.push(text);
+  if (text.includes("open-meteo")) {
+    console.log("WEATHER " + text);
+    const start = Date.parse(new URL(text).searchParams.get("start_date")) / 1000;
+    const time = Array.from({ length: 72 }, (_, i) => start + i * 3600);
+    return { ok: true, status: 200, json: async () => ({ hourly: { time, temperature_2m: time.map(() => 21) } }) };
+  }
   console.log("CALL " + text);
+  if (FAIL && new RegExp(FAIL).test(text)) return { ok: false, status: 503, json: async () => ({}) };
 
   if (failsLeft > 0) { failsLeft -= 1; return { ok: false, status: 503, json: async () => ({}) }; }
 
@@ -57,7 +70,7 @@ globalThis.fetch = async (url) => {
   const m = /[?&]offset=(\\d+)/.exec(text);
   const offset = m ? Number(m[1]) : 0;
   const cap = isPrevious ? PREVIOUS_TOTAL : 100;
-  const size = Math.min(cap, Math.max(0, total - offset));
+  const size = offset >= EMPTY_FROM ? 0 : Math.min(cap, Math.max(0, total - offset));
   const prefix = isPrevious ? "prev-" : isNasa ? "nasa-" : "prov-";
   const results = Array.from({ length: size }, (_, i) => record(prefix, offset + i));
   return { ok: true, status: 200, json: async () => ({ count: total, results }) };
@@ -275,9 +288,11 @@ await check("changing only the request count does not trigger a commit", async (
 await check("recorded weather is published with the completed launches", async () => {
   const { dir, out } = await runScript({ total: 4, previousTotal: 3 });
   const snap = await readSnapshot(dir, "previous.json");
-  assert.ok(snap.launches.every((l) => "weather" in l || l.padLat == null),
-    "launches with coordinates should carry a stored reading");
-  assert.match(out, /weather: \d+ carried forward, \d+ looked up/);
+  assert.equal(snap.launches.length, 3);
+  for (const launch of snap.launches) {
+    assert.equal(launch.weather?.status, "ok", `${launch.id} has no reading: ${JSON.stringify(launch.weather)}`);
+  }
+  assert.match(out, /weather: 0 carried forward, 3 looked up/);
   await rm(dir, { recursive: true, force: true });
 });
 
@@ -286,6 +301,7 @@ await check("a launch already carrying weather is not looked up again", async ()
   const first = await runScript({ total: 4, previousTotal: 3 });
   const before = await readSnapshot(first.dir, "previous.json");
   const withWeather = before.launches.filter((l) => l.weather).length;
+  assert.equal(withWeather, 3, "nothing was stored, so there is nothing to carry forward");
 
   const stub = join(first.dir, "stub.mjs");
   const rerun = await new Promise((resolve) => {
@@ -305,6 +321,39 @@ await check("a launch already carrying weather is not looked up again", async ()
   assert.equal(carried, withWeather, `expected ${withWeather} carried forward, got ${carried}`);
   assert.equal(looked, 0, `looked up ${looked} again instead of reusing them`);
   await rm(first.dir, { recursive: true, force: true });
+});
+
+await check("a short answer does not empty the completed-launch window", async () => {
+  const { dir } = await runScript({ total: 4, previousTotal: 12 });
+  await runScript({ total: 4, previousTotal: 1, dir });
+  assert.equal((await readSnapshot(dir, "previous.json")).launches.length, 12);
+  await rm(dir, { recursive: true, force: true });
+});
+
+await check("a failing completed-launch feed does not hold back the upcoming list", async () => {
+  const { dir, code, out } = await runScript({ total: 4, fail: "/previous/" });
+  assert.equal(code, 0, out.slice(-200));
+  assert.equal((await readSnapshot(dir, "launches.json")).launches.length, 4);
+  assert.match(out, /::warning::/, "it should still be visible in the run");
+  await rm(dir, { recursive: true, force: true });
+});
+
+await check("an incomplete list is not published over a complete one", async () => {
+  const { dir } = await runScript({ total: 237 });
+  const { code, out } = await runScript({ total: 237, emptyFrom: 100, dir });
+  assert.equal(code, 1, "the run should fail rather than lose 137 launches");
+  assert.match(out, /Refusing to publish an incomplete list of 100/);
+  assert.equal((await readSnapshot(dir, "launches.json")).launches.length, 237);
+  await rm(dir, { recursive: true, force: true });
+});
+
+await check("retries do not use up the pages, and do not run without limit", async () => {
+  const recovered = await runScript({ total: 437, failFirst: 2 });
+  assert.equal((await readSnapshot(recovered.dir, "launches.json")).launches.length, 437, "retries cost it pages");
+  const hopeless = await runScript({ total: 437, fail: "mission__agency__ids|/previous/|offset=400" });
+  assert.ok(hopeless.calls.length <= 12, `${hopeless.calls.length} requests in one run`);
+  await rm(recovered.dir, { recursive: true, force: true });
+  await rm(hopeless.dir, { recursive: true, force: true });
 });
 
 if (failures > 0) { console.error(`\n${failures} fetch-data test(s) failed.`); process.exit(1); }

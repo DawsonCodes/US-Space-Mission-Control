@@ -9,6 +9,9 @@
   --bg-2: #14171d;  /* graphite */
   --panel: rgba(22, 24, 30, 0.72);
   --panel-strong: rgba(18, 20, 26, 0.92);
+  /* Dialogs and the drawer. Solid: at 92% the cards behind showed through the
+     text being read. */
+  --panel-solid: #12141a;
   --panel-soft: rgba(255, 255, 255, 0.045);
   --text: #eef1f6;
   --muted: #9aa1ad;       /* neutral gray (was blue-gray) */
@@ -162,10 +165,10 @@ body.overlay-open {
   to { transform: translateX(0); }
 }
 
-/* The toast leaves the way it arrived: straight out to the right. */
+/* A notification leaves by fading where it stands. */
 @keyframes statusOut {
-  from { opacity: 1; transform: translate3d(0, 0, 0); }
-  to { opacity: 0; transform: translate3d(28px, 0, 0); }
+  from { opacity: 1; transform: translate(-50%, 0); }
+  to { opacity: 0; transform: translate(-50%, 0); }
 }
 
 /* ----- Centralized reusable motion classes ------------------------------- */

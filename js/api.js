@@ -7,8 +7,7 @@
 // list everybody else does.
 //
 // Calling LL2 directly is still here as a fallback, for when the snapshot is
-// missing (a fresh fork, a local checkout) or has gone stale because the
-// workflow stopped running. That path keeps its rate-limit handling, since it is
+// missing or unreadable (a fresh fork, a local checkout). That path keeps its rate-limit handling, since it is
 // the only one that can be refused.
 
 import {
@@ -308,11 +307,8 @@ export async function fetchDevPreviousLaunches({ signal } = {}) {
 
 // ---- Upcoming launches: snapshot first, LL2 as a fallback -----------------
 // Returns { launches, truncated, source, generatedAt, partial, failedFeeds }.
-// `source` is "snapshot" normally, "snapshot-stale" when the workflow has
-// clearly stopped and LL2 could not stand in, or "live" when LL2 answered.
+// `source` is "snapshot" normally, or "live" when LL2 answered.
 export async function loadLaunches({ signal, allowApi = true } = {}) {
-  let stale = null;
-
   try {
     const snapshot = await fetchSnapshot(SNAPSHOT_LAUNCHES, { signal });
     // Deliberately NOT gated on age. The workflow leaves the file byte-identical
@@ -341,9 +337,14 @@ export async function loadLaunches({ signal, allowApi = true } = {}) {
         failedFeeds: []
       };
     }
-    stale = snapshot; // readable, but old enough to suggest the workflow stopped
+    // A readable file with no launches in it is not data. It used to be kept as a
+    // last resort and saved over the visitor's good copy, leaving them on an
+    // empty page until that copy expired.
   } catch (error) {
-    if (error?.name === "AbortError") throw error;
+    // Only when the caller gave up. A file that is merely slow also ends in an
+    // abort, from our own timeout, and that should fall through to the next
+    // source rather than surface as a failure.
+    if (signal?.aborted) throw error;
     // No snapshot at all: a fork that has never run the workflow, or a local
     // checkout. Fall through to LL2.
   }
@@ -352,54 +353,18 @@ export async function loadLaunches({ signal, allowApi = true } = {}) {
   // withholds permission when it already has something usable to show, so a
   // reload cannot spend a request just to redraw what is already on screen.
   if (!allowApi) {
-    if (stale) {
-      return {
-        launches: stale.launches,
-        truncated: stale.truncated,
-        generatedAt: stale.generatedAt,
-        counts: stale.counts,
-        apiUsage: stale.apiUsage,
-        source: "snapshot-stale",
-        partial: false,
-        failedFeeds: []
-      };
-    }
     const error = new Error("No published data, and the API was not permitted");
     error.name = "NoSnapshotError";
     error.noSnapshot = true;
     throw error;
   }
 
-  try {
-    const live = await fetchLiveLaunches({ signal });
-    return { ...live, source: "live", generatedAt: Date.now() };
-  } catch (error) {
-    if (error?.name === "AbortError") throw error;
-    if (stale) {
-      saveLaunchCache({
-        launches: stale.launches,
-        truncated: stale.truncated,
-        generatedAt: stale.generatedAt
-      });
-      return {
-        launches: stale.launches,
-        truncated: stale.truncated,
-        generatedAt: stale.generatedAt,
-        counts: stale.counts,
-        apiUsage: stale.apiUsage,
-        source: "snapshot-stale",
-        partial: false,
-        failedFeeds: []
-      };
-    }
-
-    // The development mirror is NOT a fallback. It serves a cached dataset that
-    // can be days behind and, when one of its feeds is short, produces exactly
-    // the NASA-only list this app must never show. It is reached only when the
-    // Debug data button is pressed, so nobody is served dated records without
-    // asking for them.
-    throw error;
-  }
+  // A failure here is the caller's to handle. The development mirror is NOT a
+  // fallback: it serves a cached dataset that can be days behind and, when one
+  // of its feeds is short, produces exactly the NASA-only list this app must
+  // never show. It is reached only when the Debug data button is pressed.
+  const live = await fetchLiveLaunches({ signal });
+  return { ...live, source: "live", generatedAt: Date.now() };
 }
 
 // ---- Previous launches (lazy) --------------------------------------------
@@ -427,7 +392,7 @@ export async function fetchPreviousLaunches({ signal, force = false, allowApi = 
       return merged;
     }
   } catch (error) {
-    if (error?.name === "AbortError") throw error;
+    if (signal?.aborted) throw error; // the panel was closed, not a slow file
     // Nothing published: fall through to the store, then to LL2.
   }
 

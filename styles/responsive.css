@@ -57,17 +57,6 @@ body {
   }
 }
 
-/* The floating status toast spans the width on a phone, where a 420px card
-   pinned to one corner would crowd the content it sits over. */
-@media (max-width: 600px) {
-  .status {
-    left: 10px;
-    right: 10px;
-    bottom: 10px;
-    width: auto;
-  }
-}
-
 /* Modal/drawer become full-height sheets on small screens (internal scroll). */
 @media (max-width: 600px) {
   .modal-overlay {
@@ -154,5 +143,16 @@ body {
   .footer {
     flex-direction: row;
     align-items: flex-end;
+  }
+}
+
+/* Phones: a tighter data readout, so it fits one line on all but the smallest. */
+@media (max-width: 480px) {
+  .refresh-window {
+    padding-inline: 12px;
+  }
+
+  .refresh-window-text {
+    font-size: 0.76rem;
   }
 }

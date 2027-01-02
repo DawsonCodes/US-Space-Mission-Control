@@ -9,15 +9,23 @@ import {
   escapeHtml,
   safeUrl,
   formatDate,
+  formatNet,
   formatCompactDate,
-  getRelativeLabel,
   getCountdownText,
   getCountdownParts,
   validTimeZone
 } from "./utils.js";
 import { isFavorite } from "./storage.js";
 import { apiUsageThisSession } from "./api.js";
-import { hasActiveFilters, baseManifest } from "./filters.js";
+import { hasActiveFilters, baseManifest, matchesDateRange } from "./filters.js";
+import {
+  daysUntilLabel,
+  hasFlown,
+  hasLaunchTime,
+  netPeriodLabel,
+  netPrecisionKind
+} from "./net-precision.js";
+import { keepFocus } from "./focus.js";
 import { WEATHER_FORECAST_DAYS } from "./config.js";
 import {
   ORG,
@@ -47,7 +55,7 @@ import {
   formatSpeed,
   formatDistance
 } from "./weather.js";
-import { createStatusTimer, STATUS_DURATION_MS } from "./status-timer.js";
+import { createStatusTimer, statusDuration } from "./status-timer.js";
 
 export const els = {
   status: document.getElementById("status"),
@@ -61,6 +69,7 @@ export const els = {
   dateMode: document.getElementById("dateMode"),
   results: document.getElementById("results"),
   resultsMeta: document.getElementById("resultsMeta"),
+  upNext: document.getElementById("upNext"),
   coverageNote: document.getElementById("coverageNote"),
   activeFilters: document.getElementById("activeFilters"),
   overviewTiles: document.getElementById("overviewTiles"),
@@ -102,32 +111,45 @@ export const els = {
   btnClearSearch: document.getElementById("btnClearSearch")
 };
 
-// ----- Status banner lifecycle -------------------------------------------
-// Temporary, dismissible status messages. Ordinary tones (success/info/warning/
-// removed) auto-dismiss after EXACTLY 10s. A single pure timer (status-timer.js)
-// is the one source of truth: both the visible seconds and the progress-bar
-// width are derived from the SAME remaining value every tick, so they can never
-// desync, and the wall-clock deadline means a hidden/backgrounded tab can't
-// corrupt the timing. Hovering or keyboard-focusing the banner pauses it and
-// preserves the exact remaining time; leaving resumes. "loading" and "error"
-// persist (no countdown) until replaced or dismissed.
+// ----- Notifications ------------------------------------------------------
+// One small message at a time, for things the page does not already show:
+// something the reader just did, or something that went wrong. An ordinary load
+// says nothing, because the header already reports when the data last changed.
+//
+// Most leave on their own after long enough to read them. Hovering or focusing
+// one holds it. "loading" and "error" stay until replaced or dismissed.
 
 const STATUS_TICK_MS = 200;
 const PERSISTENT_TONES = new Set(["loading", "error"]);
-const statusTimer = createStatusTimer(STATUS_DURATION_MS);
+const statusTimer = createStatusTimer();
 let statusInterval = null;
+let statusMs = 0;
+let statusAction = null;
+
+const STATUS_ICONS = {
+  success: '<path d="m5 10.5 3.4 3.4L15 7" />',
+  info: '<path d="M10 9.2v4.6M10 6.3v.1" />',
+  warning: '<path d="M10 5.8v5M10 13.9v.1" />',
+  error: '<path d="m6.5 6.5 7 7M13.5 6.5l-7 7" />',
+  removed: '<path d="M6 10h8" />',
+  loading: '<path d="M10 4a6 6 0 1 1-6 6" />'
+};
+STATUS_ICONS.debug = STATUS_ICONS.warning;
+
+function statusIconHtml(tone) {
+  return `<span class="status-icon" aria-hidden="true"><svg viewBox="0 0 20 20" focusable="false">${STATUS_ICONS[tone] || STATUS_ICONS.info}</svg></span>`;
+}
 
 // The startup overlay covers the dashboard for at least three seconds, so a
 // banner set during it was already a third spent before anyone could read it,
 // and a short boot could burn most of it. While held, a banner is written but
-// kept off screen and its countdown does not start; releasing reveals it and
-// starts the full duration from that moment.
+// kept off screen and its time does not start; releasing reveals it and starts
+// the full duration from that moment.
 //
-// Keeping it off screen matters as much as the countdown. The startup overlay
-// is see-through so the stars show, which means anything fixed on the page
-// shows through it too, and the toast lives outside the .shell that
-// .is-booting hides. It was sitting on the startup screen with a frozen
-// countdown, and its slide-in had already finished behind the overlay.
+// Keeping it off screen matters as much as the timing. The startup overlay is
+// see-through so the stars show, which means anything fixed on the page shows
+// through it too, and the notification lives outside the .shell that
+// .is-booting hides.
 let statusHeld = false;
 let heldTone = null;
 let heldReveal = false;
@@ -143,8 +165,8 @@ export function releaseStatusCountdown() {
   // Reveal now, so the entrance plays as the dashboard appears.
   if (heldReveal && el && el.innerHTML) el.hidden = false;
   heldReveal = false;
-  if (heldTone && statusHasCountdown(heldTone) && el && !el.hidden) {
-    runStatusCountdown();
+  if (heldTone && !PERSISTENT_TONES.has(heldTone) && el && !el.hidden) {
+    runStatusTimer();
   }
   heldTone = null;
 }
@@ -156,25 +178,10 @@ function clearStatusInterval() {
   }
 }
 
-function statusHasCountdown(tone) {
-  return !PERSISTENT_TONES.has(tone);
-}
-
-function paintStatusCountdown() {
-  const el = els.status;
-  if (!el) return;
-  const count = el.querySelector("[data-status-count]");
-  if (count) count.textContent = `${statusTimer.seconds()}s`;
-  const bar = el.querySelector("[data-status-progress]");
-  if (bar) bar.style.width = `${statusTimer.progress() * 100}%`;
-}
-
-function runStatusCountdown() {
+function runStatusTimer() {
   clearStatusInterval();
-  statusTimer.start();
-  paintStatusCountdown();
+  statusTimer.start(statusMs);
   statusInterval = window.setInterval(() => {
-    paintStatusCountdown();
     if (statusTimer.isExpired()) dismissStatus();
   }, STATUS_TICK_MS);
 }
@@ -186,6 +193,7 @@ function prefersReducedMotion() {
 export function dismissStatus() {
   clearStatusInterval();
   statusTimer.stop();
+  statusAction = null;
   const el = els.status;
   // A message raised and then withdrawn during startup must not appear when the
   // dashboard is revealed. It is hidden, so the check below would skip it.
@@ -201,21 +209,35 @@ export function dismissStatus() {
   if (!el || el.hidden) return;
 
   const collapse = () => {
+    // A new message can arrive while the old one is fading. setStatus takes the
+    // class off, so its absence means this clean-up is no longer wanted.
+    if (!el.classList.contains("is-leaving")) return;
     el.hidden = true;
     el.classList.remove("is-leaving");
     el.innerHTML = "";
     delete el.dataset.tone;
   };
 
-  if (prefersReducedMotion()) {
-    collapse();
-    return;
-  }
   el.classList.add("is-leaving");
-  window.setTimeout(collapse, 200);
+  if (prefersReducedMotion()) collapse();
+  else window.setTimeout(collapse, 160);
 }
 
-export function setStatus(message, tone = "info") {
+// Take down a "loading" or "error" message once a load has worked. Anything
+// else is about something the reader did and is left to finish.
+export function clearLoadStatus() {
+  if (PERSISTENT_TONES.has(els.status?.dataset?.tone)) dismissStatus();
+}
+
+// Run the button on the current notification, if it has one.
+export function runStatusAction() {
+  const run = statusAction;
+  dismissStatus();
+  run?.();
+}
+
+// `action` is an optional { label, run } shown as a button, for undoing.
+export function setStatus(message, tone = "info", { action = null } = {}) {
   const el = els.status;
   if (!el) return;
   clearStatusInterval();
@@ -224,36 +246,25 @@ export function setStatus(message, tone = "info") {
   // Off screen while the startup overlay is up; releaseStatusCountdown reveals it.
   el.hidden = statusHeld;
   heldReveal = statusHeld;
+  heldTone = statusHeld ? tone : null;
   el.dataset.tone = tone;
-
-  const withCountdown = statusHasCountdown(tone);
-  // The countdown + progress line are decorative; hide them from assistive tech
-  // so screen readers announce the message once, not every tick.
-  const countdown = withCountdown
-    ? `<span class="status-count" data-status-count aria-hidden="true">${Math.round(STATUS_DURATION_MS / 1000)}s</span>`
-    : "";
-  const progress = withCountdown
-    ? `<span class="status-progress" data-status-progress aria-hidden="true"></span>`
-    : "";
+  statusAction = action?.run || null;
+  statusMs = statusDuration(message, { hasAction: Boolean(statusAction) });
 
   el.innerHTML =
+    statusIconHtml(tone) +
     `<span class="status-text">${escapeHtml(message)}</span>` +
-    countdown +
-    `<button type="button" class="status-close" data-status-close aria-label="Dismiss message">&times;</button>` +
-    progress;
+    (statusAction
+      ? `<button type="button" class="status-action" data-status-action>${escapeHtml(action.label)}</button>`
+      : "") +
+    `<button type="button" class="status-close" data-status-close aria-label="Dismiss message">` +
+    `<svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="m6 6 8 8M14 6l-8 8" /></svg></button>`;
 
-  if (statusHeld) {
-    // The freshly written markup already reads the full duration and the bar
-    // defaults to 100%, so leaving it alone is exactly "not started yet".
-    heldTone = tone;
-    return;
-  }
-  if (!withCountdown) return;
-  runStatusCountdown();
+  if (!statusHeld && !PERSISTENT_TONES.has(tone)) runStatusTimer();
 }
 
-// Pause the auto-dismiss countdown while the banner is hovered or keyboard-
-// focused; resume (preserving remaining time) when the pointer/focus leaves.
+// Hold a notification while it is hovered or focused, and carry on with the
+// time it had left afterwards.
 // Wired once at boot.
 export function setupStatusBanner() {
   const el = els.status;
@@ -262,10 +273,7 @@ export function setupStatusBanner() {
     if (statusTimer.isActive()) statusTimer.pause();
   };
   const resume = () => {
-    if (statusTimer.isActive() && statusTimer.isPaused()) {
-      statusTimer.resume();
-      paintStatusCountdown();
-    }
+    if (statusTimer.isPaused()) statusTimer.resume();
   };
   el.addEventListener("mouseenter", pause);
   el.addEventListener("mouseleave", resume);
@@ -424,7 +432,9 @@ export function favoriteButtonInner(active) {
 function favoriteButtonHtml(launch, { variant = "grid" } = {}) {
   const active = isFavorite(launch.id);
   const cls = variant === "hero" ? "favorite-btn" : "favorite-btn btn-small";
-  const aria = active ? `Remove ${launch.name} from saved` : `Save ${launch.name}`;
+  // One fixed name, with aria-pressed carrying the state. Changing the name as
+  // well said it twice, and the two drifted apart once the button was pressed.
+  const aria = `Save ${launch.name}`;
   return `<button class="${cls} ${active ? "is-active" : ""}" data-favorite-id="${escapeHtml(launch.id)}" type="button" aria-pressed="${active}" aria-label="${escapeHtml(aria)}">${favoriteButtonInner(active)}</button>`;
 }
 
@@ -540,7 +550,6 @@ export function dataSourceLabel() {
   if (state.usingDemo) return "Debug data";
   switch (state.dataSource) {
     case "snapshot": return "Published data";
-    case "snapshot-stale": return "Published data (old)";
     case "live": return "Live data";
     case "dev": return "Development mirror";
     case "cache": return "Saved data";
@@ -598,6 +607,63 @@ function countdownUnitsHtml(net, { compact = false } = {}) {
     <span class="countdown-units${compact ? " is-compact" : ""}" data-countdown-parts="${escapeHtml(net)}" aria-hidden="true">${cells}</span>`;
 }
 
+// What goes where a countdown would. Only a launch with a real time gets one:
+// for the rest it ticked down in seconds to a midnight nobody scheduled. A known
+// day counts in days, and anything vaguer names the period it is expected in.
+// Returns the markup and the caption that belongs under it.
+export function launchClock(launch, { compact = false } = {}) {
+  if (hasLaunchTime(launch)) {
+    return { html: countdownUnitsHtml(launch.net, { compact }), caption: "Countdown" };
+  }
+  const isDay = netPrecisionKind(launch) === "day";
+  const text = isDay ? daysUntilLabel(launch) : compact ? "No date set" : netPeriodLabel(launch);
+  return {
+    html: `<strong class="countdown-flat is-estimate${compact ? " is-compact" : ""}">${escapeHtml(text || "Unknown")}</strong>`,
+    caption: isDay ? "Time TBD" : "Expected"
+  };
+}
+
+// The few launches after the featured one, for the space beside it on a desktop.
+const UP_NEXT_COUNT = 3;
+
+export function buildUpNextHtml(launches) {
+  const rows = launches
+    .map((launch) => {
+      const when = hasLaunchTime(launch) ? getRelativeDays(launch.net) : launchDayLabel(launch);
+      return `
+        <li>
+          <button class="up-next-item" type="button" data-details-id="${escapeHtml(launch.id)}"${accentAttrs(launch)}>
+            <span class="up-next-name">${escapeHtml(launch.name)}</span>
+            <span class="up-next-when">${escapeHtml(when)}</span>
+          </button>
+        </li>`;
+    })
+    .join("");
+  return rows ? `<h2 class="up-next-title">Coming up</h2><ol class="up-next-list">${rows}</ol>` : "";
+}
+
+function launchDayLabel(launch) {
+  return netPrecisionKind(launch) === "day" ? daysUntilLabel(launch) : netPeriodLabel(launch);
+}
+
+function getRelativeDays(net) {
+  const ms = new Date(net).getTime() - Date.now();
+  if (ms <= 0) return "Now";
+  const days = Math.floor(ms / 86400000);
+  if (days >= 1) return days === 1 ? "In 1 day" : `In ${days} days`;
+  const hours = Math.floor(ms / 3600000);
+  return hours >= 1 ? `In ${hours} ${hours === 1 ? "hour" : "hours"}` : "Within the hour";
+}
+
+function renderUpNext() {
+  if (!els.upNext) return;
+  const html = buildUpNextHtml(state.filteredLaunches.slice(1, 1 + UP_NEXT_COUNT));
+  els.upNext.hidden = !html;
+  keepFocus(els.upNext, () => {
+    els.upNext.innerHTML = html;
+  });
+}
+
 let lastHeroId = null;
 
 // Replay a restrained content transition when the featured mission changes.
@@ -610,13 +676,18 @@ function triggerSpotlightEnter() {
 }
 
 export function renderHero() {
+  keepFocus(els.nextLaunchCard, paintHero);
+  renderUpNext();
+}
+
+function paintHero() {
   const launch = state.nextLaunch;
 
   if (!launch) {
     els.nextLaunchCard.innerHTML = `
       <div class="empty-state motion-fade-in">
         <strong>No matching mission</strong>
-        <span>Adjust the organization tab or filters, load live data, or switch to demo mode.</span>
+        <span>Try another organization, or change your filters.</span>
       </div>
     `;
     if (lastHeroId !== null) {
@@ -633,7 +704,8 @@ export function renderHero() {
   const isGo = status.key === "go";
   // Restrained final-hour emphasis (no aggressive flashing; reduced-motion safe).
   const ms = new Date(launch.net).getTime() - Date.now();
-  const isFinalHour = Number.isFinite(ms) && ms > 0 && ms <= 60 * 60 * 1000;
+  const isFinalHour = hasLaunchTime(launch) && ms > 0 && ms <= 60 * 60 * 1000;
+  const clock = launchClock(launch);
   const ringClass = `countdown-ring${isFinalHour ? " is-final-hour" : ""}`;
 
   els.nextLaunchCard.dataset.accent = accent;
@@ -655,12 +727,12 @@ export function renderHero() {
         <dl class="spotlight-facts">
           <div><dt>Rocket</dt><dd>${escapeHtml(launch.rocket || "Unknown rocket")}</dd></div>
           <div><dt>Pad &amp; location</dt><dd>${escapeHtml(locationLabel || "TBA")}</dd></div>
-          <div><dt>Launch time</dt><dd>${escapeHtml(formatDate(launch.net, launch.tzId))}</dd></div>
+          <div><dt>${hasLaunchTime(launch) ? "Launch time" : "Launch date"}</dt><dd>${escapeHtml(formatNet(launch))}</dd></div>
         </dl>
       </div>
       <div class="${ringClass}">
-        ${countdownUnitsHtml(launch.net)}
-        <span>Countdown</span>
+        ${clock.html}
+        <span>${escapeHtml(clock.caption)}</span>
       </div>
     </div>
 
@@ -698,6 +770,10 @@ const ORG_TILE_LABELS = {
 };
 
 export function renderOverview() {
+  keepFocus(els.overviewTiles, paintOverview);
+}
+
+function paintOverview() {
   const total = state.filteredLaunches.length;
   const visible = Math.min(state.visibleCount, total);
   const base = baseManifest();
@@ -841,16 +917,12 @@ export function renderInsights() {
   if (!els.insightsChips) return;
   const pool = state.filteredLaunches;
   const now = Date.now();
-  const days7 = now + 7 * 24 * 60 * 60 * 1000;
-  const days30 = now + 30 * 24 * 60 * 60 * 1000;
   const weatherHorizon = now + WEATHER_FORECAST_DAYS * 24 * 60 * 60 * 1000;
 
-  const inWindow = (l, end) => {
-    const t = new Date(l.net).getTime();
-    return Number.isFinite(t) && t >= now && t <= end;
-  };
-  const within7 = pool.filter((l) => inWindow(l, days7)).length;
-  const within30 = pool.filter((l) => inWindow(l, days30)).length;
+  // The same rule the date filter uses, so a chip and the filter it describes
+  // can never give two different numbers.
+  const within7 = pool.filter((l) => matchesDateRange(l, "7d")).length;
+  const within30 = pool.filter((l) => matchesDateRange(l, "30d")).length;
   const webcasts = pool.filter((l) => safeUrl(l.webcast)).length;
   const orbital = pool.filter((l) => flightType(l) === "orbital").length;
   const suborbital = pool.filter((l) => flightType(l) === "suborbital").length;
@@ -859,8 +931,8 @@ export function renderInsights() {
   const sites = new Set(pool.map((l) => l.padName || l.location).filter(Boolean)).size;
   const weatherable = pool.filter((l) => {
     if (typeof l.padLat !== "number" || typeof l.padLon !== "number") return false;
-    const t = new Date(l.net).getTime();
-    return Number.isFinite(t) && t <= weatherHorizon;
+    if (!hasLaunchTime(l) || hasFlown(l, now)) return false;
+    return new Date(l.net).getTime() <= weatherHorizon;
   }).length;
   // Distinct tracked provider organizations represented in the filtered view.
   const providers = new Set();
@@ -942,11 +1014,11 @@ function buildLaunchCard(launch, index, { enter = false } = {}) {
       <div class="launch-card-body">
         <div class="card-status-row">
           ${statusBadgeHtml(launch)}
-          ${countdownUnitsHtml(launch.net, { compact: true })}
+          ${launchClock(launch, { compact: true }).html}
         </div>
 
         <h3>${escapeHtml(launch.name)}</h3>
-        <div class="card-meta">${escapeHtml(formatDate(launch.net, launch.tzId))}</div>
+        <div class="card-meta">${escapeHtml(formatNet(launch))}</div>
 
         <div class="badge-row card-types">
           ${missionTypeBadgeHtml(launch)}
@@ -1015,10 +1087,13 @@ export function renderResults({ append = false, entrance = "none" } = {}) {
     }
   } else {
     const stagger = entrance === "stagger";
-    els.results.innerHTML = state.filteredLaunches
+    const html = state.filteredLaunches
       .slice(0, visible)
       .map((launch, i) => buildLaunchCard(launch, i, { enter: stagger }))
       .join("");
+    keepFocus(els.results, () => {
+      els.results.innerHTML = html;
+    });
     if (entrance === "fade") pulseResults();
   }
 
@@ -1040,6 +1115,17 @@ function pulseResults() {
 // ----- Saved drawer -------------------------------------------------------
 
 export function renderDrawer() {
+  const removeButtons = () => Array.from(els.drawerList?.querySelectorAll?.(".saved-remove") || []);
+  const at = removeButtons().indexOf(document.activeElement);
+  if (keepFocus(els.drawerList, paintDrawer)) return;
+  // The focused mission was just removed: move to the one that took its place,
+  // or out to the drawer's own controls when nothing is left.
+  const left = removeButtons();
+  const next = left[Math.min(Math.max(at, 0), left.length - 1)];
+  (next || els.savedDrawer?.querySelector?.("[data-overlay-close]"))?.focus?.();
+}
+
+function paintDrawer() {
   renderSavedCount();
   if (state.favorites.length === 0) {
     els.drawerList.innerHTML = `
@@ -1066,16 +1152,13 @@ export function renderDrawer() {
     const bt = new Date(b.net).getTime();
     const av = Number.isFinite(at) ? at : Infinity;
     const bv = Number.isFinite(bt) ? bt : Infinity;
-    const aPast = av < now;
-    const bPast = bv < now;
+    const aPast = hasFlown(a, now);
+    const bPast = hasFlown(b, now);
     if (aPast !== bPast) return aPast ? 1 : -1;
     return av - bv;
   });
 
-  const upcoming = ordered.filter((l) => {
-    const t = new Date(l.net).getTime();
-    return !Number.isFinite(t) || t >= now;
-  }).length;
+  const upcoming = ordered.filter((l) => !hasFlown(l, now)).length;
 
   const summary = `
     <p class="saved-summary">
@@ -1085,10 +1168,10 @@ export function renderDrawer() {
 
   const cards = ordered
     .map((launch) => {
-      const past = new Date(launch.net).getTime() < now;
+      const past = hasFlown(launch, now);
       const timing = past
         ? `<span class="saved-flown">Already flown</span>`
-        : countdownUnitsHtml(launch.net, { compact: true });
+        : launchClock(launch, { compact: true }).html;
 
       return `
         <article class="saved-card${past ? " is-past" : ""}"${accentAttrs(launch)}>
@@ -1106,7 +1189,7 @@ export function renderDrawer() {
           <h3 class="saved-name">${escapeHtml(launch.name)}</h3>
 
           <p class="saved-meta">
-            <span class="saved-date">${escapeHtml(formatCompactDate(launch.net))}</span>
+            <span class="saved-date">${escapeHtml(formatNet(launch, { compact: true }))}</span>
             <span class="saved-place">${escapeHtml(concise(launch))}</span>
           </p>
 
@@ -1194,13 +1277,24 @@ export function buildDetailsContent(launch) {
     ? `<div><dt>Orbit</dt><dd>${escapeHtml(launch.orbitName)}</dd></div>`
     : "";
 
+  // Three clock readings of the same moment, or one plain line when there is no
+  // moment to read.
+  const kind = netPrecisionKind(launch);
   const siteFormatted = siteDate(launch);
-  const siteRow = siteFormatted
-    ? `<div><dt>Launch (site time)</dt><dd>${escapeHtml(siteFormatted)}</dd></div>`
-    : `<div><dt>Launch (site time)</dt><dd>Site timezone unavailable — showing local time above.</dd></div>`;
+  const dateRows =
+    kind === "time"
+      ? `<div><dt>Launch (local)</dt><dd>${escapeHtml(detailDate(launch.net, false))}</dd></div>
+      <div><dt>Launch (UTC)</dt><dd>${escapeHtml(detailDate(launch.net, true))}</dd></div>
+      <div><dt>Launch (site time)</dt><dd>${escapeHtml(siteFormatted || "Site timezone not published")}</dd></div>`
+      : kind === "day"
+        ? `<div><dt>Launch date</dt><dd>${escapeHtml(netPeriodLabel(launch))}</dd></div>
+      <div><dt>Launch time</dt><dd>Not announced yet</dd></div>`
+        : `<div><dt>Launch date</dt><dd>Not announced yet</dd></div>`;
+  const clock = launchClock(launch);
 
-  const validNet = Number.isFinite(new Date(launch.net).getTime());
-  const calendarAction = validNet
+  // Nothing to put in a calendar until at least the day is known.
+  const hasDay = kind === "time" || kind === "day";
+  const calendarAction = hasDay && Number.isFinite(new Date(launch.net).getTime())
     ? `<button class="card-link" data-calendar-id="${escapeHtml(launch.id)}" type="button">Add to calendar</button>`
     : "";
   const shareAction = `<button class="card-link" data-share-id="${escapeHtml(launch.id)}" type="button">Copy mission link</button>`;
@@ -1219,14 +1313,12 @@ export function buildDetailsContent(launch) {
     ${detailsMediaHtml(launch)}
 
     <div class="details-countdown">
-      ${countdownUnitsHtml(launch.net)}
-      <span>Countdown</span>
+      ${clock.html}
+      <span>${escapeHtml(clock.caption)}</span>
     </div>
 
     <dl class="details-grid">
-      <div><dt>Launch (local)</dt><dd>${escapeHtml(detailDate(launch.net, false))}</dd></div>
-      <div><dt>Launch (UTC)</dt><dd>${escapeHtml(detailDate(launch.net, true))}</dd></div>
-      ${siteRow}
+      ${dateRows}
       <div><dt>Rocket</dt><dd>${escapeHtml(launch.rocket || "Unknown rocket")}</dd></div>
       <div><dt>Pad &amp; location</dt><dd>${escapeHtml(locationLabel || "TBA")}</dd></div>
       ${providerRow}
@@ -1418,6 +1510,9 @@ export function buildWeatherHtml(result, { compact = false, recorded = false } =
   }
   if (result.status === "beyond-horizon") {
     return wrap(`<p class="weather-msg">Weather outlook available closer to launch.</p>`);
+  }
+  if (result.status === "unscheduled") {
+    return wrap(`<p class="weather-msg">A weather outlook will appear once a launch time is set.</p>`);
   }
   if (result.status === "beyond-archive") {
     return wrap(`<p class="weather-msg">No recorded weather is available this far back.</p>`);

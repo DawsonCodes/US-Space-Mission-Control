@@ -415,166 +415,113 @@ select optgroup {
   background-color: rgba(255, 255, 255, 0.03);
 }
 
-/* Status banner ---------------------------------------------------------- */
-/* A floating toast, not a strip in the toolbar. It used to sit inside the
-   filter panel, where it scrolled off with the page and was missed more often
-   than it was read. Pinned to the bottom-right, above everything, and it drifts
-   gently so it reads as hovering rather than stuck on. */
+/* Notifications ---------------------------------------------------------- */
+/* One small solid pill, bottom centre. The tone lives in the icon alone: with
+   tinted text, a tinted border, a ticking number and a shrinking bar, a message
+   about saving a mission was the loudest thing on the page. */
 .status {
+  --tone: var(--accent);
   position: fixed;
   z-index: 60;
-  right: clamp(12px, 2.5vw, 28px);
-  bottom: clamp(12px, 2.5vw, 28px);
-  width: min(420px, calc(100vw - 24px));
-  overflow: hidden;
+  left: 50%;
+  bottom: max(20px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(460px, calc(100vw - 24px));
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 14px 16px;
+  gap: 10px;
+  padding: 8px 8px 8px 12px;
   border-radius: var(--radius-md);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  /* Opaque enough to stay legible over cards, images and the starfield. */
-  background-color: rgba(16, 19, 26, 0.94);
-  backdrop-filter: blur(10px);
-  box-shadow:
-    0 18px 40px rgba(0, 0, 0, 0.55),
-    0 2px 0 rgba(255, 255, 255, 0.04) inset;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background-color: #1b1e24;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
   color: var(--text);
-  font-size: 0.92rem;
-  /* Slides in, then sits perfectly still. The drift loop it used to run read as
-     jitter rather than as floating, and a permanently animating fixed element
-     kept its own compositor layer awake for the life of the page. */
-  animation: toastIn 260ms var(--ease-out) both;
+  font-size: 0.9rem;
+  line-height: 1.4;
+  animation: toastIn 180ms var(--ease-out) both;
 }
 
-/* ANIM-32 — the toast slides in from the right and stays put. */
+/* ANIM-32: rises a few pixels into place, then stays completely still. */
 @keyframes toastIn {
-  from { opacity: 0; transform: translate3d(28px, 0, 0); }
-  to   { opacity: 1; transform: translate3d(0, 0, 0); }
+  from { opacity: 0; transform: translate(-50%, 8px); }
+  to   { opacity: 1; transform: translate(-50%, 0); }
 }
+
+.status[hidden] { display: none; }
+
+.status.is-leaving { animation: statusOut 140ms var(--ease-standard) forwards; }
 
 @media (prefers-reduced-motion: reduce) {
   .status { animation: none; }
 }
 
-@supports not (backdrop-filter: blur(10px)) {
-  .status { background-color: rgba(16, 19, 26, 0.985); }
-}
+.status[data-tone="success"] { --tone: var(--success); }
+.status[data-tone="warning"],
+.status[data-tone="debug"] { --tone: var(--warning); }
+.status[data-tone="error"] { --tone: var(--danger); }
+.status[data-tone="removed"] { --tone: var(--muted); }
 
-/* Per-second countdown for auto-dismissing messages (decorative; aria-hidden). */
-.status-count {
-  flex: none;
-  font-size: 0.78rem;
-  font-variant-numeric: tabular-nums;
-  color: var(--muted);
-  opacity: 0.8;
-  min-width: 2.4ch;
-  text-align: right;
-}
-
-/* Shrinking progress line along the bottom edge. Both the width and the visible
-   seconds are derived from the same remaining-time value every tick (~250ms), so
-   they can never desync. A short linear transition smooths the steps; the global
-   reduced-motion rule zeroes it, leaving honest stepped progress. */
-.status-progress {
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  height: 2px;
+.status svg {
+  display: block;
   width: 100%;
-  background: linear-gradient(90deg, var(--accent), var(--accent-2));
-  transition: width 0.25s linear;
-  pointer-events: none;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-/* Collapse fully when dismissed so no empty gap is left in the toolbar. */
-.status[hidden] {
-  display: none;
+.status-icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--tone);
 }
 
-.status.is-leaving {
-  /* Overrides the float loop, which would otherwise fight the exit. */
-  animation: statusOut 0.2s var(--ease-standard) forwards;
-}
+.status[data-tone="loading"] .status-icon { animation: bootSpin 0.9s linear infinite; }
 
 .status-text {
   flex: 1;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
+.status-action,
 .status-close {
   flex: none;
   cursor: pointer;
-  width: 26px;
-  height: 26px;
-  display: grid;
-  place-items: center;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background-color: rgba(255, 255, 255, 0.05);
-  color: inherit;
-  font-size: 1.05rem;
-  line-height: 1;
-  transition: background-color 0.18s ease, border-color 0.18s ease;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  transition: background-color var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard);
 }
 
-.status-close:hover {
-  background-color: rgba(255, 255, 255, 0.12);
-  border-color: var(--line-strong);
-}
-
-.status-close:focus-visible {
-  outline: none;
-  border-color: var(--focus-ring);
-  box-shadow: 0 0 0 3px var(--focus-ring-glow);
-}
-
-/* Semantic tones: success=green, info=blue, warning=amber, error/removed=red,
-   loading=blue/neutral. A removed-saved-mission status is red-toned (destructive),
-   never amber. */
-.status[data-tone="success"] { border-color: rgba(98, 215, 163, 0.3); color: #c9ffe6; }
-.status[data-tone="info"] { border-color: rgba(115, 182, 255, 0.3); color: #cfe2ff; }
-.status[data-tone="warning"] { border-color: rgba(255, 209, 102, 0.3); color: #ffe7a5; }
-.status[data-tone="error"],
-.status[data-tone="removed"],
-.status[data-tone="danger"] { border-color: rgba(255, 128, 142, 0.36); color: #ffc1c9; }
-.status[data-tone="loading"] { border-color: rgba(115, 182, 255, 0.28); color: #cfe2ff; }
-
-/* Debug messages read as a warning, not as ordinary information: amber text,
-   an amber rule, and a dashed edge so a debug session is obvious at a glance. */
-.status[data-tone="debug"] {
-  border-style: dashed;
-  border-color: rgba(255, 193, 64, 0.55);
-  background-color: rgba(255, 193, 64, 0.08);
-  color: #ffd98a;
-}
-.status[data-tone="debug"] .status-progress {
-  background: linear-gradient(90deg, #ffc140, #ffe7a5);
-}
-.status[data-tone="debug"] .status-close { color: #ffd98a; }
-
-/* A floating toast needs an obvious way out, so the close control is a real
-   button rather than a faint glyph. */
-.status-close {
-  flex: none;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background-color: rgba(255, 255, 255, 0.06);
-}
-
-.status-close:hover,
-.status-close:focus-visible {
-  background-color: rgba(255, 255, 255, 0.14);
-  border-color: rgba(255, 255, 255, 0.3);
+.status-action {
+  min-height: 32px;
+  padding: 0 12px;
+  background-color: rgba(255, 255, 255, 0.1);
   color: var(--text);
+  font: inherit;
+  font-weight: 600;
 }
-.status[data-tone="success"] .status-progress { background: linear-gradient(90deg, var(--success), #8be0bb); }
-.status[data-tone="warning"] .status-progress { background: linear-gradient(90deg, var(--warning), #ffe7a5); }
-.status[data-tone="error"] .status-progress,
-.status[data-tone="removed"] .status-progress { background: linear-gradient(90deg, var(--danger), #ffb0bb); }
+
+.status-close {
+  width: 32px;
+  height: 32px;
+  padding: 8px;
+  color: var(--muted);
+}
+
+.status-action:hover { background-color: rgba(255, 255, 255, 0.18); }
+.status-close:hover { background-color: rgba(255, 255, 255, 0.08); color: var(--text); }
+
+.status-action:focus-visible,
+.status-close:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
 
 /* Launch cards ----------------------------------------------------------- */
 .launch-card {
@@ -1084,9 +1031,13 @@ select optgroup {
   transition: opacity 0.25s ease, visibility 0.25s ease;
 }
 
+/* Visible at once on the way in, so only the closing waits for the fade. With
+   visibility easing in as well, the panel was still hidden when focus was moved
+   to it, and a hidden element cannot take focus: no dialog ever received it. */
 .overlay.is-open {
   visibility: visible;
   opacity: 1;
+  transition: opacity 0.25s ease, visibility 0s;
 }
 
 .overlay-backdrop {
@@ -1099,7 +1050,7 @@ select optgroup {
 .overlay-panel {
   position: relative;
   z-index: 1;
-  background: var(--panel-strong);
+  background: var(--panel-solid);
   border: 1px solid var(--line);
   box-shadow: var(--shadow);
   display: flex;
@@ -1463,32 +1414,28 @@ select optgroup {
 .saved-remove {
   flex: none;
   cursor: pointer;
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
   display: grid;
   place-items: center;
   border: 1px solid transparent;
   border-radius: var(--radius-pill);
   background: transparent;
+  /* Full strength at rest. Dimmed until hovered, it was close to invisible on a
+     touch screen, which has no hover. */
   color: var(--muted);
   font-size: 0.78rem;
   line-height: 1;
-  opacity: 0.45;
   transition:
-    opacity var(--motion-fast) var(--ease-standard),
     color var(--motion-fast) var(--ease-standard),
     background-color var(--motion-fast) var(--ease-standard);
 }
-
-.saved-card:hover .saved-remove,
-.saved-card:focus-within .saved-remove { opacity: 1; }
 
 .saved-remove:hover,
 .saved-remove:focus-visible {
   color: #ffc1c9;
   background-color: rgba(255, 128, 142, 0.14);
   border-color: rgba(255, 128, 142, 0.35);
-  opacity: 1;
 }
 
 .saved-name {
@@ -1654,8 +1601,11 @@ select optgroup {
   border: 1px solid var(--line);
   background-color: rgba(255, 255, 255, 0.04);
   color: var(--muted);
-  padding: var(--space-2) var(--space-4);
+  /* Sized so all seven sit on one line on a desktop; at full size Firefly
+     wrapped onto a row of its own. */
+  padding: var(--space-2) var(--space-3);
   min-height: 38px;
+  font-size: 0.94rem;
   font-weight: 500;
   transition:
     border-color var(--motion-normal) var(--ease-standard),
@@ -3208,6 +3158,24 @@ html.is-booting .boot[hidden] { display: grid; }
 .countdown-units.is-compact .cd-sep { font-size: 0.85rem; }
 .countdown-flat.is-compact { font-size: 0.9rem; }
 
+/* A launch with no time shows when it is expected instead of a countdown. Quiet,
+   so the few launches that are actually counting down stand out. */
+.countdown-flat.is-estimate { text-wrap: balance; }
+.countdown-flat.is-estimate.is-compact {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 500;
+}
+.countdown-ring .countdown-flat.is-estimate { max-width: 140px; font-size: 1.15rem; line-height: 1.25; }
+.saved-foot .countdown-flat.is-estimate { margin-left: 0; }
+
+#resultsMeta:focus { outline: none; }
+#resultsMeta:focus-visible {
+  border-radius: var(--radius-sm);
+  box-shadow: 0 0 0 3px var(--focus-ring-glow);
+}
+
 /* The card status row now pairs the status badge with the live countdown. */
 .card-status-row { flex-wrap: wrap; row-gap: 6px; }
 .card-status-row .countdown-units { margin-left: auto; }
@@ -3362,4 +3330,75 @@ html.is-booting .boot[hidden] { display: grid; }
    details view enough that it usually fits without scrolling. */
 @media (min-width: 1180px) {
   .details-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+/* Coming up --------------------------------------------------------------- */
+/* Fills the space beside the featured mission, so it only exists where there is
+   a space: once the hero stacks, the cards themselves follow straight after. */
+.up-next { display: none; }
+
+@media (min-width: 860px) {
+  .up-next:not([hidden]) {
+    display: block;
+    margin-top: auto;
+    padding-top: var(--space-5);
+  }
+}
+
+.up-next .up-next-title {
+  margin: 0 0 var(--space-2);
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
+.up-next-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.up-next-item {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 40px;
+  padding: var(--space-2) var(--space-2);
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.92rem;
+  text-align: left;
+  transition: background-color var(--motion-fast) var(--ease-standard);
+}
+
+.up-next-item::before {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent-1, var(--org-all));
+}
+
+.up-next-item:hover { background-color: rgba(255, 255, 255, 0.05); }
+.up-next-item:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+
+.up-next-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.up-next-when {
+  flex: none;
+  color: var(--muted);
+  font-size: 0.84rem;
 }

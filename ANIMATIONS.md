@@ -34,7 +34,7 @@ the source with the same id, and listed here.
 | **ANIM-15** | Button press | `.btn:active` | Press / tap | `--motion-fast` | Instant |
 | **ANIM-16** | Save confetti | `.confetti-bit`, `js/main.js` | Mission saved | 640ms burst, 10 particles | Skipped entirely |
 | **ANIM-17** | Saved-card collapse | `.saved-card.is-removing` | Removed from the drawer | `--motion-normal` | Removed immediately |
-| **ANIM-18** | Status banner lifecycle | `.status`, `.status-progress` | Status message shown | 10s timer, 200ms exit | Timer kept, motion dropped |
+| **ANIM-18** | Notification lifecycle | `.status`, `js/status-timer.js` | A notification is shown | 4 to 10s by length, held while hovered or focused | Timer kept, motion dropped |
 | **ANIM-19** | Random-mission flash | `.launch-card.is-flash` | Random mission picked | `--motion-emphasis` ×2 | No flash |
 | **ANIM-20** | Modal open | `.modal-panel`, backdrop | Details / About / Legend / Colors | 280ms scale + fade | Instant |
 | **ANIM-21** | Drawer slide | `.drawer-panel` | Saved drawer opened | 280ms | Instant |
@@ -47,7 +47,7 @@ the source with the same id, and listed here.
 | **ANIM-29** | Segmented countdown roll | `.cd-value.is-rolling` | Each changed D/H/M/S digit — hero, cards, details modal and saved drawer | `--motion-fast` roll-up | Digits update, no roll |
 | **ANIM-30** | Refresh-window pulse | `.refresh-window[data-state="checking"] .refresh-window-dot` | An automatic data check is in flight | 1.4s opacity loop | No pulse, dot stays solid |
 | **ANIM-31** | Debug toggle busy | `.debug-toggle.is-busy` | Debug data pressed, mirror not yet answered | 1.1s opacity loop | No pulse, label still changes |
-| **ANIM-32** | Status toast slide | `.status` | Any status message appears or leaves | 260ms slide in from the right, 200ms out | Appears and leaves instantly |
+| **ANIM-32** | Notification entrance | `.status` | A notification appears or leaves | 180ms rise and fade in, 140ms fade out | Appears and leaves instantly |
 
 ## Notes on the two most involved ones
 

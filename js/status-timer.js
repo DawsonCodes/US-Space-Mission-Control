@@ -1,24 +1,26 @@
-// Pure status-countdown state machine — the single source of truth for the
-// temporary status banner's timing. Both the visible seconds and the progress
-// bar are derived from the SAME remaining-time value, so they can never drift.
-//
-// Timing is wall-clock based (a deadline timestamp), so a backgrounded/hidden
-// tab cannot corrupt it: remaining() always recomputes from the real clock.
-// pause()/resume() preserve the exact remaining time. This module is DOM-free
-// and fully unit-testable.
+// How long a notification stays up. A deadline timestamp rather than a counter,
+// so a backgrounded tab cannot corrupt it, and pausing keeps the exact time
+// left. DOM-free and unit-tested.
 
-export const STATUS_DURATION_MS = 10000;
+// Long enough to read, and no longer. Around 60ms a character is an unhurried
+// reading pace; the floor covers noticing it at all.
+const MIN_MS = 4000;
+const MAX_MS = 10000;
+const ACTION_MS = 8000;
 
-export function createStatusTimer(durationMs = STATUS_DURATION_MS) {
+export function statusDuration(message, { hasAction = false } = {}) {
+  const reading = 2000 + String(message || "").length * 60;
+  return Math.min(MAX_MS, Math.max(hasAction ? ACTION_MS : MIN_MS, reading));
+}
+
+export function createStatusTimer() {
   let deadline = 0;
   let remainingWhenPaused = null; // ms remaining while paused; null when running
   let active = false;
 
   return {
-    duration: durationMs,
-
     // Begin (or restart) a fresh countdown. Resets any paused state.
-    start(now = Date.now()) {
+    start(durationMs, now = Date.now()) {
       active = true;
       remainingWhenPaused = null;
       deadline = now + durationMs;
@@ -57,17 +59,6 @@ export function createStatusTimer(durationMs = STATUS_DURATION_MS) {
       if (!active) return 0;
       if (remainingWhenPaused !== null) return remainingWhenPaused;
       return Math.max(0, deadline - now);
-    },
-
-    // Visible whole seconds, derived from remaining().
-    seconds(now = Date.now()) {
-      return Math.ceil(this.remaining(now) / 1000);
-    },
-
-    // Progress fraction 0..1 (full -> empty), derived from the same remaining().
-    progress(now = Date.now()) {
-      const r = this.remaining(now);
-      return Math.max(0, Math.min(1, r / durationMs));
     },
 
     // True once a running (non-paused) timer has reached its deadline.

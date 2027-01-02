@@ -5,6 +5,7 @@
 // previews live without re-rendering. No dependencies.
 
 import { ORG_LABELS } from "./organizations.js";
+import { keepFocus } from "./focus.js";
 import {
   CUSTOMIZABLE_ORGS,
   CURATED_SWATCHES,
@@ -70,7 +71,9 @@ export function wireColorCustomizer(container, onChange = () => {}) {
   if (!container) return;
 
   const refresh = () => {
-    container.innerHTML = buildColorCustomizerContent();
+    keepFocus(container, () => {
+      container.innerHTML = buildColorCustomizerContent();
+    });
     onChange();
   };
 

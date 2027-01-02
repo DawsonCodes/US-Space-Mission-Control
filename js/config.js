@@ -106,6 +106,10 @@ export const WORKFLOW_MAX_PAGES = 8;
 // than the ~220 that actually exist, so nothing is left behind in practice.
 export const WORKFLOW_REQUEST_BUDGET = 7;
 export const LL2_HOURLY_BUDGET = 15;
+// Ceiling for one run once retries are counted. Pages are planned against the
+// budget above; retries are on top of it, and without a ceiling a bad run could
+// spend sixteen requests, more than the whole hourly allowance.
+export const WORKFLOW_REQUEST_CEILING = 12;
 export const WORKFLOW_RUNS_PER_HOUR = 2;
 
 // Feed A — all tracked provider launches (orbital + suborbital so New Shepard

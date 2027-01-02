@@ -3,6 +3,7 @@
 
 import { state } from "./state.js";
 import { API_URL_HOSTS } from "./config.js";
+import { netPeriodLabel, netPrecisionKind } from "./net-precision.js";
 
 export function escapeHtml(value) {
   return String(value ?? "")
@@ -54,27 +55,6 @@ export function isPublicMissionUrl(value) {
   if (parsed.pathname.toLowerCase().includes("/api/")) return "";
 
   return url;
-}
-
-// Launch Library publishes a placeholder NET for a launch with no confirmed
-// time: a month, quarter or year boundary at exactly midnight UTC, with the
-// status left at To Be Determined or To Be Confirmed. 221 of the 224 launches
-// currently published are like this, so treating one as a real timestamp
-// invents a precision the data never had, and shifting it into local time moves
-// it onto the wrong calendar day as well.
-//
-// LL2's own net_precision is the authority when the snapshot carries it. The
-// shape check below is the fallback for files published before that field was
-// captured, and for the demo data.
-const VAGUE_NET_PRECISION_RE = /month|quarter|year|half|decade/i;
-const TENTATIVE_STATUS_RE = /^to be (determined|confirmed)$/i;
-
-export function isApproximateNet(launch) {
-  const precision = String(launch?.netPrecision || "").trim();
-  if (precision) return VAGUE_NET_PRECISION_RE.test(precision);
-
-  if (!/T00:00:00(?:\.000)?Z$/.test(String(launch?.net || ""))) return false;
-  return TENTATIVE_STATUS_RE.test(String(launch?.statusName || "").trim());
 }
 
 // Validate an IANA timezone id by attempting to use it. Returns the id when
@@ -145,23 +125,12 @@ export function formatCompactDate(dateString, tzId) {
   return new Intl.DateTimeFormat(undefined, options).format(date);
 }
 
-export function getRelativeLabel(dateString) {
-  const date = new Date(dateString);
-  if (Number.isNaN(date.getTime())) return "Unknown";
-
-  const diffMs = date.getTime() - Date.now();
-  const absMs = Math.abs(diffMs);
-  const minute = 1000 * 60;
-  const hour = minute * 60;
-  const day = hour * 24;
-
-  if (absMs < minute) return diffMs >= 0 ? "Launching now" : "Just launched";
-
-  const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
-
-  if (absMs < hour) return rtf.format(Math.round(diffMs / minute), "minute");
-  if (absMs < day) return rtf.format(Math.round(diffMs / hour), "hour");
-  return rtf.format(Math.round(diffMs / day), "day");
+// A launch date at the precision it was published with. Use this rather than
+// formatDate for anything that has not flown yet.
+export function formatNet(launch, { compact = false } = {}) {
+  const label = netPeriodLabel(launch);
+  if (label) return netPrecisionKind(launch) === "day" ? `${label}, time TBD` : label;
+  return (compact ? formatCompactDate : formatDate)(launch?.net, launch?.tzId);
 }
 
 export function getCountdownText(dateString) {

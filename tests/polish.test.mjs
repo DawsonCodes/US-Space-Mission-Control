@@ -186,13 +186,12 @@ check("the status toast floats over the page instead of scrolling with it", () =
   assert.ok(rule, ".status rule present");
   assert.match(rule[0], /position:\s*fixed/, "it scrolled out of view inside the toolbar");
   assert.match(rule[0], /z-index:\s*\d+/);
-  assert.ok(/bottom:/.test(rule[0]) && /right:/.test(rule[0]), "it needs a corner to sit in");
+  assert.match(rule[0], /bottom:/, "it needs an edge to sit against");
 });
 
 check("the toast is opaque enough to read over cards and photos", () => {
   const rule = /\n\.status \{[^}]*\}/s.exec(css)[0];
-  const alpha = Number(/background-color:\s*rgba\([^)]*?,\s*([\d.]+)\)/.exec(rule)?.[1]);
-  assert.ok(alpha >= 0.9, `background alpha ${alpha} is too transparent to read over content`);
+  assert.match(rule, /background-color:\s*#[0-9a-f]{6};/i, "the background is see-through again");
 });
 
 check("the toast lives outside the scrolling shell", () => {
@@ -203,7 +202,8 @@ check("the toast lives outside the scrolling shell", () => {
 });
 
 check("the toast has a real close control", () => {
-  assert.match(css, /\.status-close \{[^}]*border-radius:\s*50%/s);
+  const size = Number(/\.status-close \{[^}]*width:\s*(\d+)px/s.exec(css)?.[1]);
+  assert.ok(size >= 28, `the close button is only ${size}px wide`);
 });
 
 // ---------- random mission --------------------------------------------------
