@@ -135,6 +135,9 @@ export const API_PREVIOUS =
 // same workflow. See scripts/history-store.mjs for the layout.
 export const HISTORY_SCHEMA = 1;
 
+// All of it in one small file, for the list on the history page.
+export const HISTORY_LIST = "data/history/all.json";
+
 // Completed launches from a moment onward, oldest first. Ordered this way the
 // pages never shift underneath a slow collection, because anything new lands at
 // the far end.

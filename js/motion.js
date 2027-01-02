@@ -125,7 +125,7 @@ export function rollNumber(el, from, to, duration = 480) {
   const start = now();
   const step = () => {
     const t = Math.min(1, (now() - start) / duration);
-    el.textContent = String(Math.round(from + (to - from) * (1 - Math.pow(1 - t, 4))));
+    el.textContent = Math.round(from + (to - from) * (1 - Math.pow(1 - t, 4))).toLocaleString("en-US");
     if (t < 1) window.requestAnimationFrame(step);
   };
   window.requestAnimationFrame(step);

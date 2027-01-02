@@ -35,7 +35,7 @@ export function buildMenuHtml({ label, value, options }) {
           <span class="menu-check" aria-hidden="true"></span>
           ${color ? `<span class="menu-dot" style="background:${escapeHtml(color)}" aria-hidden="true"></span>` : ""}
           <span class="menu-label">${escapeHtml(text)}</span>
-          ${count === undefined ? "" : `<span class="menu-count">${count}</span>`}
+          ${count === undefined ? "" : `<span class="menu-count">${count.toLocaleString("en-US")}</span>`}
           ${note ? `<span class="menu-count">${escapeHtml(note)}</span>` : ""}
         </div>`;
   };

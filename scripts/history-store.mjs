@@ -4,6 +4,8 @@
 //                collection has got
 //   1957.json    that year's launches, oldest first, one per line so a commit
 //                that adds a launch is a one-line change
+//   all.json     the few facts about every launch that the history page lists and
+//                filters by. See js/history-data.js
 //
 // Launches are added and corrected, never dropped. They go in two ways. Each
 // refresh files the newest launches it has already fetched, which costs nothing.
@@ -15,6 +17,7 @@ import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { FEED_PAGE_SIZE, HISTORY_SCHEMA, historyUrl } from "../js/config.js";
+import { packHistory } from "../js/history-data.js";
 import { simplifyLaunch } from "../js/normalize.js";
 import { launchOutcome } from "../js/organizations.js";
 
@@ -148,5 +151,6 @@ export async function writeHistory(dir, history) {
     years: Object.fromEntries(counts.map(([year, rows]) => [year, rows.length]))
   };
   if (await writeIfChanged(join(dir, "index.json"), `${JSON.stringify(index, null, 2)}\n`)) written.push("index.json");
+  if (await writeIfChanged(join(dir, "all.json"), packHistory(counts.flatMap(([, rows]) => rows), history))) written.push("all.json");
   return written;
 }

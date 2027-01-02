@@ -1697,7 +1697,8 @@ export function buildPreviousContent(
       The ${launches.length} most recent completed launches worldwide.
       Outcomes and any published failure cause come from Launch Library 2.
     </p>
-    <div class="previous-list">${rows}</div>`;
+    <div class="previous-list">${rows}</div>
+    <a class="btn previous-all" href="history.html">Launch history since 1957</a>`;
 }
 
 // ----- Previous-launch detail ---------------------------------------------

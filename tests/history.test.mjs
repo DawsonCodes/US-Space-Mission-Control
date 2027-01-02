@@ -113,7 +113,7 @@ await check("once complete, a refresh costs no requests and adds what has flown 
   assert.equal(history.complete, true);
 
   const changed = await writeHistory(dir, history);
-  assert.equal(changed.length, 2, `only the current year and the index should change, not ${changed.join(", ")}`);
+  assert.equal(changed.length, 3, `only the current year, the index and the list should change, not ${changed.join(", ")}`);
 });
 
 await check("a schedule that stopped for months catches up instead of leaving a hole", async (dir) => {

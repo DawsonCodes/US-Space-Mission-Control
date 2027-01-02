@@ -76,7 +76,7 @@ check("sample data that has a name and no id finds the same provider", () => {
 });
 
 // ---------- colours ----------------------------------------------------------
-const LISTED = "spacex ula rocket-lab arianespace blue-origin nasa avio firefly isro mhi isar casc relativity roscosmos jaxa hyimpulse pld-space kari maiaspace esa cas-space expace china-rocket russian-space-forces space-one astra stoke gilmour skyroot northrop-grumman innospace orienspace interstellar skyrora i-space rfa add deep-blue latitude virgin-galactic cnes orbex".split(" ");
+const LISTED = "spacex ula rocket-lab arianespace blue-origin nasa avio firefly isro mhi isar casc relativity roscosmos jaxa hyimpulse pld-space kari maiaspace esa cas-space expace china-rocket russian-space-forces space-one astra stoke gilmour skyroot northrop-grumman innospace orienspace interstellar skyrora i-space rfa add deep-blue latitude virgin-galactic cnes orbex soviet us-air-force khrunichev orbital-sciences ils".split(" ");
 
 const oklab = (hex) => {
   const [r, g, b] = [1, 3, 5].map((i) => {

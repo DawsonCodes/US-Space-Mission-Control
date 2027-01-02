@@ -61,9 +61,14 @@ if (importIssues === 0) ok("all named imports resolve to real exports");
 if (!existsSync(join(root, "index.html"))) fail("index.html is not at the repository root");
 else {
   ok("index.html is at the repository root");
-  const html = readFileSync(join(root, "index.html"), "utf8");
-  if (/\b(?:src|href)\s*=\s*"\/[^/]/.test(html)) fail("index.html contains a leading-slash (absolute-root) asset path");
-  else ok("no leading-slash asset paths in index.html");
+  for (const page of readdirSync(root).filter((name) => name.endsWith(".html"))) {
+    const html = readFileSync(join(root, page), "utf8");
+    if (/\b(?:src|href)\s*=\s*"\/[^/]/.test(html)) fail(`${page} contains a leading-slash (absolute-root) asset path`);
+    else ok(`no leading-slash asset paths in ${page}`);
+    for (const [, path] of html.matchAll(/\b(?:src|href)\s*=\s*"(?!https?:|#|\.\/")([^"?#]+)/g)) {
+      if (!existsSync(join(root, path))) fail(`${page} points at ${path}, which does not exist`);
+    }
+  }
 }
 
 // ---- 3. No absolute-root imports/paths in JS or CSS ----------------------

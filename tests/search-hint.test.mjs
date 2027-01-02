@@ -79,8 +79,9 @@ check("an empty field shows the typewriter in place of the placeholder", () => {
   const dispose = setupSearchHint(input, hint);
   assert.equal(hint.hidden, false);
   assert.equal(input.placeholder, "", "both would be drawn on top of each other");
-  tick(4);
-  assert.ok(hint.term.textContent.length >= 2, "nothing was typed");
+  // One step to pick a term and two letters, which is all there is of "H3".
+  tick(3);
+  assert.equal(hint.term.textContent.length, 2, "nothing was typed");
   dispose();
 });
 
