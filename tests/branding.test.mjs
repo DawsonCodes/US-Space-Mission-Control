@@ -24,7 +24,7 @@ check("the favicon is valid, self-contained SVG", () => {
 });
 
 check("it carries an accessible name", () => {
-  assert.match(svg, /aria-label="U\.S\. Space Mission Control"/);
+  assert.match(svg, /aria-label="Space Mission Control"/);
   assert.match(svg, /<title>/);
 });
 

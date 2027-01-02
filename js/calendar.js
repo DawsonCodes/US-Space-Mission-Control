@@ -108,7 +108,7 @@ export function buildICS(launch, { now = new Date(), durationMs = 2 * 60 * 60 * 
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//U.S. Space Mission Control//EN",
+    "PRODID:-//Space Mission Control//EN",
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
     "BEGIN:VEVENT",

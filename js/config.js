@@ -159,9 +159,10 @@ export const API_NASA =
 export const OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast";
 
 // Keys used for localStorage (prefs, favorites, manifest cache) and
-// sessionStorage (weather cache). Renamed for the U.S. Space Mission Control
-// rebrand; a one-time migration in storage.js copies data forward from the old
-// spacex-mission-control-* keys.
+// sessionStorage (weather cache). They keep the us- prefix from the product's
+// earlier name on purpose: nobody sees them, and changing them would empty every
+// visitor's saved missions and settings. A one-time migration in storage.js
+// copies data forward from the even older spacex-mission-control-* keys.
 export const STORAGE_KEYS = {
   favorites: "us-space-mission-control-favorites",
   prefs: "us-space-mission-control-prefs",

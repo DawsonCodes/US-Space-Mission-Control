@@ -1,6 +1,16 @@
 # Changelog
 
-Release history for U.S. Space Mission Control, newest first.
+Release history for Space Mission Control, newest first.
+
+## v3.9.1 — Space Mission Control
+
+- Renamed from U.S. Space Mission Control to Space Mission Control, on the page,
+  the startup screen, the browser tab, shared links and calendar exports
+- The site moved to <https://dawsoncodes.github.io/Space-Mission-Control/> along
+  with the repository. Every link in the project points there now. GitHub does
+  not forward the old site address, so older bookmarks need updating
+- Saved missions and settings carry over
+- Screenshots retaken with the new name
 
 ## v3.9.0 — Honest Dates and Quieter Notifications
 

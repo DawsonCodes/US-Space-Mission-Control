@@ -66,7 +66,7 @@ globalThis.window = {
   clearTimeout: clearTimeout.bind(globalThis),
   requestAnimationFrame: () => 0, cancelAnimationFrame() {},
   devicePixelRatio: 1, innerWidth: 1280, innerHeight: 800,
-  location: { href: "https://dawsoncodes.github.io/US-Space-Mission-Control/", search: "", pathname: "/US-Space-Mission-Control/", hash: "" }
+  location: { href: "https://dawsoncodes.github.io/Space-Mission-Control/", search: "", pathname: "/Space-Mission-Control/", hash: "" }
 };
 globalThis.history = { pushState() {}, replaceState() {} };
 

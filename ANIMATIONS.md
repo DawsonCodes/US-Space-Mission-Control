@@ -1,6 +1,6 @@
 # Animation catalog
 
-Every animation in U.S. Space Mission Control is numbered `ANIM-nn`, tagged in
+Every animation in Space Mission Control is numbered `ANIM-nn`, tagged in
 the source with the same id, and listed here.
 
 **Ground rules for all of them**
