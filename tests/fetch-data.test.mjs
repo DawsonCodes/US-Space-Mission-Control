@@ -63,15 +63,14 @@ globalThis.fetch = async (url) => {
   if (failsLeft > 0) { failsLeft -= 1; return { ok: false, status: 503, json: async () => ({}) }; }
 
   const isPrevious = text.includes("/previous/");
-  const isNasa = text.includes("mission__agency__ids");
   // LL2 reports every completed launch it knows about in the count field, over
-  // a thousand of them, regardless of the limit on the query.
-  const total = isPrevious ? 1031 : isNasa ? 0 : TOTAL;
+  // seven thousand of them, regardless of the limit on the query.
+  const total = isPrevious ? 7722 : TOTAL;
   const m = /[?&]offset=(\\d+)/.exec(text);
   const offset = m ? Number(m[1]) : 0;
   const cap = isPrevious ? PREVIOUS_TOTAL : 100;
   const size = offset >= EMPTY_FROM ? 0 : Math.min(cap, Math.max(0, total - offset));
-  const prefix = isPrevious ? "prev-" : isNasa ? "nasa-" : "prov-";
+  const prefix = isPrevious ? "prev-" : "up-";
   const results = Array.from({ length: size }, (_, i) => record(prefix, offset + i));
   return { ok: true, status: 200, json: async () => ({ count: total, results }) };
 };
@@ -189,21 +188,19 @@ await check("the run publishes exactly what it spent on the API", async () => {
   const snap = await readSnapshot(dir, "launches.json");
 
   assert.ok(snap.apiUsage, "apiUsage missing from the snapshot");
-  // 3 provider pages + 1 NASA + 1 previous for this fixture.
-  assert.equal(snap.apiUsage.requests, 5, `unexpected request count: ${snap.apiUsage.requests}`);
-  assert.equal(snap.apiUsage.byFeed.providers, 3);
-  assert.equal(snap.apiUsage.byFeed.nasa, 1);
-  assert.equal(snap.apiUsage.byFeed.previous, 1);
+  // 3 upcoming pages + 1 previous for this fixture.
+  assert.equal(snap.apiUsage.requests, 4, `unexpected request count: ${snap.apiUsage.requests}`);
+  assert.deepEqual(snap.apiUsage.byFeed, { upcoming: 3, previous: 1 });
   assert.equal(snap.apiUsage.retries, 0);
-  assert.match(out, /API requests this run: 5/);
+  assert.match(out, /API requests this run: 4/);
   await rm(dir, { recursive: true, force: true });
 });
 
 await check("the completed-launch feed is never paged", async () => {
-  // LL2 reports over a thousand completed launches in `count` even though the
+  // LL2 reports over seven thousand completed launches in `count` even though the
   // query asks for twenty. Paging that walked backwards through history we
   // throw away and burnt most of the run budget, which then starved the
-  // provider feed and truncated the list everyone actually reads.
+  // upcoming feed and truncated the list everyone actually reads.
   const { dir, out, calls } = await runScript({ total: 237, previousTotal: 20 });
   const previousCalls = calls.filter((c) => c.includes("/previous/"));
   assert.equal(previousCalls.length, 1, `previous feed made ${previousCalls.length} requests`);
@@ -225,12 +222,11 @@ await check("not paging the previous feed leaves the budget for the upcoming one
 });
 
 await check("the real-world upcoming count is published whole", async () => {
-  // LL2 currently reports about 220 upcoming launches for the tracked
-  // providers. Nothing should be left behind at that size, so the dashboard
-  // stops saying a few of the furthest-out ones are missing.
-  const { dir } = await runScript({ total: 219, previousTotal: 20 });
+  // 495 worldwide when the feed was widened in v4.0.0. Nothing should be left
+  // behind at that size, nor for a good while after it grows.
+  const { dir } = await runScript({ total: 590, previousTotal: 20 });
   const snap = await readSnapshot(dir, "launches.json");
-  assert.equal(snap.launches.length, 219);
+  assert.equal(snap.launches.length, 590);
   assert.equal(snap.truncated, false, "a complete list must not be flagged as partial");
   await rm(dir, { recursive: true, force: true });
 });
@@ -251,6 +247,7 @@ await check("a huge feed stops paging rather than blowing the hourly allowance",
   assert.ok(snap.apiUsage.requests <= snap.apiUsage.runBudget, `spent ${snap.apiUsage.requests}`);
   assert.equal(snap.truncated, true, "the shortfall must be reported");
   assert.match(out, /stopped early to stay inside/, "the cap must be logged, not silent");
+  assert.match(out, /::warning::Only \d+ of 5000 upcoming launches/, "and show up on the run");
   await rm(dir, { recursive: true, force: true });
 });
 
@@ -350,7 +347,7 @@ await check("an incomplete list is not published over a complete one", async () 
 await check("retries do not use up the pages, and do not run without limit", async () => {
   const recovered = await runScript({ total: 437, failFirst: 2 });
   assert.equal((await readSnapshot(recovered.dir, "launches.json")).launches.length, 437, "retries cost it pages");
-  const hopeless = await runScript({ total: 437, fail: "mission__agency__ids|/previous/|offset=400" });
+  const hopeless = await runScript({ total: 437, fail: "/previous/|offset=400" });
   assert.ok(hopeless.calls.length <= 12, `${hopeless.calls.length} requests in one run`);
   await rm(recovered.dir, { recursive: true, force: true });
   await rm(hopeless.dir, { recursive: true, force: true });

@@ -18,8 +18,7 @@ import { basename, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import {
-  API_PROVIDERS,
-  API_NASA,
+  API_UPCOMING,
   API_PREVIOUS,
   SNAPSHOT_SCHEMA,
   WORKFLOW_MAX_PAGES,
@@ -31,7 +30,7 @@ import {
   WORKFLOW_RETRY_BASE_MS,
   WORKFLOW_REQUEST_GAP_MS
 } from "../js/config.js";
-import { simplifyLaunch, dedupeMerge } from "../js/normalize.js";
+import { simplifyLaunch, dedupeLaunches } from "../js/normalize.js";
 import { mergePreviousLaunches } from "../js/previous-store.js";
 import { getRecordedWeatherForLaunch } from "../js/weather.js";
 
@@ -62,11 +61,7 @@ const usage = { total: 0, byFeed: {}, retries: 0 };
 function countRequest(url, { retry = false } = {}) {
   usage.total += 1;
   if (retry) usage.retries += 1;
-  const feed = url.includes("/previous/")
-    ? "previous"
-    : url.includes("mission__agency__ids")
-      ? "nasa"
-      : "providers";
+  const feed = url.includes("/previous/") ? "previous" : "upcoming";
   usage.byFeed[feed] = (usage.byFeed[feed] || 0) + 1;
 }
 
@@ -227,7 +222,7 @@ async function buildPrevious() {
   try {
     // Never paged. The query is already ordered newest-first and limited to the
     // window we keep, but LL2 reports `count` as every completed launch it knows
-    // about, over a thousand, so paging it burnt most of the run budget walking
+    // about, over seven thousand, so paging it burnt most of the run budget walking
     // backwards through history we throw away.
     feed = await fetchAll(API_PREVIOUS, "previous", { reserve: 0, maxPages: 1 });
   } catch (error) {
@@ -247,15 +242,9 @@ async function main() {
 
   // Sequential rather than concurrent: there is no deadline here, and one
   // caller at a time is the polite way to sweep an API that rate limits.
-  // Two first pages still to come after this one: NASA and previous.
-  const providers = await fetchAll(API_PROVIDERS, "providers", { reserve: 2 });
-  await sleep(REQUEST_GAP_MS);
-  const nasa = await fetchAll(API_NASA, "nasa", { reserve: 1 });
-
-  const launches = dedupeMerge(
-    providers.results.map(simplifyLaunch),
-    nasa.results.map(simplifyLaunch)
-  );
+  // The completed-launch request is still to come after this one.
+  const upcoming = await fetchAll(API_UPCOMING, "upcoming", { reserve: 1 });
+  const launches = dedupeLaunches(upcoming.results.map(simplifyLaunch));
 
   if (launches.length === 0) {
     // Never publish an empty list over a good one; a bad run should leave the
@@ -263,25 +252,18 @@ async function main() {
     throw new Error("Refusing to publish an empty upcoming-launch snapshot");
   }
 
-  // Never publish a one-feed result either. If the provider feed comes back
-  // empty while NASA does not, what would ship is every NASA mission and
-  // nothing else, and every visitor would see a NASA-only dashboard for the
-  // next half hour. Failing the run leaves the last good snapshot in place,
-  // which is strictly better.
-  if (providers.results.length === 0) {
-    throw new Error(
-      "Refusing to publish: the provider feed returned nothing, which would ship a NASA-only list"
-    );
-  }
-
   // Nor a list with pages missing over a complete one. Launches leave the list a
   // few at a time; losing some because a page came back empty is not that.
-  const truncated = !providers.complete || !nasa.complete;
+  const truncated = !upcoming.complete;
   const published = await readPublished(OUT_LAUNCHES);
   if (truncated && !published.truncated && launches.length < published.launches.length) {
     throw new Error(
       `Refusing to publish an incomplete list of ${launches.length} over a complete one of ${published.launches.length}`
     );
+  }
+
+  if (truncated) {
+    console.log(`::warning::Only ${launches.length} of ${upcoming.count} upcoming launches were fetched this run.`);
   }
 
   await sleep(REQUEST_GAP_MS);
@@ -308,7 +290,7 @@ async function main() {
     schema: SNAPSHOT_SCHEMA,
     generatedAt,
     truncated,
-    counts: { providers: providers.count, nasa: nasa.count, published: launches.length },
+    counts: { upcoming: upcoming.count, published: launches.length },
     apiUsage,
     launches
   });

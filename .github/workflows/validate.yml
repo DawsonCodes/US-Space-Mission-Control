@@ -35,8 +35,8 @@ jobs:
       - name: Classification tests (incl. ULA + Firefly, orbit, launch site)
         run: node tests/classification.test.mjs
 
-      - name: Merge / deduplication tests
-        run: node tests/merge.test.mjs
+      - name: Worldwide feed (every provider, one list)
+        run: node tests/worldwide.test.mjs
 
       - name: Calendar (.ics) tests
         run: node tests/calendar.test.mjs
@@ -65,7 +65,7 @@ jobs:
       - name: Launch API rate-limit handling
         run: node tests/rate-limit.test.mjs
 
-      - name: Automatic refresh + partial-feed protection
+      - name: Automatic refresh + failed-check protection
         run: node tests/auto-refresh.test.mjs
 
       - name: API budget (reloads cost nothing)

@@ -1,5 +1,4 @@
-// Pure normalization of Launch Library 2 payloads into the app's launch shape,
-// plus the conservative field-level merge used to combine the two feeds.
+// Pure normalization of Launch Library 2 payloads into the app's launch shape.
 //
 // This module deliberately touches no browser API. The dashboard imports it
 // through js/api.js, and the scheduled data workflow imports it directly under
@@ -29,6 +28,13 @@ function nameOf(value) {
   if (!value) return "";
   if (typeof value === "string") return value;
   return value.name || "";
+}
+
+// Two-letter country codes. An agency lists one per member, so ESA has dozens
+// and most companies have one; a few records have none.
+function countryCodes(value) {
+  const list = Array.isArray(value) ? value : value ? [value] : [];
+  return list.map((c) => c?.alpha_2_code).filter((code) => /^[A-Z]{2}$/.test(code || ""));
 }
 
 export function simplifyLaunch(raw) {
@@ -101,6 +107,8 @@ export function simplifyLaunch(raw) {
     providerName: lsp?.name || "",
     providerId: lsp?.id ?? null,
     providerType: nameOf(lsp?.type),
+    providerAbbrev: lsp?.abbrev || "",
+    providerCountries: countryCodes(lsp?.country),
     // Mission agencies (NASA overlay, etc.).
     agencies,
     rocket: config?.full_name || config?.name || "",
@@ -109,6 +117,9 @@ export function simplifyLaunch(raw) {
     orbitAbbrev: orbit?.abbrev || "",
     padName: raw?.pad?.name || "",
     location: raw?.pad?.location?.name || "",
+    // Where it lifts off, which is often not the provider's own country: Rocket
+    // Lab is American and flies mostly from New Zealand.
+    padCountry: countryCodes(raw?.pad?.country)[0] || "",
     padLat: toCoord(raw?.pad?.latitude),
     padLon: toCoord(raw?.pad?.longitude),
     // IANA timezone for the launch site, used by the "Launch-site time" mode.
@@ -139,99 +150,12 @@ export function simplifyLaunch(raw) {
   };
 }
 
-// ---- Conservative field-level merge --------------------------------------
-// `a` is the provider-feed record (authoritative on ties for determinism);
-// `b` is the NASA-feed record. Non-empty values win; richer text/timestamps are
-// preserved; agencies are unioned by id (or normalized name).
-
-function nonEmpty(a, b) {
-  const empty = a === null || a === undefined || a === "";
-  return empty ? b : a;
-}
-
-function richerText(a, b) {
-  const al = a ? String(a).length : 0;
-  const bl = b ? String(b).length : 0;
-  return bl > al ? b : a; // ties keep `a`
-}
-
-function moreRecent(a, b) {
-  const ta = a ? new Date(a).getTime() : NaN;
-  const tb = b ? new Date(b).getTime() : NaN;
-  if (Number.isNaN(ta)) return b || a;
-  if (Number.isNaN(tb)) return a;
-  return tb > ta ? b : a;
-}
-
-function unionAgencies(a = [], b = []) {
-  const out = [];
-  const seen = new Set();
-  for (const ag of [...(a || []), ...(b || [])]) {
-    if (!ag) continue;
-    const key = ag.id !== null && ag.id !== undefined ? `id:${ag.id}` : `name:${String(ag.name || "").toLowerCase()}`;
-    if (!key || key === "name:") continue;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    out.push(ag);
+// The feed is paged by offset, so a launch that moves between two requests can
+// turn up on both pages. Keep one of each, soonest first.
+export function dedupeLaunches(launches) {
+  const byId = new Map();
+  for (const launch of launches) {
+    if (launch?.id && !byId.has(launch.id)) byId.set(launch.id, launch);
   }
-  return out;
-}
-
-export function mergeLaunch(a, b) {
-  return {
-    ...b,
-    ...a, // scalar fields default to the provider feed
-    net: nonEmpty(a.net, b.net),
-    netPrecision: nonEmpty(a.netPrecision, b.netPrecision),
-    name: nonEmpty(a.name, b.name),
-    missionName: nonEmpty(a.missionName, b.missionName),
-    missionType: nonEmpty(a.missionType, b.missionType),
-    statusName: nonEmpty(a.statusName, b.statusName),
-    statusId: a.statusId ?? b.statusId,
-    statusAbbrev: nonEmpty(a.statusAbbrev, b.statusAbbrev),
-    failReason: richerText(a.failReason, b.failReason),
-    probability: a.probability ?? b.probability,
-    provider: nonEmpty(a.provider, b.provider),
-    providerName: nonEmpty(a.providerName, b.providerName),
-    providerId: a.providerId ?? b.providerId,
-    providerType: nonEmpty(a.providerType, b.providerType),
-    rocket: richerText(a.rocket, b.rocket),
-    rocketFamily: nonEmpty(a.rocketFamily, b.rocketFamily),
-    orbitName: nonEmpty(a.orbitName, b.orbitName),
-    orbitAbbrev: nonEmpty(a.orbitAbbrev, b.orbitAbbrev),
-    padName: nonEmpty(a.padName, b.padName),
-    location: nonEmpty(a.location, b.location),
-    padLat: a.padLat ?? b.padLat,
-    padLon: a.padLon ?? b.padLon,
-    tzId: nonEmpty(a.tzId, b.tzId),
-    program: richerText(a.program, b.program),
-    details: richerText(a.details, b.details),
-    image: nonEmpty(a.image, b.image),
-    missionImage: nonEmpty(a.missionImage, b.missionImage),
-    missionThumb: nonEmpty(a.missionThumb, b.missionThumb),
-    patchImage: nonEmpty(a.patchImage, b.patchImage),
-    padImage: nonEmpty(a.padImage, b.padImage),
-    programImage: nonEmpty(a.programImage, b.programImage),
-    rocketImage: nonEmpty(a.rocketImage, b.rocketImage),
-    providerImage: nonEmpty(a.providerImage, b.providerImage),
-    webcast: nonEmpty(a.webcast, b.webcast),
-    official: nonEmpty(a.official, b.official),
-    wikipedia: nonEmpty(a.wikipedia, b.wikipedia),
-    lastUpdated: moreRecent(a.lastUpdated, b.lastUpdated),
-    agencies: unionAgencies(a.agencies, b.agencies)
-  };
-}
-
-// Merge any number of already-normalized launch lists, de-duplicating by stable
-// launch id. Earlier lists win ties (pass the provider feed first).
-export function dedupeMerge(...lists) {
-  const map = new Map();
-  for (const list of lists) {
-    for (const launch of list) {
-      if (!launch || !launch.id) continue;
-      const existing = map.get(launch.id);
-      map.set(launch.id, existing ? mergeLaunch(existing, launch) : launch);
-    }
-  }
-  return Array.from(map.values()).sort((x, y) => new Date(x.net) - new Date(y.net));
+  return Array.from(byId.values()).sort((x, y) => new Date(x.net) - new Date(y.net));
 }

@@ -1,9 +1,8 @@
 # Contributing to Space Mission Control
 
 Thanks for your interest in improving Space Mission Control! This is a
-small, friendly, dependency-free portfolio project that tracks NASA missions,
-SpaceX launches, Blue Origin flights, Rocket Lab launches, ULA launches, and
-Firefly launches, and thoughtful contributions of any
+small, friendly, dependency-free portfolio project that tracks rocket launches
+from every provider worldwide, and thoughtful contributions of any
 size are welcome — bug fixes, docs, accessibility tweaks, or new ideas.
 
 ## Before you start
@@ -26,9 +25,8 @@ This project is intentionally simple, and we'd like to keep it that way:
   **relative** asset paths (`js/main.js`, `styles/base.css`, `assets/images/...`)
   and never leading-slash absolute paths (`/js/main.js`). Keep `index.html` at
   the repo root.
-- **Keep the focus.** The product tracks NASA (a civil agency) plus the SpaceX,
-  Blue Origin, Rocket Lab, ULA, and Firefly launch providers. Please don't add
-  other providers or an "other providers" view.
+- **Keep the focus.** The product tracks rocket launches, from any provider in any
+  country. Please don't narrow the feed to particular providers.
 
 ## Branch naming
 
@@ -63,7 +61,7 @@ logic tests with Node:
 
 ```bash
 node tests/classification.test.mjs
-node tests/merge.test.mjs
+node tests/worldwide.test.mjs
 ```
 
 Check the browser console for errors and confirm the page still works at mobile,

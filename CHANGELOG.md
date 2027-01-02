@@ -2,6 +2,19 @@
 
 Release history for Space Mission Control, newest first.
 
+## v4.0.0 — Every Launch Worldwide
+
+In progress. This list grows until the release.
+
+- Every launch Launch Library knows about is on the dashboard, from every
+  provider in every country. That was 495 upcoming launches when it was added,
+  against 333 before. Each card names who is flying it
+- Previous launches covers the whole world too
+- One feed replaces the separate ones for the five providers and NASA, for the
+  same six requests a run. The dashboard can no longer end up showing only NASA
+  missions, because there is no longer a NASA feed to be left with
+- Artemis flights on NASA's own rocket count as NASA missions
+
 ## v3.9.1 — Space Mission Control
 
 - Renamed from U.S. Space Mission Control to Space Mission Control, on the page,

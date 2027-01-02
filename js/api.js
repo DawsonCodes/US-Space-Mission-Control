@@ -11,8 +11,7 @@
 // the only one that can be refused.
 
 import {
-  API_PROVIDERS,
-  API_NASA,
+  API_UPCOMING,
   API_PREVIOUS,
   SNAPSHOT_LAUNCHES,
   SNAPSHOT_PREVIOUS,
@@ -30,9 +29,9 @@ import {
   writePreviousStore,
   mergePreviousLaunches
 } from "./previous-store.js";
-import { simplifyLaunch, dedupeMerge } from "./normalize.js";
+import { simplifyLaunch, dedupeLaunches } from "./normalize.js";
 
-export { simplifyLaunch, mergeLaunch, dedupeMerge } from "./normalize.js";
+export { simplifyLaunch, dedupeLaunches } from "./normalize.js";
 
 // ---- Snapshot -------------------------------------------------------------
 // A static JSON file on our own origin. `cache: "no-cache"` makes the browser
@@ -169,14 +168,17 @@ async function fetchFeedPaged(url, signal, maxPages = FEED_MAX_PAGES) {
   return { results, count: first.count };
 }
 
-// Network fetch of BOTH feeds CONCURRENTLY (provider feed + NASA mission-agency
-// feed), tolerant of a single feed failing. Normalizes, merges, and de-dupes by
-// stable id, then writes the fresh manifest to the cache. Returns
-// { launches, truncated, partial, failedFeeds }:
-//   - partial is true when one feed failed but the other returned usable data
-//     (the UI shows an honest partial-coverage warning instead of an error).
-//   - throws only when BOTH feeds fail (or the request is aborted), so the
-//     caller can fall back to cache/demo/error.
+async function fetchUpcoming(url, signal) {
+  const feed = await fetchFeedPaged(url, signal);
+  return {
+    launches: dedupeLaunches(feed.results.map(simplifyLaunch)),
+    truncated: feed.count > feed.results.length
+  };
+}
+
+// Fetch the upcoming feed over the network, normalize it and write the fresh
+// manifest to the cache. Returns { launches, truncated }, and throws when the
+// feed fails or the request is aborted so the caller can fall back.
 //
 // Cache-first orchestration (read cache, render, background refresh) lives in
 // main.js — this function always hits the network. A built-in timeout aborts a
@@ -197,49 +199,9 @@ export async function fetchLiveLaunches({ signal } = {}) {
   }
 
   try {
-    // allSettled so one provider feed failing temporarily can't destroy a load
-    // that otherwise has usable data.
-    const [providersR, nasaR] = await Promise.allSettled([
-      fetchFeedPaged(API_PROVIDERS, controller.signal),
-      fetchFeedPaged(API_NASA, controller.signal)
-    ]);
-
-    const providersOk = providersR.status === "fulfilled";
-    const nasaOk = nasaR.status === "fulfilled";
-
-    // Total failure (including abort/timeout): surface the error to the caller.
-    if (!providersOk && !nasaOk) {
-      throw providersR.reason || nasaR.reason || new Error("Both launch feeds failed");
-    }
-
-    const providers = providersOk ? providersR.value : { results: [], count: 0 };
-    const nasa = nasaOk ? nasaR.value : { results: [], count: 0 };
-
-    const launches = dedupeMerge(
-      providers.results.map(simplifyLaunch),
-      nasa.results.map(simplifyLaunch)
-    );
-    const truncated =
-      providers.count > providers.results.length || nasa.count > nasa.results.length;
-
-    // Upper bound on what the feeds say exists. The two feeds overlap (a NASA
-    // mission on a SpaceX rocket is in both), so this is only used to say how
-    // much was left behind when the list is truncated.
-    const available = providers.count + nasa.count;
-
-    const failedFeeds = [];
-    if (!providersOk) failedFeeds.push("providers");
-    if (!nasaOk) failedFeeds.push("nasa");
-    const partial = failedFeeds.length > 0;
-
-    // A partial result must never be cached. When the provider feed fails, what
-    // survives is the NASA feed alone, which is every NASA mission and nothing
-    // else. Saving that made the dashboard NASA-only on the next visit before a
-    // single request was even sent, and it stayed that way until a full load
-    // happened to succeed. The caller decides what to show; the cache keeps the
-    // last complete manifest.
-    if (!partial) saveLaunchCache({ launches, truncated, generatedAt: Date.now() });
-    return { launches, truncated, available, partial, failedFeeds };
+    const { launches, truncated } = await fetchUpcoming(API_UPCOMING, controller.signal);
+    saveLaunchCache({ launches, truncated, generatedAt: Date.now() });
+    return { launches, truncated };
   } finally {
     clearTimeout(timeout);
   }
@@ -264,37 +226,15 @@ export async function fetchDevLaunches({ signal } = {}) {
   }
 
   try {
-    const [providersR, nasaR] = await Promise.allSettled([
-      fetchFeedPaged(toDevEndpoint(API_PROVIDERS), controller.signal),
-      fetchFeedPaged(toDevEndpoint(API_NASA), controller.signal)
-    ]);
-
-    const providersOk = providersR.status === "fulfilled";
-    const nasaOk = nasaR.status === "fulfilled";
-    if (!providersOk && !nasaOk) {
-      throw providersR.reason || nasaR.reason || new Error("Both development feeds failed");
-    }
-
-    const providers = providersOk ? providersR.value : { results: [], count: 0 };
-    const nasa = nasaOk ? nasaR.value : { results: [], count: 0 };
-
-    const launches = dedupeMerge(
-      providers.results.map(simplifyLaunch),
-      nasa.results.map(simplifyLaunch)
+    const { launches, truncated } = await fetchUpcoming(
+      toDevEndpoint(API_UPCOMING),
+      controller.signal
     );
     if (launches.length === 0) throw new Error("Development mirror returned nothing");
 
     // Never cached: this data is knowingly out of date, and the cache is what
     // the real dashboard paints from on the next visit.
-    return {
-      launches,
-      truncated:
-        providers.count > providers.results.length || nasa.count > nasa.results.length,
-      source: "dev",
-      generatedAt: Date.now(),
-      partial: !providersOk || !nasaOk,
-      failedFeeds: [...(providersOk ? [] : ["providers"]), ...(nasaOk ? [] : ["nasa"])]
-    };
+    return { launches, truncated, source: "dev", generatedAt: Date.now() };
   } finally {
     clearTimeout(timeout);
   }
@@ -306,7 +246,7 @@ export async function fetchDevPreviousLaunches({ signal } = {}) {
 }
 
 // ---- Upcoming launches: snapshot first, LL2 as a fallback -----------------
-// Returns { launches, truncated, source, generatedAt, partial, failedFeeds }.
+// Returns { launches, truncated, source, generatedAt }.
 // `source` is "snapshot" normally, or "live" when LL2 answered.
 export async function loadLaunches({ signal, allowApi = true } = {}) {
   try {
@@ -332,9 +272,7 @@ export async function loadLaunches({ signal, allowApi = true } = {}) {
         generatedAt: snapshot.generatedAt,
         counts: snapshot.counts,
         apiUsage: snapshot.apiUsage,
-        source: "snapshot",
-        partial: false,
-        failedFeeds: []
+        source: "snapshot"
       };
     }
     // A readable file with no launches in it is not data. It used to be kept as a
@@ -360,9 +298,8 @@ export async function loadLaunches({ signal, allowApi = true } = {}) {
   }
 
   // A failure here is the caller's to handle. The development mirror is NOT a
-  // fallback: it serves a cached dataset that can be days behind and, when one
-  // of its feeds is short, produces exactly the NASA-only list this app must
-  // never show. It is reached only when the Debug data button is pressed.
+  // fallback: it serves a cached dataset that can be days behind. It is reached
+  // only when the Debug data button is pressed.
   const live = await fetchLiveLaunches({ signal });
   return { ...live, source: "live", generatedAt: Date.now() };
 }
@@ -383,7 +320,7 @@ export async function fetchPreviousLaunches({ signal, force = false, allowApi = 
     if (snapshot.launches.length > 0) {
       // Deliberately NOT gated on snapshot age. The workflow leaves this file
       // byte-identical when nothing has changed, so its generatedAt is the last
-      // time a tracked provider actually flew, which is routinely days old.
+      // time anyone actually flew, which is routinely days old.
       // Treating that as stale sent the panel to the API on open, which is
       // precisely what publishing the file exists to avoid. Completed launches
       // do not go out of date; that is what makes them completed.

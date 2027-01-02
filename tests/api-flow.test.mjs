@@ -49,15 +49,15 @@ const check = (label, fn) => { try { fn(); console.log(`ok  - ${label}`); } catc
 // Let the first (failing) load settle.
 await new Promise((r) => setTimeout(r, 120));
 const roundsAfterFirst = rounds;
-check("first uncached load attempted both feeds and failed (no data)", () => {
+check("first uncached load tried the feed and failed (no data)", () => {
   assert.equal(state.launches.length, 0);
-  assert.ok(roundsAfterFirst >= 2, `expected >=2 feed calls, got ${roundsAfterFirst}`);
+  assert.ok(roundsAfterFirst >= 1, `expected a feed call, got ${roundsAfterFirst}`);
 });
 
 // Wait past the retry delay (2500ms) + margin; the single retry runs and fails.
 await new Promise((r) => setTimeout(r, 3000));
 const roundsAfterRetry = rounds;
-check("exactly one automatic retry occurred (second round of feed calls)", () => {
+check("exactly one automatic retry occurred (a second round of calls)", () => {
   assert.ok(roundsAfterRetry > roundsAfterFirst, "a retry happened");
   assert.ok(roundsAfterRetry <= roundsAfterFirst * 2 + 1, `not endless: ${roundsAfterRetry}`);
 });

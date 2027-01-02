@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta
       name="description"
-      content="Track upcoming U.S. launches from NASA, SpaceX, Blue Origin, Rocket Lab, ULA and Firefly, with live countdowns, launch pad weather, filters and saved missions."
+      content="Track upcoming rocket launches from every provider worldwide, with live countdowns, launch pad weather, filters and saved missions."
     />
     <meta name="theme-color" content="#07090d" />
     <!-- What a shared link looks like in a chat or a feed. The image has to be a
@@ -14,7 +14,7 @@
     <meta property="og:title" content="Space Mission Control" />
     <meta
       property="og:description"
-      content="Upcoming U.S. launches with live countdowns, launch pad weather and saved missions."
+      content="Upcoming rocket launches worldwide, with live countdowns, launch pad weather and saved missions."
     />
     <meta property="og:url" content="https://dawsoncodes.github.io/Space-Mission-Control/" />
     <meta
@@ -80,13 +80,13 @@
           <span class="eyebrow">Live spaceflight tracker</span>
           <h1>Space Mission Control</h1>
           <p class="hero-text">
-            Upcoming launches from NASA, SpaceX, Blue Origin, Rocket Lab, ULA and
-            Firefly, with live countdowns, pad weather and saved missions.
+            Upcoming rocket launches from every provider worldwide, with live
+            countdowns, pad weather and saved missions.
           </p>
 
           <div class="org-selector">
             <div class="org-tabs" id="orgTabs" role="tablist" aria-label="Organization filter">
-              <button class="org-tab is-active" role="tab" type="button" data-org="all" aria-selected="true">All tracked missions</button>
+              <button class="org-tab is-active" role="tab" type="button" data-org="all" aria-selected="true">All launches</button>
               <button class="org-tab" role="tab" type="button" data-org="nasa" aria-selected="false" tabindex="-1">NASA</button>
               <button class="org-tab" role="tab" type="button" data-org="spacex" aria-selected="false" tabindex="-1">SpaceX</button>
               <button class="org-tab" role="tab" type="button" data-org="blue-origin" aria-selected="false" tabindex="-1">Blue Origin</button>
@@ -153,8 +153,8 @@
             <h2 id="overviewTitle" class="sr-only">Mission overview</h2>
           </div>
           <p class="overview-note" id="overviewNote">
-            Counts overlap. A NASA mission also counts under the provider flying it,
-            so they will not add up to the total.
+            These do not add up to the total. It includes every provider, and a
+            NASA mission also counts under whoever flies it.
           </p>
         </div>
         <div class="overview-tiles" id="overviewTiles" aria-label="Mission overview"></div>

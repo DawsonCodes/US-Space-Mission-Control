@@ -133,9 +133,8 @@ check("an unsafe webcast URL is rejected, not linked", () => {
 });
 
 // ---------- feed + normalization ------------------------------------------
-check("the previous feed targets the previous endpoint for tracked providers", () => {
+check("the previous feed targets the previous endpoint, newest first", () => {
   assert.match(API_PREVIOUS, /\/launches\/previous\//);
-  assert.match(API_PREVIOUS, /lsp__id=121,141,147,124,265/);
   assert.match(API_PREVIOUS, /ordering=-net/);
   assert.match(API_PREVIOUS, /mode=detailed/);
 });
