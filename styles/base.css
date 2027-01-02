@@ -101,8 +101,7 @@ body {
 }
 
 button,
-input,
-select {
+input {
   font: inherit;
 }
 
@@ -146,16 +145,6 @@ body.overlay-open {
   to { opacity: 1; }
 }
 
-@keyframes modalPop {
-  from { opacity: 0; transform: translateY(12px) scale(0.98); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-
-@keyframes drawerSlide {
-  from { transform: translateX(100%); }
-  to { transform: translateX(0); }
-}
-
 /* A notification leaves by fading where it stands. */
 @keyframes statusOut {
   from { opacity: 1; transform: translate(-50%, 0); }
@@ -173,20 +162,21 @@ body.overlay-open {
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
-@keyframes motionHighlight {
-  0% { box-shadow: 0 0 0 0 rgba(115, 182, 255, 0.5); }
-  100% { box-shadow: 0 0 0 8px rgba(115, 182, 255, 0); }
+.motion-fade-in { animation: overlayFade var(--motion-normal) var(--ease-out) both; }
+
+/* ANIM-07. The frame stays where it is and what is in it changes. */
+.motion-spotlight-enter > * { animation: motionRiseIn 440ms var(--ease-out) backwards; }
+.motion-spotlight-enter > *:nth-child(2) { animation-delay: 60ms; }
+.motion-spotlight-enter > *:nth-child(3) { animation-delay: 120ms; }
+.motion-spotlight-enter > *:nth-child(n + 4) { animation-delay: 180ms; }
+
+/* ANIM-03. Cards come in one after another; --card-index caps how late. */
+@keyframes cardIn {
+  from { opacity: 0; transform: translateY(18px) scale(0.975); }
 }
 
-.motion-fade-in { animation: overlayFade var(--motion-normal) var(--ease-out) both; }
-.motion-rise-in { animation: motionRiseIn var(--motion-normal) var(--ease-out) both; }
-.motion-scale-in { animation: motionScaleIn var(--motion-normal) var(--ease-out) both; }
-.motion-spotlight-enter { animation: motionRiseIn var(--motion-slow) var(--ease-out) both; }
-.motion-highlight { animation: motionHighlight var(--motion-emphasis) var(--ease-out); }
-
-/* Card entrance with a capped per-card stagger (set via --card-index). */
 .motion-card-enter {
-  animation: motionRiseIn var(--motion-normal) var(--ease-out) both;
+  animation: cardIn 460ms var(--ease-out) backwards;
   animation-delay: calc(var(--card-index, 0) * var(--stagger-step));
 }
 
@@ -199,13 +189,12 @@ body.overlay-open {
     animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
+    transition-delay: 0ms !important;
   }
 
   /* Drop entrance transforms entirely so nothing animates into place. */
-  .motion-rise-in,
-  .motion-scale-in,
   .motion-card-enter,
-  .motion-spotlight-enter {
+  .motion-spotlight-enter > * {
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;

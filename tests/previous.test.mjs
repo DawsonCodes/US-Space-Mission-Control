@@ -107,7 +107,7 @@ check("a partial failure is labelled and explained, not called a success", () =>
 
 check("a failure with no published cause says so instead of inventing one", () => {
   const html = buildPreviousContent([{ ...base, statusId: 4, statusName: "Launch Failure", failReason: "" }]);
-  assert.match(html, /No official cause has been published/);
+  assert.match(html, /No cause has been published/);
 });
 
 check("a successful launch shows no failure block", () => {

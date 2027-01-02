@@ -48,6 +48,10 @@ export const MISSION_TYPE_LABELS = {
   science: "Science",
   starlink: "Starlink",
   rideshare: "Rideshare",
+  communications: "Communications",
+  navigation: "Navigation",
+  technology: "Technology",
+  tourism: "Tourism",
   commercial: "Commercial",
   "national-security": "National security",
   "test-flight": "Test flight",
@@ -93,7 +97,7 @@ function agencyHaystack(launch) {
 //  5. National security (USSF / NRO / Space Force / NSSL).
 //  6. Science requires real science signals — NASA presence ALONE does not
 //     imply science (a NASA cargo or crew flight stays cargo/crew).
-//  7. Test flights, then commercial.
+//  7. Test flights, then what the payload is for.
 //  8. "other" (shown as "Unclassified") is the last-resort fallback only.
 export function classifyMissionType(launch) {
   const mt = String(launch?.missionType || "").toLowerCase();
@@ -134,8 +138,9 @@ export function classifyMissionType(launch) {
   if (
     mt.includes("science") ||
     mt.includes("astrophysics") ||
+    mt.includes("heliophysics") ||
     mt.includes("planetary") ||
-    mt.includes("earth science") ||
+    mt.includes("exploration") ||
     /\blunar\b|planetary|telescope|observatory|\brover\b|\bprobe\b|astrophysics/.test(text)
   ) {
     return "science";
@@ -145,11 +150,76 @@ export function classifyMissionType(launch) {
     return "test-flight";
   }
 
-  if (mt.includes("communications") || mt.includes("commercial") || mt.includes("tourism") || /commercial/.test(text)) {
-    return "commercial";
+  for (const type of ["communications", "navigation", "technology", "tourism"]) {
+    if (mt.includes(type)) return type;
   }
 
+  if (mt.includes("commercial") || /commercial/.test(text)) return "commercial";
+
   return "other";
+}
+
+// What kind of science, for narrowing down the largest group. Empty when Launch
+// Library only says "science".
+export const SCIENCE_LABELS = {
+  "science-earth": "Earth science",
+  "science-moon": "Moon",
+  "science-planetary": "Planets and asteroids",
+  "science-space": "Astronomy and the Sun"
+};
+
+export function scienceField(launch) {
+  const mt = String(launch?.missionType || "").toLowerCase();
+  if (mt.includes("earth")) return "science-earth";
+  if (mt.includes("lunar")) return "science-moon";
+  if (mt.includes("planetary") || mt.includes("robotic")) return "science-planetary";
+  if (mt.includes("physics")) return "science-space";
+  return "";
+}
+
+// `type` is a key of MISSION_TYPE_LABELS or of SCIENCE_LABELS.
+export function matchesMissionType(launch, type) {
+  if (type === "all") return true;
+  const own = classifyMissionType(launch);
+  return type in SCIENCE_LABELS ? own === "science" && scienceField(launch) === type : own === type;
+}
+
+// ---- Rockets ---------------------------------------------------------------
+// Launch Library lists every variant, so an Ariane 6 is an Ariane 62, an Ariane
+// 64, an Ariane 64 Block 2 and so on. One name for each rocket people know.
+const ROCKETS = [
+  [/falcon heavy/i, "Falcon Heavy"],
+  [/falcon 9/i, "Falcon 9"],
+  [/starship/i, "Starship"],
+  [/space launch system/i, "Space Launch System"],
+  [/vulcan/i, "Vulcan"],
+  [/atlas v\b/i, "Atlas V"],
+  [/ariane 6/i, "Ariane 6"],
+  [/^vega/i, "Vega"],
+  [/firefly alpha|^alpha\b/i, "Alpha"],
+  [/mark-?3|mk\.? ?iii|lvm-?3/i, "LVM3"],
+  [/gslv/i, "GSLV"],
+  [/pslv/i, "PSLV"],
+  [/^h3\b/i, "H3"],
+  [/soyuz/i, "Soyuz"],
+  [/nuri/i, "Nuri"],
+  [/^kii-based/i, "KAIROS"]
+];
+
+const plain = (text) => String(text).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const slug = (text) => plain(text).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50);
+
+export function rocketName(launch) {
+  const name = String(launch?.rocket || "").trim();
+  if (!name || /^unknown/i.test(name)) return "";
+  const known = ROCKETS.find(([pattern]) => pattern.test(name));
+  if (known) return known[1];
+  const longMarch = /^long march (\d+)/i.exec(name);
+  return longMarch ? `Long March ${longMarch[1]}` : name.replace(/\s+block\s+\w+$/i, "");
+}
+
+export function rocketKey(launch) {
+  return slug(rocketName(launch)) || "unknown";
 }
 
 // ---- Flight-type classification ------------------------------------------
@@ -205,8 +275,7 @@ export const FLIGHT_TYPE_LABELS = {
 // ---- Orbit classification -------------------------------------------------
 // Conservative normalization of LL2 orbit names/abbreviations into a small set
 // of filterable buckets. "unknown" means no orbit data at all; "other" means an
-// orbit is named but doesn't match a known bucket (it still shows under All
-// orbits, never under a specific orbit filter, and is not mislabeled unknown).
+// orbit is named but doesn't match a known bucket.
 export const ORBIT_LABELS = {
   leo: "Low Earth orbit",
   sso: "Sun-synchronous orbit",
@@ -217,7 +286,8 @@ export const ORBIT_LABELS = {
   lunar: "Lunar",
   interplanetary: "Interplanetary",
   suborbital: "Suborbital",
-  unknown: "Unknown orbit"
+  other: "Other orbit",
+  unknown: "Orbit not listed"
 };
 
 export function orbitCategory(launch) {
@@ -236,15 +306,16 @@ export function orbitCategory(launch) {
 }
 
 // ---- Launch-site classification -------------------------------------------
-// Conservative text matching over normalized pad + location data, with a final
-// "other" bucket so nothing is dropped. Multiple naming variants are tolerated.
+// The sites with several spellings have a key of their own. Everywhere else is
+// keyed by the name Launch Library gives it, so a new spaceport needs no code.
+// "other" is only for a launch with no site at all.
 export const LAUNCH_SITE_LABELS = {
   "cape-canaveral": "Cape Canaveral",
   kennedy: "Kennedy Space Center",
   vandenberg: "Vandenberg",
   wallops: "Wallops",
   "rocketlab-lc1": "Rocket Lab Launch Complex 1",
-  other: "Other launch sites"
+  other: "Site not listed"
 };
 
 export function launchSiteCategory(launch) {
@@ -255,7 +326,13 @@ export function launchSiteCategory(launch) {
   if (/cape\s*canaveral|\bccsfs\b|\bccafs\b/.test(text)) return "cape-canaveral";
   if (/vandenberg|\bvsfb\b|\bvafb\b/.test(text)) return "vandenberg";
   if (/wallops|\bmars\s*pad\b|mid-?atlantic\s*regional/.test(text)) return "wallops";
-  return "other";
+  const place = slug(String(launch?.location || "").split(",")[0]);
+  return place ? `loc-${place}` : "other";
+}
+
+export function launchSiteName(launch) {
+  const known = LAUNCH_SITE_LABELS[launchSiteCategory(launch)];
+  return known || String(launch.location).split(",")[0].replace(/^Air launch.*/i, "Air launch").trim();
 }
 
 // ---- Status normalization -------------------------------------------------
@@ -297,9 +374,9 @@ export const OUTCOME_LABELS = {
 // have to know spaceflight conventions.
 export const OUTCOME_MEANING = {
   success: "The mission met its objectives.",
-  partial: "It flew, but not everything went to plan — some objectives were missed.",
+  partial: "The mission met some of its objectives.",
   failure: "The mission did not achieve its objectives.",
-  unknown: "No confirmed outcome has been published yet."
+  unknown: "No result has been published yet."
 };
 
 export function launchOutcome(launch) {

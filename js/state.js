@@ -24,18 +24,14 @@ export const state = {
   activeOrg: "all",
   // Whether the tabs and overview tiles list providers or countries.
   groupBy: "provider",
+  // One field per menu in the filter bar. What each can hold is decided by the
+  // launches on the schedule; see filter-options.js.
   missionType: "all",
-  // Flight-type filter (all | orbital | suborbital). "unknown" launches are
-  // never matched by the explicit orbital/suborbital filters.
-  flightType: "all",
-  // Date-range filter (all | 24h | 7d | 30d | year).
+  rocket: "all",
   dateRange: "all",
-  // Launch-site filter (all | cape-canaveral | kennedy | vandenberg | wallops |
-  // rocketlab-lc1 | other).
   launchSite: "all",
-  // Orbit filter (all | leo | sso | gto | geo | meo | polar | lunar |
-  // interplanetary | suborbital | unknown).
   orbit: "all",
+  status: "all",
   sortMode: "soonest",
   // Whether the Mission insights strip is expanded. Null means "not chosen
   // yet", which falls back to the screen-size default; once the user collapses

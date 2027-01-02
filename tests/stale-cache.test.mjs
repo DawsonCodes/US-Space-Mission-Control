@@ -83,8 +83,8 @@ check("after the refresh fails, cached data stays visible (non-destructive)", ()
 });
 check("status honestly explains the cached data is shown because refresh failed", () => {
   const statusHtml = document.getElementById("status").innerHTML;
-  assert.ok(/because the live refresh failed/i.test(statusHtml), `status was: ${statusHtml}`);
-  assert.ok(/cached launch data from/i.test(statusHtml));
+  assert.ok(/because the update failed/i.test(statusHtml), `status was: ${statusHtml}`);
+  assert.ok(/saved launch data from/i.test(statusHtml));
 });
 
 if (failures > 0) { console.error(`\n${failures} stale-cache check(s) failed.`); process.exit(1); }

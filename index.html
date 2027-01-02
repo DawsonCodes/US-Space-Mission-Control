@@ -23,10 +23,13 @@
     />
     <meta name="twitter:card" content="summary_large_image" />
     <title>Space Mission Control</title>
-    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <!-- The PNG is for browsers that do not read SVG icons. The version is there
+         because browsers hold on to a favicon long after it has changed. -->
+    <link rel="icon" href="assets/favicon-32.png?v=4" type="image/png" sizes="32x32" />
+    <link rel="icon" href="favicon.svg?v=4" type="image/svg+xml" sizes="any" />
     <!-- iOS ignores an SVG icon and falls back to a screenshot of the page
          without this one. Relative, like every other path here. -->
-    <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
+    <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=4" />
     <link rel="stylesheet" href="styles/base.css" />
     <link rel="stylesheet" href="styles/layout.css" />
     <link rel="stylesheet" href="styles/components.css" />
@@ -96,7 +99,7 @@
               </button>
             </div>
             <div class="org-row">
-              <div class="org-tabs" id="orgTabs" role="tablist" aria-label="Whose launches to show">
+              <div class="org-tabs" id="orgTabs" role="tablist" aria-label="Filter by provider or country">
                 <button class="org-tab is-active" role="tab" type="button" data-org="all" aria-selected="true">All launches</button>
               </div>
               <button id="btnProviders" class="org-tab is-picker" type="button" aria-haspopup="dialog">All providers</button>
@@ -104,7 +107,7 @@
           </div>
           <div class="hero-meta">
             <span class="pill-indicator" id="dataSource">Not loaded</span>
-            <span class="pill-indicator" id="lastUpdated">Awaiting data</span>
+            <span class="pill-indicator" id="lastUpdated">Loading</span>
           </div>
 
           <div class="hero-actions">
@@ -163,7 +166,7 @@
         <div class="overview-stats" id="overviewStats"></div>
         <div class="overview-tiles" id="overviewTiles" aria-label="Launches by provider or country"></div>
         <p class="overview-note" id="overviewNote">
-          A NASA mission also counts under whoever flies it.
+          NASA missions are also counted under the provider that launches them.
         </p>
 
         <div class="insights">
@@ -183,147 +186,89 @@
         </div>
       </section>
 
-      <section class="toolbar panel" aria-label="Schedule controls">
-        <div class="toolbar-row">
-          <label class="field field-search">
-            <span class="sr-only">Search missions</span>
-            <input
-              id="keyword"
-              type="search"
-              aria-label="Search missions"
-              placeholder="Search missions…"
-              autocomplete="off"
-            />
-            <button
-              id="btnClearSearch"
-              class="search-clear"
-              type="button"
-              aria-label="Clear search"
-              hidden
-            >&times;</button>
-          </label>
-
-          <label class="field">
-            <span class="field-label">Mission type</span>
-            <span class="select-wrap">
-              <select id="missionType">
-                <option value="all">All types</option>
-                <option value="crew">Crew</option>
-                <option value="cargo">Cargo</option>
-                <option value="science">Science</option>
-                <option value="starlink">Starlink</option>
-                <option value="rideshare">Rideshare</option>
-                <option value="commercial">Commercial</option>
-                <option value="national-security">National security</option>
-                <option value="test-flight">Test flight</option>
-                <option value="other">Other / Unclassified</option>
-              </select>
-            </span>
-          </label>
-
-          <label class="field">
-            <span class="field-label">Flight type</span>
-            <span class="select-wrap">
-              <select id="flightType">
-                <option value="all">All flights</option>
-                <option value="orbital">Orbital</option>
-                <option value="suborbital">Suborbital</option>
-              </select>
-            </span>
-          </label>
-
-          <label class="field">
-            <span class="field-label">Date range</span>
-            <span class="select-wrap">
-              <select id="dateRange">
-                <option value="all">All upcoming</option>
-                <option value="24h">Next 24 hours</option>
-                <option value="7d">Next 7 days</option>
-                <option value="30d">Next 30 days</option>
-                <option value="year">This year</option>
-              </select>
-            </span>
-          </label>
-
-          <label class="field">
-            <span class="field-label">Launch site</span>
-            <span class="select-wrap">
-              <select id="launchSite">
-                <option value="all">All sites</option>
-                <option value="cape-canaveral">Cape Canaveral</option>
-                <option value="kennedy">Kennedy Space Center</option>
-                <option value="vandenberg">Vandenberg</option>
-                <option value="wallops">Wallops</option>
-                <option value="rocketlab-lc1">Rocket Lab Launch Complex 1</option>
-                <option value="other">Other launch sites</option>
-              </select>
-            </span>
-          </label>
-
-          <label class="field">
-            <span class="field-label">Orbit</span>
-            <span class="select-wrap">
-              <select id="orbit">
-                <option value="all">All orbits</option>
-                <option value="leo">Low Earth orbit</option>
-                <option value="sso">Sun-synchronous orbit</option>
-                <option value="gto">Geostationary transfer orbit</option>
-                <option value="geo">Geostationary orbit</option>
-                <option value="meo">Medium Earth orbit</option>
-                <option value="polar">Polar orbit</option>
-                <option value="lunar">Lunar</option>
-                <option value="interplanetary">Interplanetary</option>
-                <option value="suborbital">Suborbital</option>
-                <option value="unknown">Unknown orbit</option>
-              </select>
-            </span>
-          </label>
-
-          <label class="field">
-            <span class="field-label">Sort by</span>
-            <span class="select-wrap">
-              <select id="sortMode">
-                <option value="soonest">Soonest launch</option>
-                <option value="latest">Latest launch date</option>
-                <option value="name">Mission name A–Z</option>
-                <option value="probability">Highest launch probability</option>
-                <option value="updated">Recently updated</option>
-              </select>
-            </span>
-          </label>
-
-          <label class="field">
-            <span class="field-label">Time</span>
-            <span class="select-wrap">
-              <select id="dateMode">
-                <option value="local" selected>Local time</option>
-                <option value="utc">UTC</option>
-                <option value="site">Launch-site time</option>
-              </select>
-            </span>
-          </label>
-
+      <section class="toolbar panel" aria-label="Search and filters">
+        <div class="toolbar-top">
+          <div class="search-field">
+            <span class="search-icon" aria-hidden="true"></span>
+            <input id="keyword" type="search" aria-label="Search missions" placeholder="Search missions…" autocomplete="off" />
+            <!-- The typewriter. Drawn over the empty field by js/search-hint.js. -->
+            <span id="searchHint" class="search-hint" aria-hidden="true" hidden>Search&nbsp;<span data-term></span><i class="search-caret"></i></span>
+            <button id="btnClearSearch" class="search-clear" type="button" aria-label="Clear search" hidden>&times;</button>
+          </div>
           <div class="toolbar-actions">
             <button id="btnSaved" class="btn btn-toggle" type="button">
               Saved <span class="count-badge" id="savedCount">0</span>
             </button>
-            <button id="btnClearFilters" class="btn" type="button" disabled>Reset filters</button>
-            <button id="btnRandom" class="btn btn-ghost" type="button">Random mission</button>
+            <button id="btnRandom" class="btn btn-ghost" type="button" aria-label="Random mission"><span>Random<span class="btn-extra"> mission</span></span></button>
+            <button id="btnClearFilters" class="btn btn-ghost" type="button" aria-label="Reset filters" disabled>
+              <span>Reset<span class="btn-extra"> filters</span></span> <span class="count-badge" id="filterCount" hidden></span>
+            </button>
           </div>
         </div>
 
-        <div id="activeFilters" class="active-filters" aria-label="Active filters" hidden></div>
-
+        <div class="filter-bar" id="filterBar" role="group" aria-label="Filters">
+          <div class="filter" data-filter="missionType">
+            <button class="filter-button" type="button" data-menu="missionType" aria-haspopup="listbox" aria-expanded="false">
+              <span class="filter-label">Type</span>
+              <span class="filter-value" data-value>All types</span>
+            </button>
+            <button class="filter-clear" type="button" data-clear-filter="missionType" aria-label="Clear the type filter" hidden>&times;</button>
+          </div>
+          <div class="filter" data-filter="rocket">
+            <button class="filter-button" type="button" data-menu="rocket" aria-haspopup="listbox" aria-expanded="false">
+              <span class="filter-label">Rocket</span>
+              <span class="filter-value" data-value>All rockets</span>
+            </button>
+            <button class="filter-clear" type="button" data-clear-filter="rocket" aria-label="Clear the rocket filter" hidden>&times;</button>
+          </div>
+          <div class="filter" data-filter="dateRange">
+            <button class="filter-button" type="button" data-menu="dateRange" aria-haspopup="listbox" aria-expanded="false">
+              <span class="filter-label">Date</span>
+              <span class="filter-value" data-value>Any date</span>
+            </button>
+            <button class="filter-clear" type="button" data-clear-filter="dateRange" aria-label="Clear the date filter" hidden>&times;</button>
+          </div>
+          <div class="filter" data-filter="launchSite">
+            <button class="filter-button" type="button" data-menu="launchSite" aria-haspopup="listbox" aria-expanded="false">
+              <span class="filter-label">Launch site</span>
+              <span class="filter-value" data-value>All sites</span>
+            </button>
+            <button class="filter-clear" type="button" data-clear-filter="launchSite" aria-label="Clear the launch site filter" hidden>&times;</button>
+          </div>
+          <div class="filter" data-filter="orbit">
+            <button class="filter-button" type="button" data-menu="orbit" aria-haspopup="listbox" aria-expanded="false">
+              <span class="filter-label">Orbit</span>
+              <span class="filter-value" data-value>All orbits</span>
+            </button>
+            <button class="filter-clear" type="button" data-clear-filter="orbit" aria-label="Clear the orbit filter" hidden>&times;</button>
+          </div>
+          <div class="filter" data-filter="status">
+            <button class="filter-button" type="button" data-menu="status" aria-haspopup="listbox" aria-expanded="false">
+              <span class="filter-label">Status</span>
+              <span class="filter-value" data-value>Any status</span>
+            </button>
+            <button class="filter-clear" type="button" data-clear-filter="status" aria-label="Clear the status filter" hidden>&times;</button>
+          </div>
+        </div>
       </section>
 
       <main class="schedule panel" aria-labelledby="resultsTitle">
         <div class="panel-head">
           <div>
-            <span class="eyebrow">Upcoming schedule</span>
             <h2 id="resultsTitle">Upcoming schedule</h2>
+            <div id="resultsMeta" class="panel-meta" role="status" tabindex="-1">Loading launches</div>
             <p id="coverageNote" class="coverage-note" hidden></p>
           </div>
-          <div id="resultsMeta" class="panel-meta" role="status" tabindex="-1">No results loaded yet.</div>
+          <div class="panel-tools">
+            <button class="tool-button" type="button" data-menu="sortMode" aria-haspopup="listbox" aria-expanded="false" aria-label="Sort: Soonest first">
+              <span class="tool-label">Sort</span>
+              <span data-value>Soonest first</span>
+            </button>
+            <button class="tool-button" type="button" data-menu="dateMode" aria-haspopup="listbox" aria-expanded="false" aria-label="Times: Your time">
+              <span class="tool-label">Times</span>
+              <span data-value>Your time</span>
+            </button>
+          </div>
         </div>
 
         <div id="results" class="launch-grid"></div>
@@ -364,9 +309,14 @@
             Debug data
           </button>
         </div>
-        <span id="footerMeta" class="footer-meta">Awaiting live data.</span>
+        <span id="footerMeta" class="footer-meta">Loading launch data.</span>
       </footer>
     </div>
+
+    <!-- The menu behind every filter button. js/menu.js fills it and puts it
+         beside whichever button opened it. -->
+    <div id="menuScrim" class="menu-scrim" hidden></div>
+    <div id="menu" class="menu" hidden></div>
 
     <!-- Saved-missions drawer -->
     <div
@@ -436,7 +386,7 @@
       </div>
     </div>
 
-    <!-- Provider colour modal -->
+    <!-- Provider color modal -->
     <div
       id="orgColorsModal"
       class="overlay modal-overlay"
@@ -483,7 +433,7 @@
         <div class="details-content">
           <header class="dialog-head">
             <h2 id="legendTitle" class="dialog-title">Mission status legend</h2>
-            <p class="dialog-sub">The launch statuses Launch Library 2 reports, in plain language.</p>
+            <p class="dialog-sub">What each launch status means.</p>
           </header>
 
           <section class="legend-group">
@@ -495,15 +445,15 @@
               </li>
               <li class="legend-row">
                 <span class="badge status-tbc">To Be Confirmed</span>
-                <span class="legend-copy">The date is likely, but not yet final.</span>
+                <span class="legend-copy">The date is likely but not final.</span>
               </li>
               <li class="legend-row">
                 <span class="badge status-tbd">To Be Determined</span>
-                <span class="legend-copy">The date is tentative and may still move.</span>
+                <span class="legend-copy">The date is tentative and may change.</span>
               </li>
               <li class="legend-row">
                 <span class="badge status-hold">Hold</span>
-                <span class="legend-copy">The countdown is paused and the launch is temporarily held.</span>
+                <span class="legend-copy">The countdown is paused.</span>
               </li>
             </ul>
           </section>
@@ -531,7 +481,7 @@
             <ul class="legend-list">
               <li class="legend-row">
                 <span class="badge status-tbd">Unknown status</span>
-                <span class="legend-copy">No recognized status came back with the launch.</span>
+                <span class="legend-copy">Launch Library has not given a status.</span>
               </li>
             </ul>
           </section>

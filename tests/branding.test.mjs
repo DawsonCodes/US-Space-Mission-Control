@@ -1,9 +1,7 @@
 // The browser-tab mark.
 //
-// The favicon was a rocket drawn at emoji scale: four 1.2px stars, a porthole
-// and a flame, none of which survive the 16px a browser tab actually renders.
-// A favicon has one job at one size, so these checks are about what is left
-// when it is scaled down, not about what it looks like at 64px.
+// A favicon has one job at one size: to be recognized at 16px in a row of tabs.
+// These checks are about what is left when it is scaled down that far.
 
 import assert from "node:assert/strict";
 import { readFileSync, statSync } from "node:fs";
@@ -42,18 +40,27 @@ check("nothing in it is too small to survive a 16px tab", () => {
   }
 });
 
-check("it leads with one bold shape rather than a scene", () => {
-  // The trajectory is the mark. If it ever thins out, the icon stops reading.
-  const track = /<path[^>]*stroke-width="([\d.]+)"/.exec(svg);
-  assert.ok(track, "the trajectory path is gone");
-  assert.ok(Number(track[1]) >= 4, `the trajectory is only ${track[1]} units wide`);
+check("it is a few large shapes on a bright tile", () => {
+  // The last one was a thin arc on a near-black tile, which disappeared into a
+  // dark tab bar.
+  const shapes = svg.match(/<(path|circle|ellipse|rect|polygon)\b/g).length;
+  assert.ok(shapes <= 6, `${shapes} shapes is a scene, not an icon`);
+  const tile = [...svg.matchAll(/stop-color="#([0-9a-f]{6})"/g)].map((m) => parseInt(m[1].slice(4), 16));
+  assert.ok(tile.length >= 2 && tile.every((blue) => blue >= 0xc0), "the tile is too dark for a dark tab bar");
 });
 
 check("the page points at it, and at a PNG for iOS", () => {
-  assert.match(html, /<link rel="icon" href="favicon\.svg" type="image\/svg\+xml"/);
-  assert.match(html, /<link rel="apple-touch-icon" href="assets\/apple-touch-icon\.png"/);
+  assert.match(html, /<link rel="icon" href="favicon\.svg\?v=\d+" type="image\/svg\+xml"/);
+  assert.match(html, /<link rel="apple-touch-icon" href="assets\/apple-touch-icon\.png\?v=\d+"/);
   // Relative, because the site lives on a Pages project subpath.
   assert.ok(!/href="\/favicon|href="\/assets/.test(html), "an icon path is root-absolute");
+});
+
+check("the PNG for other browsers is 32px", () => {
+  assert.match(html, /href="assets\/favicon-32\.png\?v=\d+" type="image\/png" sizes="32x32"/);
+  const png = readFileSync("assets/favicon-32.png");
+  assert.equal(png.readUInt32BE(16), 32);
+  assert.equal(png.readUInt32BE(20), 32);
 });
 
 check("the iOS icon exists at the size iOS asks for", () => {

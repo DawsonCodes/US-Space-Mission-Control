@@ -161,17 +161,17 @@ check("recorded weather is never presented as a forecast", () => {
 
 check("a launch older than the archive says so instead of guessing", () => {
   const html = buildWeatherHtml({ status: "beyond-archive" }, { recorded: true });
-  assert.match(html, /No recorded weather is available this far back/);
+  assert.match(html, /No recorded weather is available for this date/);
 });
 
 check("a recorded-weather failure is stated, not silently blank", () => {
   const html = buildWeatherHtml({ status: "error" }, { recorded: true });
-  assert.match(html, /Recorded conditions are unavailable/);
+  assert.match(html, /Not available for this launch/);
 });
 
 check("the forecast wording is untouched by the recorded mode", () => {
   const html = buildWeatherHtml({ status: "loading" });
-  assert.match(html, /Local weather outlook/);
+  assert.match(html, /Weather at the pad/);
   assert.match(html, /Loading local weather/);
 });
 

@@ -149,15 +149,15 @@ export function buildDirectoryHtml(launches, active) {
 
   return `
     <header class="dialog-head">
-      <h2 id="providersTitle" class="dialog-title">Every provider</h2>
-      <p class="dialog-sub">${providers.length} providers from ${placed} ${placed === 1 ? "country" : "countries"} have launches coming up. Pick one, or a whole country.</p>
+      <h2 id="providersTitle" class="dialog-title">All providers</h2>
+      <p class="dialog-sub">${providers.length} providers from ${placed} ${placed === 1 ? "country" : "countries"} with upcoming launches.</p>
     </header>
     <label class="directory-search">
       <span class="sr-only">Search providers and countries</span>
       <input type="search" id="providerSearch" placeholder="Search providers or countries" autocomplete="off" spellcheck="false" />
     </label>
     <div class="directory">${groups.map(group).join("")}</div>
-    <p class="directory-empty" role="status" hidden>Nothing matches that.</p>`;
+    <p class="directory-empty" role="status" hidden>No matches.</p>`;
 }
 
 // Hide what does not match, in place, so the search box keeps its caret. Returns

@@ -218,7 +218,7 @@ check("Random mission opens what it picked", () => {
 
 check("Random mission still reports an empty pool rather than doing nothing", () => {
   const fn = /function randomMission\(\)[\s\S]*?\n}/.exec(main)[0];
-  assert.match(fn, /No matching missions available/);
+  assert.match(fn, /No missions match your filters/);
 });
 
 // ---------- the duplicate control -------------------------------------------

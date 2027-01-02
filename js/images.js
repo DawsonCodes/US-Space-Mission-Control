@@ -6,14 +6,9 @@
 //  3. Rocket-configuration image (shared by every flight of that rocket)
 //  4. Neutral placeholder
 //
-// Mission patches and program logos are deliberately excluded. They are
-// artwork, not photographs, and a circular logo in a landscape photo frame
-// looks like a mistake next to the cards either side of it. (no local artwork): the renderer shows a quiet, dark
-//     "No mission image available" panel that matches the cinematic UI.
-//
-// The previous illustrated SVG fallbacks were removed in v3.1.0 — stylized
-// rocket drawings clashed with real launch photography. No images are scraped
-// or bundled; see assets/images/ATTRIBUTION.md.
+// Mission patches and program logos are left out. They are artwork rather than
+// photographs, and a round logo looks wrong in a landscape photo frame. No images
+// are bundled; see assets/images/ATTRIBUTION.md.
 
 import { safeUrl } from "./utils.js";
 

@@ -1,38 +1,26 @@
-# Image & map attribution
+# Image and map attribution
 
-## Live launch imagery
+## Launch photos
 
-Mission-specific and rocket-configuration images shown on launch cards come from
-the [Launch Library 2](https://thespacedevs.com/llapi) API by The Space Devs and
-are loaded directly from their image URLs at runtime — they are **not** copied
-into this repository.
+Photos come from [Launch Library 2](https://thespacedevs.com/llapi) by The Space
+Devs. They load from their original address and are not copied into this
+repository.
 
-## No-image placeholder
+`js/images.js` uses the first photo it finds for a launch, in this order:
 
-When Launch Library 2 provides no usable image (or an image fails to load), the
-app shows a neutral, CSS-only placeholder panel reading
-**"No mission image available"** over the card's existing dark gradient. No
-placeholder image files are bundled.
+1. The photo for that mission
+2. A photo of the pad
+3. A photo of the rocket
 
-> The illustrated SVG rocket fallbacks shipped in v3.0.0 were removed in
-> v3.1.0 — stylized drawings clashed with real launch photography.
+Mission patches and logos are not used.
 
-## Image strategy
+When there is no photo, or it fails to load, a plain panel is shown with the words
+"No mission image available".
 
-`js/images.js` resolves a launch image in this deterministic priority order:
+## Maps
 
-1. LL2 mission-specific image
-2. LL2 rocket-configuration image
-3. Neutral "No mission image available" placeholder
+Pad map links open [OpenStreetMap](https://www.openstreetmap.org/) at the
+coordinates Launch Library lists for the pad. The app does not load map tiles.
 
-## OpenStreetMap
-
-The "Open pad map" action in the mission-details modal links to
-[OpenStreetMap](https://www.openstreetmap.org/) centered on the launch pad's
-Launch Library 2 coordinates. No map tiles or third-party map requests are
-loaded by the app itself — the map opens externally only when the user clicks
-the action.
-
-Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright)
-contributors, available under the Open Database License (ODbL). Attribution is
-also shown in the app next to the map action.
+Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors,
+available under the Open Database License.

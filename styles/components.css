@@ -1,6 +1,5 @@
 /* Visual styling for individual UI pieces. Mobile-first; breakpoints are in
-   responsive.css. Hover rules use background-color (never the background
-   shorthand) so the custom select arrow is never wiped. */
+   responsive.css. */
 
 /* Typography ------------------------------------------------------------- */
 .eyebrow {
@@ -38,6 +37,7 @@
 }
 
 .panel-meta {
+  margin-top: 5px;
   color: var(--muted);
   font-size: 0.9rem;
 }
@@ -143,12 +143,19 @@
   font-weight: 600;
 }
 
-/* Inputs & dark native selects ------------------------------------------ */
-/* An explicit line-height + min-height (rather than relying on padding alone)
-   guarantees typed text and placeholder/typewriter text are never vertically
-   clipped, and keeps a comfortable ~44px tap target across browsers. */
-input,
-select {
+.count-badge[hidden] { display: none; }
+
+/* ANIM-36 */
+.count-badge.is-popped { animation: badgePop 420ms var(--ease-spring); }
+
+@keyframes badgePop {
+  30% { transform: scale(1.35); background-color: rgba(255, 207, 92, 0.5); }
+}
+
+/* Inputs ----------------------------------------------------------------- */
+/* An explicit height and line-height, so typed text is never clipped and the tap
+   target stays around 44px in every browser. */
+input {
   width: 100%;
   min-width: 0;
   height: 44px;
@@ -160,9 +167,9 @@ select {
   color-scheme: dark;
   padding: 0 14px;
   transition:
-    border-color 0.18s ease,
-    background-color 0.18s ease,
-    box-shadow 0.18s ease;
+    border-color var(--motion-normal) var(--ease-standard),
+    background-color var(--motion-normal) var(--ease-standard),
+    box-shadow var(--motion-normal) var(--ease-standard);
 }
 
 /* Normalize the search input so no native chrome clips the text/placeholder. */
@@ -171,45 +178,14 @@ input[type="search"] {
   appearance: none;
 }
 
-select {
+input[type="search"]::-webkit-search-cancel-button {
+  -webkit-appearance: none;
   appearance: none;
-  height: 44px;
-  padding-right: 34px;
 }
 
-/* Custom arrow lives on a wrapper pseudo-element (not a select background image)
-   so hover/focus background changes can never wipe it, and so it can rotate. */
-.select-wrap {
-  position: relative;
-  display: block;
-}
+input::placeholder { color: var(--muted); opacity: 1; }
 
-.select-wrap::after {
-  content: "";
-  position: absolute;
-  right: 14px;
-  top: 50%;
-  width: 0;
-  height: 0;
-  border-left: 5px solid transparent;
-  border-right: 5px solid transparent;
-  border-top: 6px solid var(--muted);
-  transform: translateY(-50%);
-  transform-origin: center;
-  transition: transform 0.2s ease;
-  pointer-events: none;
-}
-
-/* Rotate the arrow ONLY while the dropdown is explicitly open (JS-driven
-   .is-open). Focus alone must never rotate it — otherwise the arrow can stay
-   "open" after the native popup closes while the select keeps focus. The focus
-   ring (below) communicates focus instead. */
-.select-wrap.is-open::after {
-  transform: translateY(-50%) rotate(180deg);
-}
-
-input:hover,
-select:hover {
+input:hover {
   border-color: var(--line-strong);
   background-color: rgba(255, 255, 255, 0.07);
 }
@@ -220,57 +196,89 @@ input:focus-visible {
   box-shadow: 0 0 0 4px var(--focus-ring-glow);
 }
 
-/* Selects get a quieter focus ring than inputs. Chromium matches
-   :focus-visible on a <select> even for a plain mouse click, and focus stays on
-   the control after the native popup closes, so the bright white ring sat there
-   looking like a stuck open state long after the user had moved on. The loud
-   treatment is reserved for actually being open, below. Focus is still clearly
-   indicated, which keyboard users need. */
-select:focus-visible {
-  outline: none;
-  border-color: var(--line-strong);
-  box-shadow: 0 0 0 3px rgba(226, 232, 240, 0.1);
-}
-
-/* Open: the full ring, driven by the same JS state that rotates the arrow. */
-.select-wrap.is-open select {
-  border-color: var(--focus-ring);
-  box-shadow: 0 0 0 4px var(--focus-ring-glow);
-}
-
-/* Explicit dark popup so the option list isn't white on light. */
-select option,
-select optgroup {
-  background-color: #14171d;
-  color: var(--text);
-}
-
-.field-label {
-  font-size: 0.82rem;
-  color: var(--muted);
-}
-
-/* Inline search clear (×) ------------------------------------------------ */
-.field-search {
+/* Search ------------------------------------------------------------------ */
+.search-field {
   position: relative;
+  flex: 1 1 280px;
+  min-width: 0;
 }
 
-/* Leave room for the custom clear button and suppress the WebKit native one so
-   there is a single, consistent clear control across browsers. */
-.field-search input[type="search"] {
-  padding-right: 40px;
+.search-field input { padding: 0 42px; }
+
+/* A magnifier drawn from a circle and a handle. */
+.search-icon {
+  position: absolute;
+  z-index: 1;
+  left: 16px;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  margin-top: -8px;
+  border: 1.75px solid var(--muted);
+  border-radius: 50%;
+  pointer-events: none;
+  transition: border-color var(--motion-normal) var(--ease-standard), transform var(--motion-slow) var(--ease-spring);
 }
 
-.field-search input[type="search"]::-webkit-search-cancel-button {
-  -webkit-appearance: none;
-  appearance: none;
+.search-icon::after {
+  content: "";
+  position: absolute;
+  left: 9px;
+  top: 8px;
+  width: 6px;
+  height: 1.75px;
+  border-radius: 1px;
+  background: currentColor;
+  color: var(--muted);
+  transform: rotate(45deg);
+  transition: color var(--motion-normal) var(--ease-standard);
+}
+
+.search-field:focus-within .search-icon { border-color: var(--text); transform: scale(1.08) rotate(-8deg); }
+.search-field:focus-within .search-icon::after { color: var(--text); }
+
+/* ANIM-25. The typewriter sits exactly where the placeholder would. */
+.search-hint {
+  position: absolute;
+  inset: 0 42px;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  white-space: nowrap;
+  color: var(--muted);
+  pointer-events: none;
+  animation: fadeIn var(--motion-slow) var(--ease-standard) both;
+}
+
+.search-hint[hidden] { display: none; }
+.search-hint [data-term] { color: #c3c9d3; }
+
+.search-caret {
+  flex: none;
+  width: 1.5px;
+  height: 1.15em;
+  margin-left: 1.5px;
+  border-radius: 1px;
+  background: var(--accent);
+  animation: caretBlink 1.1s var(--ease-standard) infinite;
+}
+
+.search-hint.is-typing .search-caret { animation: none; }
+
+@keyframes caretBlink {
+  0%, 45% { opacity: 1; }
+  60%, 88% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
 }
 
 .search-clear {
   position: absolute;
-  right: 8px;
-  top: 50%;
-  transform: translateY(-50%);
+  right: 9px;
+  top: 9px;
   cursor: pointer;
   width: 26px;
   height: 26px;
@@ -282,12 +290,14 @@ select optgroup {
   color: var(--muted);
   font-size: 1.05rem;
   line-height: 1;
-  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+  animation: popIn var(--motion-normal) var(--ease-spring) both;
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard);
 }
 
-.search-clear[hidden] {
-  display: none;
-}
+.search-clear[hidden] { display: none; }
 
 .search-clear:hover {
   background-color: rgba(255, 255, 255, 0.12);
@@ -299,6 +309,367 @@ select optgroup {
   outline: none;
   border-color: var(--focus-ring);
   box-shadow: 0 0 0 3px var(--focus-ring-glow);
+}
+
+/* Filter bar -------------------------------------------------------------- */
+/* One joined control. The lines between the filters are the bar's own background
+   showing through the gaps. */
+.filter-bar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  margin-top: 12px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background-color: var(--line);
+}
+
+.filter {
+  position: relative;
+  min-width: 0;
+  background-color: #16191f;
+}
+
+.filter-button {
+  cursor: pointer;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 58px;
+  padding: 9px 34px 10px 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  text-align: left;
+  background-color: transparent;
+  color: var(--text);
+  transition: background-color var(--motion-normal) var(--ease-standard);
+}
+
+.filter-label {
+  color: var(--muted);
+  font-size: 0.74rem;
+  line-height: 1.2;
+  transition: color var(--motion-normal) var(--ease-standard);
+}
+
+.filter-value {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 0.93rem;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+/* Chevron. It turns only while the menu is open. */
+.filter-button::after,
+.tool-button::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-right: 1.75px solid var(--muted);
+  border-bottom: 1.75px solid var(--muted);
+  transform: rotate(45deg);
+  transition: transform var(--motion-slow) var(--ease-out), border-color var(--motion-normal) var(--ease-standard);
+}
+
+.filter-button::after {
+  position: absolute;
+  right: 16px;
+  top: 50%;
+  margin-top: -6px;
+}
+
+.filter-button[aria-expanded="true"]::after,
+.tool-button[aria-expanded="true"]::after {
+  border-color: var(--text);
+  transform: translateY(3px) rotate(225deg);
+}
+
+@media (hover: hover) {
+  .filter-button:hover { background-color: rgba(255, 255, 255, 0.045); }
+}
+
+.filter-button[aria-expanded="true"] { background-color: rgba(255, 255, 255, 0.085); }
+
+.filter-button:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--focus-ring);
+  border-radius: 10px;
+}
+
+/* A filter that is in use: a line along its foot, and a × in place of the
+   chevron. */
+.filter::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform var(--motion-slow) var(--ease-out);
+  pointer-events: none;
+}
+
+.filter.is-set::before { transform: none; }
+.filter.is-set .filter-button { background-color: color-mix(in srgb, var(--accent) 9%, transparent); }
+.filter.is-set .filter-label { color: var(--accent); }
+.filter.is-set .filter-button::after { opacity: 0; }
+
+.filter-clear {
+  cursor: pointer;
+  position: absolute;
+  z-index: 1;
+  right: 6px;
+  top: 50%;
+  width: 28px;
+  height: 28px;
+  margin-top: -14px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background-color: transparent;
+  color: var(--muted);
+  font-size: 1.1rem;
+  line-height: 1;
+  animation: popIn var(--motion-normal) var(--ease-spring) both;
+  transition: background-color var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard);
+}
+
+.filter-clear[hidden] { display: none; }
+.filter-clear:hover { background-color: rgba(255, 255, 255, 0.12); color: var(--text); }
+.filter-clear:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus-ring); }
+
+@media (pointer: coarse) {
+  .filter-clear { width: 36px; height: 36px; margin-top: -18px; right: 3px; }
+}
+
+/* ANIM-27. A new value slides up into its button. */
+[data-value].is-changed { animation: valueIn var(--motion-slow) var(--ease-out); }
+
+@keyframes valueIn {
+  from { opacity: 0; transform: translateY(9px); }
+}
+
+@keyframes popIn {
+  from { opacity: 0; scale: 0.5; }
+}
+
+/* Sort and time, beside the schedule they change. */
+.panel-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tool-button {
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background-color: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  font-size: 0.86rem;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background-color var(--motion-normal) var(--ease-standard), border-color var(--motion-normal) var(--ease-standard);
+}
+
+.tool-label { color: var(--muted); font-weight: 400; }
+.tool-button::after { width: 6px; height: 6px; margin: -3px 0 0 3px; }
+
+@media (hover: hover) {
+  .tool-button:hover { border-color: var(--line-strong); background-color: rgba(255, 255, 255, 0.08); }
+}
+
+.tool-button[aria-expanded="true"] { border-color: var(--line-strong); background-color: rgba(255, 255, 255, 0.1); }
+
+.tool-button:focus-visible {
+  outline: none;
+  border-color: var(--focus-ring);
+  box-shadow: 0 0 0 4px var(--focus-ring-glow);
+}
+
+/* The menu itself --------------------------------------------------------- */
+.menu {
+  position: fixed;
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  background-color: #1a1d24;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  transform-origin: top center;
+}
+
+.menu[hidden], .menu-scrim[hidden] { display: none; }
+.menu.is-up { transform-origin: bottom center; }
+
+/* ANIM-26 */
+.menu.is-open { animation: menuIn 240ms var(--ease-out); }
+.menu.is-open.is-up { animation-name: menuInUp; }
+.menu.is-closing { animation: menuOut 130ms var(--ease-standard) forwards; pointer-events: none; }
+
+@keyframes menuIn {
+  from { opacity: 0; transform: translateY(-8px) scale(0.97); }
+}
+@keyframes menuInUp {
+  from { opacity: 0; transform: translateY(8px) scale(0.97); }
+}
+@keyframes menuOut {
+  to { opacity: 0; transform: scale(0.98); }
+}
+
+/* Typing goes straight to this box, so it does not need a ring to say so. */
+.menu-search:focus-visible { border-color: var(--line-strong); box-shadow: none; background-color: rgba(255, 255, 255, 0.08); }
+
+/* Only a sheet needs a title and a way out; a popover sits under its button. */
+.menu-head { display: none; }
+
+.menu-search {
+  flex: none;
+  height: 40px;
+  margin-bottom: 6px;
+  border-radius: 10px;
+}
+
+.menu-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+}
+
+.menu-list:focus { outline: none; }
+
+.menu-group + .menu-group {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+
+.menu-group-name {
+  padding: 6px 10px 4px;
+  color: var(--muted);
+  font-size: 0.74rem;
+}
+
+.menu-option {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+  padding: 6px 12px 6px 10px;
+  border-radius: 10px;
+  color: #d7dbe3;
+  font-size: 0.92rem;
+  line-height: 1.3;
+}
+
+.menu-option[hidden], .menu-group[hidden] { display: none; }
+.menu-option.is-active { background-color: rgba(255, 255, 255, 0.08); color: var(--text); }
+.menu-option[aria-selected="true"] { color: var(--text); font-weight: 600; }
+.menu-option[aria-disabled="true"] { cursor: default; opacity: 0.42; }
+
+/* Keyboard users need more than a slightly lighter row. */
+.menu-list:focus-visible .menu-option.is-active { box-shadow: inset 0 0 0 1.5px rgba(226, 232, 240, 0.45); }
+
+.menu-check {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  display: grid;
+  place-items: center;
+}
+
+[aria-selected="true"] > .menu-check::after {
+  content: "";
+  width: 5px;
+  height: 10px;
+  margin-top: -3px;
+  border-right: 2px solid var(--accent);
+  border-bottom: 2px solid var(--accent);
+  transform: rotate(45deg);
+}
+
+.menu-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+.menu-label { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+
+.menu-count {
+  flex: none;
+  color: var(--muted);
+  font-size: 0.84rem;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.menu-empty { margin: 0; padding: 18px; text-align: center; color: var(--muted); font-size: 0.9rem; }
+
+.menu-scrim { display: none; }
+
+/* A phone gets a sheet from the bottom, where a thumb can reach it. */
+@media (max-width: 600px) {
+  .menu-scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 69;
+    background: rgba(4, 8, 16, 0.6);
+    opacity: 0;
+    transition: opacity var(--motion-normal) var(--ease-standard);
+  }
+
+  .menu-scrim.is-open { opacity: 1; }
+
+  .menu {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    max-height: 78dvh;
+    padding: 6px 10px calc(10px + env(safe-area-inset-bottom));
+    border-width: 1px 0 0;
+    border-radius: 22px 22px 0 0;
+  }
+
+  .menu.is-open,
+  .menu.is-open.is-up { animation: sheetIn 320ms var(--ease-out); }
+  .menu.is-closing { animation: sheetOut 130ms var(--ease-standard) forwards; }
+
+  .menu-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 2px 8px 10px;
+  }
+
+  .menu-title { font-weight: 600; }
+  .menu-search { height: 46px; font-size: 1rem; }
+  .menu-option { min-height: 48px; font-size: 1rem; }
+}
+
+@keyframes sheetIn {
+  from { transform: translateY(100%); }
+}
+@keyframes sheetOut {
+  to { opacity: 0; transform: translateY(24%); }
 }
 
 /* Indicators ------------------------------------------------------------- */
@@ -343,9 +714,8 @@ select optgroup {
 
 .spotlight-main {
   display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  align-items: start;
+  flex-direction: column;
+  gap: 18px;
 }
 
 .spotlight-copy {
@@ -382,30 +752,31 @@ select optgroup {
   font-size: 0.98rem;
 }
 
+/* The countdown has the full width of the card, so its digits can be read from
+   across a room. */
 .countdown-ring {
-  min-width: 118px;
-  align-self: start;
-  text-align: center;
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--btn-border);
-  background-color: rgba(255, 255, 255, 0.045);
-  padding: 14px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  background-color: rgba(255, 255, 255, 0.035);
+  padding: 12px 16px 14px;
 }
 
-.countdown-ring strong {
+.ring-caption {
   display: block;
-  font-size: 1.5rem;
-  line-height: 1;
-}
-
-.countdown-ring span {
-  display: block;
-  margin-top: 6px;
-  font-size: 0.72rem;
+  margin-bottom: 6px;
   color: var(--muted);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font-size: 0.76rem;
 }
+
+.countdown-ring .countdown-units {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr auto 1fr auto 1fr;
+  align-items: start;
+}
+
+.countdown-ring .cd-value { font-size: clamp(1.9rem, 3vw, 2.5rem); line-height: 1.1; letter-spacing: -0.01em; }
+.countdown-ring .cd-label { margin-top: 2px; font-size: 0.66rem; }
+.countdown-ring .cd-sep { margin-top: 2px; font-size: clamp(1.5rem, 2.4vw, 2rem); opacity: 0.35; }
 
 .hero-weather,
 .weather-block {
@@ -871,6 +1242,10 @@ select optgroup {
 .badge.type-cargo,
 .badge.type-science,
 .badge.type-rideshare,
+.badge.type-communications,
+.badge.type-navigation,
+.badge.type-technology,
+.badge.type-tourism,
 .badge.type-commercial,
 .badge.type-national-security,
 .badge.type-test-flight {
@@ -883,6 +1258,10 @@ select optgroup {
 .badge.type-science { background-color: rgba(147, 197, 253, 0.18); }
 .badge.type-rideshare { background-color: rgba(255, 209, 102, 0.2); color: #fff0b9; }
 .badge.type-commercial { background-color: rgba(98, 215, 163, 0.18); }
+.badge.type-communications { background-color: rgba(98, 215, 163, 0.18); }
+.badge.type-navigation { background-color: rgba(94, 214, 226, 0.18); }
+.badge.type-technology { background-color: rgba(180, 190, 210, 0.18); }
+.badge.type-tourism { background-color: rgba(255, 158, 206, 0.18); }
 .badge.type-national-security { background-color: rgba(255, 147, 120, 0.2); color: #ffd8c6; }
 .badge.type-test-flight { background-color: rgba(190, 160, 255, 0.18); }
 .badge.type-other { background-color: rgba(255, 255, 255, 0.06); color: var(--muted); }
@@ -1010,8 +1389,9 @@ select optgroup {
   z-index: 50;
   display: flex;
   visibility: hidden;
-  opacity: 0;
-  transition: opacity 0.25s ease, visibility 0.25s ease;
+  pointer-events: none;
+  /* Hidden once the panel has finished leaving. */
+  transition: visibility 0s linear 240ms;
 }
 
 /* Visible at once on the way in, so only the closing waits for the fade. With
@@ -1019,16 +1399,20 @@ select optgroup {
    to it, and a hidden element cannot take focus: no dialog ever received it. */
 .overlay.is-open {
   visibility: visible;
-  opacity: 1;
-  transition: opacity 0.25s ease, visibility 0s;
+  pointer-events: auto;
+  transition: visibility 0s;
 }
 
 .overlay-backdrop {
   position: absolute;
   inset: 0;
-  background: rgba(4, 8, 16, 0.62);
+  background: rgba(4, 8, 16, 0.68);
   backdrop-filter: blur(3px);
+  opacity: 0;
+  transition: opacity 220ms var(--ease-standard);
 }
+
+.overlay.is-open .overlay-backdrop { opacity: 1; }
 
 .overlay-panel {
   position: relative;
@@ -1052,10 +1436,14 @@ select optgroup {
   padding: 20px;
   gap: 14px;
   overflow: hidden; /* the inner .drawer-list scrolls */
+  /* ANIM-21 */
+  transform: translateX(104%);
+  transition: transform 220ms var(--ease-standard);
 }
 
 .overlay.is-open .drawer-panel {
-  animation: drawerSlide 0.28s ease;
+  transform: none;
+  transition: transform 420ms var(--ease-out);
 }
 
 .modal-overlay {
@@ -1074,14 +1462,38 @@ select optgroup {
   overscroll-behavior: contain;
   border-radius: var(--radius-lg);
   padding: 24px;
+  /* ANIM-20. Leaves quicker than it arrives. */
+  opacity: 0;
+  transform: translateY(10px) scale(0.975);
+  transition: opacity 160ms var(--ease-standard), transform 200ms var(--ease-standard);
 }
 
 .overlay.is-open .modal-panel {
-  animation: modalPop 0.28s ease;
+  opacity: 1;
+  transform: none;
+  transition: opacity 200ms var(--ease-standard), transform 420ms var(--ease-out);
 }
 
-.overlay.is-open .overlay-backdrop {
-  animation: overlayFade 0.25s ease;
+/* ANIM-33. What is inside follows the panel in, a step behind. */
+.overlay.is-opening .details-content > *,
+.overlay.is-opening .saved-card {
+  animation: motionRiseIn 420ms var(--ease-out) backwards;
+}
+.overlay.is-opening :is(.details-content > *, .saved-card):nth-child(1) { animation-delay: 50ms; }
+.overlay.is-opening :is(.details-content > *, .saved-card):nth-child(2) { animation-delay: 90ms; }
+.overlay.is-opening :is(.details-content > *, .saved-card):nth-child(3) { animation-delay: 130ms; }
+.overlay.is-opening :is(.details-content > *, .saved-card):nth-child(4) { animation-delay: 170ms; }
+.overlay.is-opening :is(.details-content > *, .saved-card):nth-child(n + 5) { animation-delay: 210ms; }
+
+/* ANIM-38. Into a launch from the list, and back out of it. */
+.details-content.is-forward > * { animation: stepForward 360ms var(--ease-out) backwards; }
+.details-content.is-back > * { animation: stepBack 360ms var(--ease-out) backwards; }
+
+@keyframes stepForward {
+  from { opacity: 0; transform: translateX(28px); }
+}
+@keyframes stepBack {
+  from { opacity: 0; transform: translateX(-28px); }
 }
 
 .overlay-head {
@@ -1136,6 +1548,12 @@ select optgroup {
   background-color: rgba(255, 255, 255, 0.1);
   border-color: var(--line-strong);
 }
+
+/* The × turns a quarter as the pointer reaches it. */
+@media (hover: hover) {
+  .icon-btn:hover { transform: rotate(90deg); }
+}
+.icon-btn:active { transform: rotate(90deg) scale(0.92); }
 
 .icon-btn:focus-visible {
   outline: none;
@@ -1237,26 +1655,7 @@ select optgroup {
 
 .details-countdown {
   align-self: flex-start;
-  display: inline-flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 10px 18px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--btn-border);
-  background-color: rgba(255, 255, 255, 0.045);
-}
-
-.details-countdown strong {
-  font-size: 1.4rem;
-  line-height: 1;
-}
-
-.details-countdown span {
-  margin-top: 4px;
-  font-size: 0.72rem;
-  color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
+  width: min(440px, 100%);
 }
 
 .details-grid {
@@ -1565,12 +1964,30 @@ select optgroup {
 
 /* Two-way switch: Providers / Countries */
 .segmented {
-  display: inline-flex;
+  position: relative;
+  isolation: isolate;
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
   padding: 3px;
   border-radius: var(--radius-pill);
   border: 1px solid var(--line);
   background-color: rgba(255, 255, 255, 0.03);
 }
+
+/* ANIM-34. One highlight that slides between the two halves. */
+.segmented::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 3px auto 3px 3px;
+  width: calc(50% - 3px);
+  border-radius: var(--radius-pill);
+  background-color: rgba(255, 255, 255, 0.13);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  transition: transform var(--motion-slow) var(--ease-out);
+}
+
+.segmented:has([data-group-by="country"][aria-pressed="true"])::before { transform: translateX(100%); }
 
 .segmented button {
   cursor: pointer;
@@ -1582,13 +1999,10 @@ select optgroup {
   color: var(--muted);
   font-size: 0.82rem;
   font-weight: 500;
-  transition: background-color var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard);
+  transition: color var(--motion-normal) var(--ease-standard);
 }
 
-.segmented button[aria-pressed="true"] {
-  background-color: rgba(255, 255, 255, 0.12);
-  color: var(--text);
-}
+.segmented button[aria-pressed="true"] { color: var(--text); }
 
 @media (hover: hover) {
   .segmented button:hover { color: var(--text); }
@@ -1654,7 +2068,8 @@ select optgroup {
   transition:
     border-color var(--motion-normal) var(--ease-standard),
     background-color var(--motion-normal) var(--ease-standard),
-    color var(--motion-normal) var(--ease-standard);
+    color var(--motion-normal) var(--ease-standard),
+    scale var(--motion-fast) var(--ease-standard);
 }
 
 @media (hover: hover) {
@@ -1666,6 +2081,8 @@ select optgroup {
 }
 
 /* Opens the full list, so it reads as a way on rather than another choice. */
+.org-tab:active { scale: 0.97; }
+
 .org-tab.is-picker::after {
   content: "";
   width: 6px;
@@ -1676,25 +2093,25 @@ select optgroup {
   transform: rotate(45deg);
 }
 
+/* ANIM-10. The highlight is a layer of its own so that it can travel from the last
+   tab to this one. */
 .org-tab.is-active {
-  border-color: color-mix(in srgb, var(--org-accent, var(--accent)) 60%, transparent);
-  background: color-mix(in srgb, var(--org-accent, var(--accent)) 20%, transparent);
+  isolation: isolate;
+  border-color: transparent;
   color: #fff;
 }
 
-/* Smooth active-tab underline indicator (uses the active org's accent). */
-.org-tab.is-active::after {
+.org-tab.is-active::before {
   content: "";
   position: absolute;
-  left: 50%;
-  bottom: -5px;
-  width: 22px;
-  height: 3px;
+  z-index: -1;
+  left: -1px;
+  top: -1px;
+  width: calc(100% + 2px);
+  height: calc(100% + 2px);
   border-radius: var(--radius-pill);
-  background: var(--org-accent, var(--accent));
-  transform: translateX(-50%) scaleX(1);
-  transform-origin: center;
-  transition: transform var(--motion-normal) var(--ease-out);
+  border: 1px solid color-mix(in srgb, var(--org-accent, var(--accent)) 60%, transparent);
+  background: color-mix(in srgb, var(--org-accent, var(--accent)) 22%, transparent);
 }
 
 .org-tab:focus-visible {
@@ -1842,8 +2259,10 @@ select optgroup {
   padding: 6px;
   border-radius: var(--radius-md);
   border: 1px solid var(--line);
-  background: var(--panel-strong);
-  box-shadow: var(--shadow);
+  background: #1a1d24;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  transform-origin: top left;
+  animation: menuIn 240ms var(--ease-out);
 }
 
 .more-menu-item {
@@ -1980,7 +2399,7 @@ select optgroup {
   height: 100%;
   border-radius: 3px;
   overflow: hidden;
-  transition: width var(--motion-slow) var(--ease-out);
+  transform-origin: left;
 }
 
 .tile-bar i {
@@ -2228,16 +2647,14 @@ button.directory-country { cursor: pointer; }
   border-left: 4px solid transparent;
   border-right: 4px solid transparent;
   border-top: 5px solid currentColor;
-  transition: transform 0.18s ease;
+  transition: transform var(--motion-slow) var(--ease-out);
 }
 
 .insights-toggle[aria-expanded="true"] .insights-chevron {
   transform: rotate(180deg);
 }
 
-.insights-body {
-  margin-top: 10px;
-}
+.insights-body .insights-chips { padding-top: 10px; }
 
 .insights-body[hidden] {
   display: none;
@@ -2352,142 +2769,247 @@ button.directory-country { cursor: pointer; }
   line-height: 1.5;
 }
 
-/* Headline counts. A handful of numbers is a row of stat tiles, not a grid row
-   of label/value pairs at body weight, which is what buried them before. */
-.stat-row {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+#aboutContent { gap: var(--space-5); }
+#aboutContent .dialog-head { margin-bottom: 0; }
+
+.about-block {
+  display: flex;
+  flex-direction: column;
   gap: var(--space-3);
 }
 
-.stat-tile {
+.about-subhead {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+}
+
+.about-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.55;
+}
+
+/* When the data last changed and when it is next checked. The line along the
+   bottom fills up over the half hour between checks. */
+.fresh {
+  position: relative;
+  overflow: hidden;
   display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 14px 16px;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px 16px;
   border: var(--border-subtle);
   border-radius: var(--radius-md);
   background-color: var(--panel-soft);
 }
 
-.stat-value {
+.fresh-dot {
+  --dot: var(--success);
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background-color: var(--dot);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--dot) 20%, transparent);
+}
+
+.fresh-dot.is-saved,
+.fresh-dot.is-debug {
+  --dot: var(--warning);
+}
+
+.fresh-facts {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.fresh-facts dt {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.fresh-facts dd {
+  margin: 1px 0 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.fresh-line {
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background-color: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+.fresh-line > span {
+  display: block;
+  height: 100%;
+  background-color: var(--accent);
+  transform-origin: left;
+}
+
+.about-figures {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.about-figure {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-left: var(--space-4);
+  border-left: 1px solid var(--line);
+}
+
+.about-figure:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+
+.about-figure strong {
   font-size: 1.9rem;
   font-weight: 650;
   line-height: 1.05;
-  /* Proportional figures: tabular widths make a short number look loose at
-     display sizes, and nothing here has to align into a column. */
-  font-variant-numeric: proportional-nums;
 }
 
-.stat-label {
+.about-figure span {
   color: var(--muted);
-  font-size: 0.78rem;
-  line-height: 1.35;
+  font-size: 0.8rem;
 }
 
-/* Zero requests from the reader's browser is the point of publishing the file,
-   so it reads as a settled fact rather than as a warning. */
-.stat-tile.is-quiet .stat-value {
-  color: var(--success);
+/* One hue, brightest where the date is most exact. */
+.step-1 { background-color: #b3d8ff; }
+.step-2 { background-color: #7ab6fa; }
+.step-3 { background-color: #4f92de; }
+.step-4 { background-color: #3a72b6; }
+.step-5 { background-color: #315c8f; }
+
+.date-scale {
+  display: flex;
+  gap: 2px;
+  height: 14px;
 }
 
-/* Two tiles fit across a phone but three do not, which left the third as an
-   orphan beside a gap. It spans the row instead, laid out on one line. */
-@media (max-width: 560px) {
-  .stat-row {
-    grid-template-columns: 1fr 1fr;
-  }
+.date-scale > span {
+  flex-basis: 0;
+  min-width: 4px;
+  border-radius: 2px;
+  transition: filter var(--motion-fast) var(--ease-standard);
+}
 
-  .stat-tile:last-child {
-    grid-column: 1 / -1;
-    flex-direction: row;
-    align-items: baseline;
-    gap: 10px;
-  }
+.date-scale > span:first-child { border-radius: 4px 2px 2px 4px; }
+.date-scale > span:last-child { border-radius: 2px 4px 4px 2px; }
+.date-scale > span:hover { filter: brightness(1.2); }
+
+.date-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.84rem;
+}
+
+.date-key li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.date-key strong { font-weight: 600; }
+.date-key li > span:last-child { color: var(--muted); }
+
+.date-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
 }
 
 .about-cols {
   display: grid;
-  grid-template-columns: 1fr;
-  gap: var(--space-4);
+  gap: var(--space-5);
 }
 
 @media (min-width: 720px) {
   .about-cols {
     grid-template-columns: 1fr 1fr;
-    gap: var(--space-5);
+    gap: var(--space-6);
   }
 }
 
-.about-block {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.about-subhead {
+.source-list,
+.about-notes {
   margin: 0;
-  font-size: 0.72rem;
-  font-weight: 600;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  color: var(--muted);
+  padding: 0;
+  list-style: none;
 }
 
-/* Label above value, with a hairline between rows so the pairs stay grouped
-   without needing a box around each one. */
-.fact-list {
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-}
+.source-list li + li { border-top: 1px solid var(--line); }
 
-.fact-list > div {
+.source-list a {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 1px;
-  padding: 8px 0;
-  border-top: 1px solid var(--line);
+  padding: 9px 28px 9px 0;
+  color: inherit;
+  text-decoration: none;
+  border-radius: var(--radius-sm);
 }
 
-.fact-list > div:first-child {
-  border-top: 0;
-  padding-top: 2px;
-}
+.source-list li:first-child a { padding-top: 0; }
+.source-list li:last-child a { padding-bottom: 0; }
 
-.fact-list dt {
+/* An arrow that moves out toward the corner it points at. */
+.source-list a::after {
+  content: "↗";
+  position: absolute;
+  top: 50%;
+  right: 6px;
   color: var(--muted);
-  font-size: 0.76rem;
+  transform: translateY(-50%);
+  transition: transform var(--motion-normal) var(--ease-out), color var(--motion-fast) var(--ease-standard);
 }
 
-.fact-list dd {
-  margin: 0;
-  font-size: 0.92rem;
-  line-height: 1.45;
+.source-list a:hover::after,
+.source-list a:focus-visible::after {
+  color: var(--accent);
+  transform: translate(2px, calc(-50% - 2px));
 }
 
-/* The hourly request budget is one ratio against a limit, so it is a meter.
-   The track is a dim step of the fill's own colour so the state reads across
-   the whole bar, and the figure and caption repeat the same fact in words, so
-   colour is never the only thing reporting how close the cap is. */
+.source-list a:hover .source-name { color: var(--accent); }
+.source-list a:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+
+.source-name {
+  font-size: 0.94rem;
+  font-weight: 550;
+  transition: color var(--motion-fast) var(--ease-standard);
+}
+
+.source-what {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+/* One number against a limit. The words above and below the bar say the same
+   thing, so the color is never the only sign that it is close. */
 .budget {
   --budget-hue: var(--accent);
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 14px 16px;
-  border: var(--border-subtle);
-  border-radius: var(--radius-md);
-  background-color: var(--panel-soft);
+  gap: 10px;
 }
 
-.budget.is-tight {
-  --budget-hue: var(--warning);
-}
-
-.budget.is-over {
-  --budget-hue: var(--danger);
-}
+.budget.is-tight { --budget-hue: var(--warning); }
+.budget.is-over { --budget-hue: var(--danger); }
 
 .budget-figure {
   margin: 0;
@@ -2500,7 +3022,6 @@ button.directory-country { cursor: pointer; }
   font-size: 1.5rem;
   font-weight: 650;
   line-height: 1;
-  color: var(--budget-hue);
 }
 
 .budget-figure span {
@@ -2512,7 +3033,7 @@ button.directory-country { cursor: pointer; }
   height: 6px;
   border-radius: var(--radius-pill);
   overflow: hidden;
-  background-color: color-mix(in srgb, var(--budget-hue) 16%, transparent);
+  background-color: color-mix(in srgb, var(--budget-hue) 18%, transparent);
 }
 
 .budget-fill {
@@ -2520,29 +3041,52 @@ button.directory-country { cursor: pointer; }
   height: 100%;
   border-radius: var(--radius-pill);
   background-color: var(--budget-hue);
+  transform-origin: left;
 }
 
-.budget-note {
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.82rem;
-  line-height: 1.55;
+/* ANIM-12. The bars draw themselves from the left as the panel opens. */
+.overlay.is-opening .budget-fill,
+.overlay.is-opening .date-scale > span,
+.overlay.is-opening .fresh-line { transform-origin: left; animation: barGrow 700ms var(--ease-out) 180ms backwards; }
+
+@keyframes barGrow {
+  from { transform: scaleX(0); }
 }
 
-.about-note {
-  margin: 0;
+.about-notes li {
+  position: relative;
+  padding-left: 16px;
   color: var(--muted);
-  font-size: 0.82rem;
-  line-height: 1.55;
+  font-size: 0.86rem;
+  line-height: 1.6;
 }
 
-.about-foot {
-  margin: 0;
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--line);
-  color: var(--muted);
-  font-size: 0.78rem;
-  line-height: 1.5;
+.about-notes li::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 0.65em;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background-color: var(--line-strong);
+}
+
+@media (max-width: 560px) {
+  .about-figures {
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-4) 0;
+  }
+
+  .about-figure:nth-child(odd) {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .date-key { display: grid; grid-template-columns: 1fr 1fr; }
+  .fresh-facts { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
+  .fresh-facts dt { font-size: 0.74rem; }
+  .fresh-facts dd { font-size: 0.84rem; }
 }
 
 /* Status legend ----------------------------------------------------------- */
@@ -2618,63 +3162,6 @@ button.directory-country { cursor: pointer; }
 }
 
 /* ===== v3.3 interface & motion polish ==================================== */
-
-/* Active-filter summary --------------------------------------------------- */
-.active-filters {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-top: var(--space-3);
-  padding: var(--space-2) var(--space-3);
-  border: var(--border-subtle);
-  border-radius: var(--radius-md);
-  background-color: rgba(255, 255, 255, 0.04);
-  animation: motionRiseIn var(--motion-fast) var(--ease-out) both;
-}
-.active-filters[hidden] { display: none; }
-
-.active-filters-count {
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--text);
-}
-
-.active-filters-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.active-filter-chip {
-  padding: 3px 10px;
-  border-radius: var(--radius-pill);
-  border: var(--border-subtle);
-  background-color: rgba(255, 255, 255, 0.05);
-  color: var(--muted);
-  font-size: 0.76rem;
-  white-space: nowrap;
-}
-
-.active-filters-clear {
-  margin-left: auto;
-  cursor: pointer;
-  padding: 4px 12px;
-  border-radius: var(--radius-pill);
-  border: 1px solid rgba(255, 128, 142, 0.5);
-  background-color: rgba(255, 128, 142, 0.08);
-  color: #ffc1c9;
-  font-size: 0.76rem;
-  transition: background-color var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard);
-}
-.active-filters-clear:hover {
-  background-color: rgba(255, 128, 142, 0.16);
-  border-color: rgba(255, 128, 142, 0.75);
-}
-.active-filters-clear:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px rgba(255, 128, 142, 0.28);
-}
 
 /* Skeleton loading states ------------------------------------------------- */
 .placeholder-media {
@@ -2781,7 +3268,6 @@ button.directory-country { cursor: pointer; }
 .launch-card-body,
 .overview-tile,
 .insight-chip,
-.field,
 .saved-card,
 .details-grid > div {
   min-width: 0;
@@ -2881,6 +3367,11 @@ button.directory-country { cursor: pointer; }
 .swatch.is-selected {
   border-color: #fff;
   box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.5), 0 0 0 4px var(--swatch);
+  animation: swatchPop var(--motion-slow) var(--ease-spring); /* ANIM-35 */
+}
+
+@keyframes swatchPop {
+  from { transform: scale(0.72); }
 }
 .swatch:focus-visible {
   outline: none;
@@ -3082,15 +3573,19 @@ html.is-booting .boot[hidden] { display: grid; }
   text-transform: uppercase;
 }
 
-/* Phase 4: the dashboard sections reveal in a short, capped stagger. */
+/* ANIM-02. The dashboard arrives section by section. `backwards` rather than
+   `both`, so no section is left holding a transform it no longer needs. */
 .is-booted .shell > * {
-  animation: motionRiseIn var(--motion-slow) var(--ease-out) both;
+  animation: sectionIn 700ms var(--ease-out) backwards;
 }
-.is-booted .shell > *:nth-child(1) { animation-delay: 0ms; }
-.is-booted .shell > *:nth-child(2) { animation-delay: 70ms; }
-.is-booted .shell > *:nth-child(3) { animation-delay: 140ms; }
-.is-booted .shell > *:nth-child(4) { animation-delay: 210ms; }
-.is-booted .shell > *:nth-child(n + 5) { animation-delay: 280ms; }
+.is-booted .shell > *:nth-child(2) { animation-delay: 90ms; }
+.is-booted .shell > *:nth-child(3) { animation-delay: 180ms; }
+.is-booted .shell > *:nth-child(4) { animation-delay: 270ms; }
+.is-booted .shell > *:nth-child(n + 5) { animation-delay: 340ms; }
+
+@keyframes sectionIn {
+  from { opacity: 0; transform: translateY(26px) scale(0.99); }
+}
 
 /* The hero heading fades up as the boot title lands on it. */
 .is-booted .hero-copy h1 {
@@ -3110,30 +3605,21 @@ html.is-booting .boot[hidden] { display: grid; }
   .is-booting .hero-copy h1 { opacity: 1 !important; }
 }
 
-/* ===== v3.4.1 motion layer ==============================================
-   Every animation is numbered (ANIM-nn) and described in ANIMATIONS.md.
-   All of them are transform/opacity based (compositor-friendly) and all are
-   neutralised by the global prefers-reduced-motion rule in base.css.        */
+/* ===== Motion ============================================================
+   Every animation is numbered (ANIM-nn) and listed in ANIMATIONS.md. The ones
+   that follow an element from one place to another are in js/motion.js.      */
 
-/* ANIM-14 — Button sheen sweep. A soft light band crosses the button on hover,
-   giving the flat gray surface a sense of material without changing colour. */
+/* ANIM-14. A band of light crosses a button once when the pointer reaches it. */
 .btn::after,
 .card-link::after,
 .favorite-btn::after {
   content: "";
   position: absolute;
-  inset: 0;
+  inset: 0 auto 0 0;
+  width: 70%;
   pointer-events: none;
-  background: linear-gradient(
-    100deg,
-    transparent 20%,
-    rgba(255, 255, 255, 0.1) 50%,
-    transparent 80%
-  );
-  background-size: 220% 100%;
-  background-position: 180% 0;
-  opacity: 0;
-  transition: opacity var(--motion-fast) var(--ease-standard);
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.13), transparent);
+  transform: translateX(-110%);
 }
 
 .card-link,
@@ -3143,37 +3629,38 @@ html.is-booting .boot[hidden] { display: grid; }
 }
 
 @media (hover: hover) {
-  .btn:hover::after,
+  .btn:not([disabled]):hover::after,
   .card-link:hover::after,
   .favorite-btn:hover::after {
-    opacity: 1;
-    /* `forwards` leaves the highlight parked at the left edge instead of
-       snapping back to its start position on the right when the sweep ends. */
-    animation: sheenSweep var(--motion-emphasis) var(--ease-out) forwards;
+    /* It ends outside the button, and `forwards` keeps it there. */
+    animation: sheenSweep 640ms var(--ease-out) forwards;
   }
 }
 
 @keyframes sheenSweep {
-  from { background-position: 180% 0; }
-  to   { background-position: -80% 0; }
+  to { transform: translateX(260%); }
 }
 
-/* ANIM-06 — Launch-card press. A tiny settle so taps feel physical. */
+/* ANIM-06. Pressing a card settles it slightly. */
 .launch-card:active {
   transform: translateY(-1px) scale(0.995);
 }
 
-/* ANIM-08 — Countdown tick. The hero countdown breathes once whenever its
-   value actually changes (driven by JS adding .is-ticking), never every frame. */
+/* ANIM-08. A countdown written as text beats once when it changes. */
 @keyframes countdownTick {
-  0%   { transform: scale(1); }
   40%  { transform: scale(1.05); }
-  100% { transform: scale(1); }
 }
 
 .details-countdown strong.is-ticking {
   animation: countdownTick var(--motion-normal) var(--ease-spring);
 }
+
+/* ANIM-37. A photo fades in when it arrives. */
+.launch-card-media img { transition: opacity 420ms var(--ease-standard), transform var(--motion-slow) var(--ease-out); }
+.launch-card-media img.is-loading { opacity: 0; }
+
+/* ANIM-03. A card further down waits until it is scrolled to. */
+.motion-card-enter.is-waiting { animation: none; opacity: 0; }
 
 /* ANIM-11 — Overview tile hover: lift plus a faint accent bloom from the left
    edge, so the provider identity strengthens on hover without shouting. */
@@ -3204,33 +3691,17 @@ html.is-booting .boot[hidden] { display: grid; }
   button.overview-tile.is-org:hover::after { opacity: 1; }
 }
 
-/* ANIM-12 — Count bump. When a tile's number changes the digits pop briefly,
-   so a filter change is felt as well as read (pairs with the JS roll-up). */
-@keyframes countBump {
-  0%   { transform: translateY(0) scale(1); }
-  35%  { transform: translateY(-2px) scale(1.08); }
-  100% { transform: translateY(0) scale(1); }
-}
-
-.overview-tile strong.is-bumped {
-  display: inline-block;
-  animation: countBump var(--motion-normal) var(--ease-spring);
-}
-
-/* ANIM-13 — Insights chips cascade in when the section is expanded. The delay
-   is capped so the last chip never feels late. */
+/* ANIM-13. The insight figures follow one another in when the section opens. */
 .insights-body.is-revealing .insight-chip {
-  animation: motionRiseIn var(--motion-normal) var(--ease-out) both;
+  animation: motionRiseIn var(--motion-slow) var(--ease-out) backwards;
 }
-.insights-body.is-revealing .insight-chip:nth-child(1)  { animation-delay: 0ms; }
 .insights-body.is-revealing .insight-chip:nth-child(2)  { animation-delay: 30ms; }
 .insights-body.is-revealing .insight-chip:nth-child(3)  { animation-delay: 60ms; }
 .insights-body.is-revealing .insight-chip:nth-child(4)  { animation-delay: 90ms; }
 .insights-body.is-revealing .insight-chip:nth-child(5)  { animation-delay: 120ms; }
 .insights-body.is-revealing .insight-chip:nth-child(n + 6) { animation-delay: 150ms; }
 
-/* ANIM-16 — Save confetti. The button no longer jumps; a small burst of
-   particles fires out of the (now gold) star instead. */
+/* ANIM-16. Saving: the star pops, a ring opens around it, confetti flies out. */
 .fav-star {
   position: relative;
   display: inline-block;
@@ -3242,6 +3713,32 @@ html.is-booting .boot[hidden] { display: grid; }
 .favorite-btn.is-active .fav-star { color: #ffcf5c; }
 
 .favorite-btn.is-bursting { overflow: visible; }
+.favorite-btn.is-bursting::after { display: none; }
+.favorite-btn.is-bursting .fav-star { animation: starPop 460ms var(--ease-spring); }
+
+@keyframes starPop {
+  0%   { transform: scale(0.4) rotate(-40deg); }
+  55%  { transform: scale(1.35) rotate(8deg); }
+  100% { transform: none; }
+}
+
+.confetti-ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 34px;
+  height: 34px;
+  margin: -17px 0 0 -17px;
+  border: 2px solid #ffcf5c;
+  border-radius: 50%;
+  pointer-events: none;
+  animation: ringOut 480ms var(--ease-out) forwards;
+}
+
+@keyframes ringOut {
+  from { opacity: 0.9; transform: scale(0.2); }
+  to   { opacity: 0; transform: scale(1.25); }
+}
 
 .confetti-bit {
   position: absolute;
@@ -3252,7 +3749,7 @@ html.is-booting .boot[hidden] { display: grid; }
   border-radius: 1px;
   pointer-events: none;
   opacity: 0;
-  animation: confettiFly 640ms var(--ease-out) var(--delay, 0ms) forwards;
+  animation: confettiFly 780ms var(--ease-out) var(--delay, 0ms) forwards;
 }
 
 .confetti-bit[data-tone="0"] { background: #ffcf5c; }
@@ -3265,25 +3762,25 @@ html.is-booting .boot[hidden] { display: grid; }
     opacity: 1;
     transform: translate(-50%, -50%) translate(0, 0) scale(0.6) rotate(0deg);
   }
-  70% { opacity: 1; }
+  55% {
+    opacity: 1;
+    transform: translate(-50%, -50%) translate(var(--dx, 0), var(--dy, 0)) scale(1) rotate(var(--spin, 90deg));
+  }
   100% {
     opacity: 0;
-    transform: translate(-50%, -50%) translate(var(--dx, 0), var(--dy, 0)) scale(1) rotate(var(--spin, 90deg));
+    transform: translate(-50%, -50%) translate(var(--dx, 0), var(--fall, 0)) scale(0.7) rotate(calc(var(--spin, 90deg) * 1.6));
   }
 }
 
-/* ANIM-17 — Remove collapse. A saved card shrinks and fades before it goes, so
-   items never vanish abruptly from the drawer. */
-@keyframes removeCollapse {
-  from { opacity: 1; transform: translateX(0) scale(1); max-height: 320px; }
-  to   { opacity: 0; transform: translateX(14px) scale(0.97); max-height: 0; }
+.confetti-bit:nth-of-type(3n) { width: 4px; height: 8px; }
+.confetti-bit:nth-of-type(4n) { border-radius: 50%; }
+
+/* ANIM-17. A removed mission slides out, then the rest move up (js/motion.js). */
+@keyframes savedCardOut {
+  to { opacity: 0; transform: translateX(36px); }
 }
 
-.saved-card.is-removing {
-  overflow: hidden;
-  animation: removeCollapse var(--motion-normal) var(--ease-standard) forwards;
-}
-
+.saved-card.is-removing { animation: savedCardOut 180ms var(--ease-standard) forwards; }
 
 /* Reduced motion: strip the decorative layers entirely (the global rule already
    zeroes durations; this removes the elements/effects that would still show). */
@@ -3297,9 +3794,8 @@ html.is-booting .boot[hidden] { display: grid; }
   .saved-card.is-removing { animation: none !important; opacity: 0.4 !important; }
 }
 
-/* ANIM-29 — Segmented countdown (days : hrs : min : sec) with rolling digits.
-   Only the units that actually change are re-rendered and animated, so the
-   per-second ticker stays cheap even with the details modal open. */
+/* ANIM-29. The segmented countdown. Each digit rolls like an odometer, and only
+   the ones that change. */
 .countdown-units {
   display: inline-flex;
   align-items: flex-end;
@@ -3321,7 +3817,13 @@ html.is-booting .boot[hidden] { display: grid; }
   line-height: 1.05;
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1;
-  will-change: transform;
+  /* Hides a digit above and below the line it rolls through. */
+  clip-path: inset(0 -1px);
+}
+
+.cd-digit {
+  position: relative;
+  display: inline-block;
 }
 
 .cd-label {
@@ -3342,15 +3844,21 @@ html.is-booting .boot[hidden] { display: grid; }
   opacity: 0.55;
 }
 
-/* The digit rolls up and fades in as it changes. */
 @keyframes countdownRoll {
-  0%   { opacity: 0; transform: translateY(72%); }
-  55%  { opacity: 1; }
-  100% { opacity: 1; transform: translateY(0); }
+  from { transform: translateY(100%); }
 }
 
-.cd-value.is-rolling {
-  animation: countdownRoll var(--motion-fast) var(--ease-out);
+.cd-value.is-rolling,
+.cd-digit.is-rolling {
+  animation: countdownRoll 380ms var(--ease-out);
+}
+
+/* The digit on its way out, one line above the one coming in. */
+.cd-digit.is-rolling::before {
+  content: attr(data-was);
+  position: absolute;
+  left: 0;
+  bottom: 100%;
 }
 
 /* Fallback display once a launch time has passed / is unknown. */
@@ -3361,7 +3869,8 @@ html.is-booting .boot[hidden] { display: grid; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cd-value.is-rolling { animation: none !important; }
+  .cd-value.is-rolling,
+  .cd-digit.is-rolling { animation: none !important; }
 }
 
 @media (max-width: 520px) {
@@ -3385,7 +3894,7 @@ html.is-booting .boot[hidden] { display: grid; }
   font-size: 0.82rem;
   font-weight: 500;
 }
-.countdown-ring .countdown-flat.is-estimate { max-width: 140px; font-size: 1.15rem; line-height: 1.25; }
+.countdown-ring .countdown-flat { font-size: 1.6rem; line-height: 1.2; }
 .saved-foot .countdown-flat.is-estimate { margin-left: 0; }
 
 #resultsMeta:focus { outline: none; }
@@ -3401,15 +3910,6 @@ html.is-booting .boot[hidden] { display: grid; }
 /* Saved-drawer cards get the compact countdown under the location line. */
 .saved-card .countdown-units { align-self: flex-start; }
 
-/* The details modal reuses the full-size segmented countdown. */
-.details-countdown .countdown-units { justify-content: flex-start; }
-
-/* FIX: "All mission types" and similar long option labels were clipped because
-   the select fields were too narrow once the 34px arrow gutter was reserved.
-   Give the control fields room to fit their longest label, and let the search
-   field take a bigger share so the typewriter hint is never truncated. */
-.field { min-width: 168px; }
-.field-search { flex: 3 1 300px; min-width: 260px; }
 
 /* ===== Previous launches panel ========================================== */
 .previous-note {

@@ -38,8 +38,8 @@ check("star twinkle is frozen under reduced motion", () => {
 });
 
 check("search/input clipping fix: explicit line-height + fixed height on inputs", () => {
-  const inputRule = components.match(/input,\s*\nselect\s*\{[\s\S]*?\}/);
-  assert.ok(inputRule, "input,select rule present");
+  const inputRule = components.match(/\ninput \{[\s\S]*?\}/);
+  assert.ok(inputRule, "input rule present");
   assert.match(inputRule[0], /line-height:\s*1\.4/);
   assert.match(inputRule[0], /height:\s*44px/);
 });
@@ -48,30 +48,19 @@ check("search input is appearance-normalized so native chrome can't clip text", 
   assert.match(components, /input\[type="search"\]\s*\{[\s\S]*appearance:\s*none/);
 });
 
-// ---- focus states must not read as "still open" ---------------------------
-// Chromium matches :focus-visible on a <select> even for a plain mouse click,
-// and focus stays on the control after the native popup closes. A loud ring
-// there sat looking like a stuck open state; the loud ring now belongs to the
-// JS-driven open class instead.
-check("the loud select ring belongs to the open state, not to focus", () => {
-  const focusRule = /select:focus-visible \{[^}]*\}/s.exec(components);
-  assert.ok(focusRule, "selects still need a visible focus indicator");
-  assert.ok(
-    !/var\(--focus-ring\)/.test(focusRule[0]),
-    "the full-brightness ring is back on plain focus"
-  );
-
-  const openRule = /\.select-wrap\.is-open select \{[^}]*\}/s.exec(components);
-  assert.ok(openRule, "no open-state ring; the control would never look active");
-  assert.match(openRule[0], /var\(--focus-ring\)/);
+// ---- a filter looks open only while it is open ------------------------------
+check("the open look of a filter follows aria-expanded, not focus", () => {
+  // Focus returns to the button when its menu closes. Styling the open state by
+  // focus left it looking open after that.
+  const open = /\.filter-button\[aria-expanded="true"\] \{[^}]*\}/s.exec(components);
+  assert.ok(open, "an open filter looks the same as a closed one");
+  assert.match(components, /\.filter-button\[aria-expanded="true"\]::after/, "the chevron does not turn");
+  assert.ok(!/\.filter-button:focus(?!-visible)/.test(components), "a mouse click would leave a focus ring behind");
 });
 
-check("selects keep some focus indication, for keyboard users", () => {
-  const focusRule = /select:focus-visible \{[^}]*\}/s.exec(components)[0];
-  assert.ok(
-    /box-shadow|border-color|outline/.test(focusRule),
-    "focus must remain visible even though it is quieter"
-  );
+check("filters keep a focus ring for keyboard users", () => {
+  const focus = /\.filter-button:focus-visible \{[^}]*\}/s.exec(components);
+  assert.ok(focus && /--focus-ring/.test(focus[0]));
 });
 
 check("a card highlights on keyboard focus, not after a modal closes", () => {

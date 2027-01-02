@@ -7,37 +7,26 @@ body {
   overflow-x: hidden;
 }
 
-/* Small phones: let the spotlight stack so the countdown isn't squeezed. */
 @media (max-width: 520px) {
-  .spotlight-main {
-    flex-direction: column;
-  }
+  .toolbar-actions { width: 100%; }
 
-  .countdown-ring {
-    width: 100%;
-  }
-
-  .toolbar-actions {
-    width: 100%;
-  }
-
+  /* Three buttons on one line: the second word goes, and stays in the name that
+     is read aloud. */
+  .toolbar-actions { gap: 8px; }
   .toolbar-actions > .btn {
     flex: 1 1 auto;
+    padding-inline: 10px;
+    white-space: nowrap;
   }
+  .btn-extra { display: none; }
 
-  /* Keep the search prominent; filters drop to two readable columns. */
-  .field {
-    flex: 1 1 calc(50% - 12px);
-    min-width: 0;
+  .panel-tools { width: 100%; }
+  .panel-tools > .tool-button {
+    flex: 1 1 0;
+    justify-content: center;
+    padding-inline: 10px;
   }
-
-  .field-search {
-    flex: 1 1 100%;
-  }
-
-  .active-filters-clear {
-    margin-left: 0;
-  }
+  .tool-label { display: none; }
 
   /* Hero stays comfortable: reduce panel padding, keep tap targets. */
   .hero {
@@ -95,18 +84,7 @@ body {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .toolbar-row {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-
-  .field-search,
-  .toolbar-actions { grid-column: 1 / -1; }
-
-  .field { min-width: 0; }
-
-  /* Seven menus over four columns: the last fills the gap it would leave. */
-  .toolbar-row > .field:nth-of-type(8) { grid-column: span 2; }
+  .filter-bar { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
 /* Comfortable desktop: twelve overview tiles as 4 x 3. */
@@ -114,6 +92,8 @@ body {
   .overview-tiles {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
+
+  .filter-bar { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
 
 /* Normal desktop: hero side-by-side, sticky schedule toolbar. */
@@ -142,12 +122,6 @@ body {
   .insights-chips {
     grid-template-columns: repeat(8, minmax(0, 1fr));
   }
-
-  /* Search and the buttons on one line, the seven menus on the next. */
-  .toolbar-row { grid-template-columns: repeat(7, minmax(0, 1fr)); }
-  .field-search { grid-column: 1 / 5; grid-row: 1; }
-  .toolbar-actions { grid-column: 5 / -1; grid-row: 1; justify-content: flex-end; }
-  .toolbar-row > .field:nth-of-type(8) { grid-column: auto; }
 }
 
 /* Footer: stacked on mobile, side-by-side on desktop; links always wrap. */
@@ -175,4 +149,8 @@ body {
   .refresh-window-text {
     font-size: 0.76rem;
   }
+}
+
+@media (max-width: 360px) {
+  .toolbar-actions > .btn { padding-inline: 7px; font-size: 0.86rem; }
 }

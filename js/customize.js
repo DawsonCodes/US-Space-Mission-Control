@@ -4,6 +4,7 @@
 
 import { countryName } from "./providers.js";
 import { keepFocus } from "./focus.js";
+import { slideToggle } from "./motion.js";
 import { filterByText, searchText } from "./provider-view.js";
 import { escapeHtml } from "./utils.js";
 import {
@@ -28,10 +29,10 @@ function swatchesHtml({ key, name }, current) {
     })
     .join("");
   return `
-      <div class="customize-swatches" role="radiogroup" aria-label="${escapeHtml(name)} colour">
+      <div class="customize-swatches" role="radiogroup" aria-label="${escapeHtml(name)} color">
         ${swatches}
-        <label class="swatch-custom" title="Any other colour, as long as it is bright enough to read">
-          <span class="sr-only">Custom colour for ${escapeHtml(name)}</span>
+        <label class="swatch-custom" title="Any color bright enough to read">
+          <span class="sr-only">Custom color for ${escapeHtml(name)}</span>
           <input type="color" data-org="${escapeHtml(key)}" data-custom value="${current}" />
         </label>
       </div>`;
@@ -52,7 +53,7 @@ export function buildColorRowsHtml(providers, open = "") {
           <span class="customize-org">${escapeHtml(p.name)}</span>
           <span class="customize-country">${escapeHtml(country)}</span>
         </button>
-        ${changed ? `<button type="button" class="customize-undo" data-reset-color="${escapeHtml(p.key)}" aria-label="Reset the colour for ${escapeHtml(p.name)}">Reset</button>` : ""}
+        ${changed ? `<button type="button" class="customize-undo" data-reset-color="${escapeHtml(p.key)}" aria-label="Reset the color for ${escapeHtml(p.name)}">Reset</button>` : ""}
       </div>
       ${isOpen ? swatchesHtml(p, current) : ""}
     </div>`;
@@ -64,14 +65,14 @@ export function buildColorCustomizerContent(providers) {
   return `
     <header class="dialog-head">
       <h2 id="orgColorsTitle" class="dialog-title">Provider colors</h2>
-      <p class="dialog-sub">Each provider has its own. Choose one to change it. Changes are saved on this device.</p>
+      <p class="dialog-sub">Choose a provider to change its color. Saved on this device.</p>
     </header>
     <label class="directory-search">
       <span class="sr-only">Search providers</span>
       <input type="search" id="colorSearch" placeholder="Search providers or countries" autocomplete="off" spellcheck="false" />
     </label>
     <div class="customize-rows" data-customize-rows>${buildColorRowsHtml(providers)}</div>
-    <p class="directory-empty" role="status" hidden>Nothing matches that.</p>
+    <p class="directory-empty" role="status" hidden>No matches.</p>
     <div class="customize-actions">
       <button type="button" class="btn btn-danger-outline" data-reset-colors>Reset all colors</button>
     </div>`;
@@ -107,6 +108,11 @@ export function wireColorCustomizer(container, getProviders) {
       const key = toggle.getAttribute("data-edit-color");
       open = open === key ? "" : key;
       refresh();
+      const swatches = container.querySelector(".customize-swatches");
+      if (swatches) {
+        swatches.hidden = true;
+        slideToggle(swatches, true); // ANIM-35
+      }
       return;
     }
     const swatch = event.target.closest(".swatch[data-color]");

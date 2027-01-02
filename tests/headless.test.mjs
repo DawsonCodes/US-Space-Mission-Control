@@ -2,7 +2,7 @@
 // substitute — it catches ReferenceErrors / wiring regressions and validates
 // the data + render pipeline: the worldwide feed, provider tabs and tiles,
 // insights, calendar/share/site-time in the details modal, plus v3.3 UI state
-// (skeleton clearing, card entrance, active-filter summary, animated counts).
+// (skeleton clearing, card entrance, filter count, animated counts).
 // Runnable in Node with no dependencies.
 
 function makeEl(id = "") {
@@ -88,8 +88,8 @@ await new Promise((r) => setTimeout(r, 60));
 import assert from "node:assert/strict";
 const { state } = await import("../js/state.js");
 const orgs = await import("../js/organizations.js");
-const { buildDetailsContent, renderResults, renderActiveFilters, renderOverview } = await import("../js/render.js");
-const { applyFilters } = await import("../js/filters.js");
+const { buildDetailsContent, renderResults, renderOverview } = await import("../js/render.js");
+const { applyFilters, resetFilterState } = await import("../js/filters.js");
 
 let failures = 0;
 const check = (label, fn) => { try { fn(); console.log(`ok  - ${label}`); } catch (e) { failures++; console.error(`FAIL - ${label}: ${e.message}`); } };
@@ -164,7 +164,7 @@ check("fresh (uncached) load applies the per-card entrance motion class", () => 
 });
 check("Load-more append adds only new cards with entrance; existing stay put", () => {
   state.orbit = "all"; state.launchSite = "all"; state.dateRange = "all";
-  state.keyword = ""; state.missionType = "all"; state.flightType = "all"; state.activeOrg = "all";
+  state.keyword = ""; state.missionType = "all"; state.activeOrg = "all";
   applyFilters();
   state.visibleCount = 2;
   renderResults({ entrance: "none" });
@@ -173,20 +173,20 @@ check("Load-more append adds only new cards with entrance; existing stay put", (
   // append path is exercised without throwing; full render path also fine.
   assert.ok(document.getElementById("results").innerHTML.includes("launch-card"));
 });
-check("active-filter summary hides with no filters and shows with filters", () => {
-  state.activeOrg = "all"; state.keyword = ""; state.missionType = "all";
-  state.flightType = "all"; state.dateRange = "all"; state.launchSite = "all"; state.orbit = "all";
-  state.sortMode = "soonest";
-  renderActiveFilters();
-  assert.equal(document.getElementById("activeFilters").hidden, true);
+check("Reset filters counts what is set, and goes quiet when nothing is", () => {
+  resetFilterState();
+  renderOverview();
+  const button = document.getElementById("btnClearFilters");
+  const count = document.getElementById("filterCount");
+  assert.equal(button.disabled, true);
+  assert.equal(count.hidden, true);
   state.activeOrg = "nasa"; state.dateRange = "30d";
-  renderActiveFilters();
-  const af = document.getElementById("activeFilters");
-  assert.equal(af.hidden, false);
-  assert.ok(af.innerHTML.includes("2 active filters"));
-  assert.ok(af.innerHTML.includes("NASA") && af.innerHTML.includes("Next 30 days"));
-  assert.ok(af.innerHTML.includes("data-clear-filters"));
-  state.activeOrg = "all"; state.dateRange = "all";
+  renderOverview();
+  assert.equal(button.disabled, false);
+  assert.equal(count.textContent, "2");
+  resetFilterState();
+  assert.equal(state.activeOrg, "all");
+  assert.equal(state.dateRange, "all");
 });
 check("overview tiles carry data-count for animated counts", () => {
   applyFilters();

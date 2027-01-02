@@ -126,7 +126,7 @@ check("nothing was written over the saved list", () => {
 });
 
 check("the reason is stated rather than silently swallowed", () => {
-  assert.match(nodes.get("status").innerHTML, /cached launch data from .* because the live refresh failed/i);
+  assert.match(nodes.get("status").innerHTML, /saved launch data from .* because the update failed/i);
 });
 
 // ---------- the rolling window --------------------------------------------
