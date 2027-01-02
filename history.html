@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Rocket launches since 1957, with search and filters for year, country, provider, rocket and result." />
+    <meta name="theme-color" content="#07090d" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Launch history | Space Mission Control" />
+    <meta property="og:description" content="Rocket launches since 1957, with search and filters for year, country, provider, rocket and result." />
+    <meta property="og:url" content="https://dawsoncodes.github.io/Space-Mission-Control/history.html" />
+    <meta property="og:image" content="https://dawsoncodes.github.io/Space-Mission-Control/assets/screenshots/dashboard.png" />
+    <title>Launch history | Space Mission Control</title>
+    <link rel="icon" href="assets/favicon-32.png?v=4" type="image/png" sizes="32x32" />
+    <link rel="icon" href="favicon.svg?v=4" type="image/svg+xml" sizes="any" />
+    <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=4" />
+    <link rel="stylesheet" href="styles/base.css" />
+    <link rel="stylesheet" href="styles/layout.css" />
+    <link rel="stylesheet" href="styles/components.css" />
+    <link rel="stylesheet" href="styles/responsive.css" />
+    <link rel="stylesheet" href="styles/history.css" />
+  </head>
+  <body class="history-page">
+    <canvas id="starfield" aria-hidden="true"></canvas>
+
+    <div class="shell">
+      <nav class="site-nav" aria-label="Pages">
+        <a href="./">Upcoming</a>
+        <a href="history.html" aria-current="page">History</a>
+      </nav>
+
+      <header class="panel history-head">
+        <h1>Launch history</h1>
+        <p class="history-intro">Launches since 1957, with their results.</p>
+        <p class="history-note" id="historyNote" hidden></p>
+
+        <div class="overview-stats" id="historyFigures"></div>
+
+        <!-- Launches per year. Pointing at a year shows its numbers and clicking picks
+             it. The Year menu below does the same, so this is left out for screen
+             readers and the keyboard. -->
+        <div class="year-chart" id="yearChart" aria-hidden="true">
+          <div class="year-tip" id="yearTip"></div>
+          <div class="year-bars" id="yearBars"></div>
+          <div class="year-axis" id="yearAxis"></div>
+        </div>
+      </header>
+
+      <section class="toolbar panel" aria-label="Search and filters">
+        <div class="toolbar-top">
+          <div class="search-field">
+            <span class="search-icon" aria-hidden="true"></span>
+            <input id="historySearch" type="search" aria-label="Search past launches" placeholder="Search launches…" autocomplete="off" />
+            <button id="btnClearSearch" class="search-clear" type="button" aria-label="Clear search" hidden>&times;</button>
+          </div>
+          <div class="toolbar-actions">
+            <button id="btnClearFilters" class="btn btn-ghost" type="button" aria-label="Reset filters" disabled>
+              <span>Reset<span class="btn-extra"> filters</span></span> <span class="count-badge" id="filterCount" hidden></span>
+            </button>
+          </div>
+        </div>
+
+        <div class="filter-bar" id="filterBar" role="group" aria-label="Filters">
+          <div class="filter" data-filter="year">
+            <button class="filter-button" type="button" data-menu="year" aria-haspopup="listbox" aria-expanded="false">
+              <span class="filter-label">Year</span>
+              <span class="filter-value" data-value>All years</span>
+            </button>
+            <button class="filter-clear" type="button" data-clear-filter="year" aria-label="Clear the year filter" hidden>&times;</button>
+          </div>
+          <div class="filter" data-filter="country">
+            <button class="filter-button" type="button" data-menu="country" aria-haspopup="listbox" aria-expanded="false">
+              <span class="filter-label">Country</span>
+              <span class="filter-value" data-value>All countries</span>
+            </button>
+            <button class="filter-clear" type="button" data-clear-filter="country" aria-label="Clear the country filter" hidden>&times;</button>
+          </div>
+          <div class="filter" data-filter="provider">
+            <button class="filter-button" type="button" data-menu="provider" aria-haspopup="listbox" aria-expanded="false">
+              <span class="filter-label">Provider</span>
+              <span class="filter-value" data-value>All providers</span>
+            </button>
+            <button class="filter-clear" type="button" data-clear-filter="provider" aria-label="Clear the provider filter" hidden>&times;</button>
+          </div>
+          <div class="filter" data-filter="rocket">
+            <button class="filter-button" type="button" data-menu="rocket" aria-haspopup="listbox" aria-expanded="false">
+              <span class="filter-label">Rocket</span>
+              <span class="filter-value" data-value>All rockets</span>
+            </button>
+            <button class="filter-clear" type="button" data-clear-filter="rocket" aria-label="Clear the rocket filter" hidden>&times;</button>
+          </div>
+          <div class="filter" data-filter="result">
+            <button class="filter-button" type="button" data-menu="result" aria-haspopup="listbox" aria-expanded="false">
+              <span class="filter-label">Result</span>
+              <span class="filter-value" data-value>Any result</span>
+            </button>
+            <button class="filter-clear" type="button" data-clear-filter="result" aria-label="Clear the result filter" hidden>&times;</button>
+          </div>
+        </div>
+      </section>
+
+      <main class="schedule panel" aria-labelledby="resultsTitle">
+        <div class="panel-head">
+          <div>
+            <h2 id="resultsTitle">Launches</h2>
+            <div id="resultsMeta" class="panel-meta" role="status">Loading launches</div>
+          </div>
+          <div class="panel-tools">
+            <button class="tool-button" type="button" data-menu="sort" aria-haspopup="listbox" aria-expanded="false" aria-label="Sort: Newest first">
+              <span class="tool-label">Sort</span>
+              <span data-value>Newest first</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="historyList" class="history-list"></div>
+
+        <div class="reveal-actions">
+          <button id="btnLoadMore" class="btn" type="button" hidden>Load 50 more</button>
+        </div>
+        <noscript><p class="panel-meta">This page needs JavaScript.</p></noscript>
+      </main>
+
+      <footer class="footer">
+        <div class="footer-main">
+          <strong class="footer-title">Space Mission Control</strong>
+          <span>Built by <a href="https://github.com/DawsonCodes" target="_blank" rel="noopener">DawsonCodes</a></span>
+          <span class="footer-sources">
+            Data from
+            <a href="https://thespacedevs.com/llapi" target="_blank" rel="noopener">Launch Library 2</a>.
+          </span>
+          <nav class="footer-links" aria-label="Project links">
+            <a href="https://github.com/DawsonCodes/Space-Mission-Control" target="_blank" rel="noopener">GitHub</a>
+            <span aria-hidden="true">•</span>
+            <a href="https://github.com/DawsonCodes/Space-Mission-Control/releases" target="_blank" rel="noopener">Releases</a>
+            <span aria-hidden="true">•</span>
+            <a href="CHANGELOG.md" target="_blank" rel="noopener">Changelog</a>
+            <span aria-hidden="true">•</span>
+            <a href="LICENSE" target="_blank" rel="noopener">MIT License</a>
+            <span aria-hidden="true">•</span>
+            <a href="CONTRIBUTING.md" target="_blank" rel="noopener">Contributing</a>
+          </nav>
+          <span class="footer-copy">© 2026 DawsonCodes</span>
+        </div>
+        <span class="footer-meta">Dates are in UTC.</span>
+      </footer>
+    </div>
+
+    <div id="menuScrim" class="menu-scrim" hidden></div>
+    <div id="menu" class="menu" hidden></div>
+
+    <script type="module" src="js/history-page.js"></script>
+  </body>
+</html>

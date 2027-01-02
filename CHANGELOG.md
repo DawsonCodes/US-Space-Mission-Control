@@ -19,8 +19,17 @@ Providers and countries
   countries
 - Artemis flights on NASA's own rocket count as NASA missions
 
+Launch history
+
+- New History page with launches since 1957. Search it, or filter by year, country,
+  provider, rocket and result
+- A chart of launches per year that follows the filters. Click a year to pick it
+- The address keeps your filters, so a view can be bookmarked or shared
+- Older launches are still being added and appear by themselves
+
 Search and filters
 
+- The typing in the search field no longer stops early now and then
 - New filter bar. Each filter shows its current choice and has its own clear button
 - New menus in place of the browser's own. Options show how many launches they leave,
   are grouped, and can be searched when the list is long. On a phone they open from
@@ -60,7 +69,7 @@ Data
 
 - One feed replaces the separate ones for five providers and NASA, for the same six
   requests a run. This removes the cause of the dashboard showing only NASA missions
-- Started collecting every launch since 1957, for the history page
+- Started collecting every launch since 1957, about 7,700 of them
 
 ## v3.9.1 — Space Mission Control
 

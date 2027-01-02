@@ -1,0 +1,254 @@
+/* The history page. Everything it shares with the dashboard is in the other files. */
+
+.history-head {
+  padding: 24px;
+}
+
+.history-head h1 {
+  margin: 0;
+  font-size: clamp(2rem, 1.5rem + 2.2vw, 3rem);
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+}
+
+.history-intro {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 1.02rem;
+  line-height: 1.55;
+}
+
+.history-note {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 0.86rem;
+  line-height: 1.55;
+}
+
+.history-head .overview-stats {
+  min-height: 62px;
+  margin: 24px 0 0;
+}
+
+.overview-stat b { font-weight: inherit; }
+
+/* Nothing to draw when the list could not be loaded. */
+.has-failed .year-chart,
+.has-failed .history-head .overview-stats { display: none; }
+
+/* Years ------------------------------------------------------------------- */
+.year-chart {
+  position: relative;
+  margin-top: 14px;
+  padding-top: 28px;
+  cursor: pointer;
+  touch-action: pan-y;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.year-bars {
+  display: flex;
+  height: 116px;
+  border-bottom: 1px solid var(--line-strong);
+}
+
+.year-bar {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0 1px;
+}
+
+/* ANIM-39. Every bar is full height and cut down to size, so a year can grow or
+   shrink without moving anything around it. */
+.year-bar > i {
+  display: block;
+  height: 100%;
+  background-color: var(--accent);
+  clip-path: inset(var(--top, 100%) 0 0 0 round 3px 3px 0 0);
+  transition:
+    clip-path 520ms var(--ease-out) calc(min(var(--i, 0), 75) * 4ms),
+    opacity var(--motion-normal) var(--ease-standard),
+    background-color var(--motion-fast) var(--ease-standard);
+}
+
+.year-bar.is-off > i { opacity: 0.28; }
+.year-bar.is-over > i { opacity: 1; background-color: #b3d8ff; }
+
+.year-bar.is-over::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-color: rgba(255, 255, 255, 0.05);
+}
+
+/* A year nobody has added yet, which is different from a year with no launches. */
+.year-bar.is-pending::after {
+  content: "";
+  position: absolute;
+  inset: auto 1px 0;
+  height: 5px;
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+.year-axis {
+  position: relative;
+  height: 24px;
+  color: var(--muted);
+  font-size: 0.76rem;
+}
+
+.year-axis span {
+  position: absolute;
+  top: 7px;
+  transform: translateX(-50%);
+}
+
+.year-tip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  white-space: nowrap;
+  font-size: 0.84rem;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--motion-fast) var(--ease-standard);
+}
+
+.year-tip.is-shown { opacity: 1; }
+.year-tip strong { font-weight: 600; }
+.year-tip span { color: var(--muted); }
+
+/* List -------------------------------------------------------------------- */
+.history-year + .history-year { margin-top: 26px; }
+
+.history-year h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0;
+  padding: 0 0 8px;
+  border-bottom: 1px solid var(--line-strong);
+  font-size: 1.15rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.history-year small {
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.history-year ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 14px;
+  padding: 12px 4px;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.9rem;
+}
+
+.history-row:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+
+.history-date,
+.history-what span,
+.history-who,
+.history-where { color: var(--muted); }
+
+/* Date and result on the first line, the mission under them, and the provider and
+   site last, on one line when they fit. */
+.history-date {
+  flex: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.history-row .badge { order: 1; }
+
+.history-what {
+  order: 2;
+  flex: 0 0 100%;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.history-what strong {
+  font-size: 0.98rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.history-who {
+  order: 3;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.history-who i {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.history-where { order: 4; }
+
+#historySearch { text-overflow: ellipsis; }
+
+@media (min-width: 600px) {
+  .history-head .overview-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+/* Three filters over two until all five fit on one line. */
+@media (min-width: 600px) and (max-width: 859px) {
+  .history-page .filter-bar { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .history-page .filter { grid-column: span 2; }
+  .history-page .filter:nth-child(n + 4) { grid-column: span 3; }
+}
+
+/* Five filters in two columns, with the last one across both. */
+@media (max-width: 599px) {
+  .history-page .toolbar-top { flex-wrap: nowrap; }
+  .history-page .toolbar-actions { flex: none; width: auto; }
+  .history-page .toolbar-actions .btn { width: auto; }
+  .history-page .search-field { flex: 1; min-width: 0; }
+  .history-page .filter:last-child { grid-column: 1 / -1; }
+  .history-page .panel-tools { flex: none; width: auto; }
+}
+
+/* One column for each fact once there is room for them. */
+@media (min-width: 860px) {
+  .history-head { padding: 28px 30px 20px; }
+  .history-page .filter-bar { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .year-bars { height: 140px; }
+
+  .history-row {
+    display: grid;
+    grid-template-columns: 116px minmax(0, 2.1fr) minmax(0, 1.25fr) minmax(0, 1.25fr) 124px;
+    gap: 16px;
+    padding: 10px 8px;
+    border-radius: 8px;
+    transition: background-color var(--motion-fast) var(--ease-standard);
+  }
+
+  .history-row:hover { background-color: rgba(255, 255, 255, 0.035); }
+
+  .history-row .badge {
+    order: 4;
+    justify-self: end;
+  }
+}

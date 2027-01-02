@@ -54,9 +54,10 @@ export function setupSearchHint(input, hint, { finds = () => true } = {}) {
   const canRun = () =>
     input.value === "" && document.activeElement !== input && document.visibilityState !== "hidden";
 
-  // Every term once in a random order before any comes round again.
+  // Every term once in a random order before any comes round again. What is left of
+  // this round may hold nothing to show, so a whole round after it is tried too.
   function nextWord() {
-    for (let tries = 0; tries < TERMS.length; tries += 1) {
+    for (let tries = 0; tries < TERMS.length * 2; tries += 1) {
       if (!queue.length) queue = shuffled(TERMS);
       const candidate = queue.pop();
       if (candidate !== word && finds(candidate)) return candidate;

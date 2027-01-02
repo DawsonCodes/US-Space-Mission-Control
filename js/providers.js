@@ -1,8 +1,8 @@
 // Who launches rockets: a short name, a home country and a colour for each
 // provider, keyed by Launch Library's own id.
 //
-// The list below covers everyone flying now. A provider that is not on it, a new
-// company or one that stopped decades ago, still gets a name and a country from
+// The list below covers everyone flying now and the biggest of the past. A
+// provider that is not on it, a new company or one that stopped decades ago, still gets a name and a country from
 // its launch record and a colour worked out from its id, so nothing has to be
 // added here before it appears on the dashboard.
 
@@ -50,7 +50,13 @@ const LIST = [
   [1100, "latitude", "Latitude", "FR", "#8d8cfb"],
   [1024, "virgin-galactic", "Virgin Galactic", "US", "#ca7ff5"],
   [46, "cnes", "CNES", "FR", "#c2c5fe", "National Center of Space Research"],
-  [1033, "orbex", "Orbex", "GB", "#1eeea6"]
+  [1033, "orbex", "Orbex", "GB", "#1eeea6"],
+  // Nothing scheduled any more, but most of the launch history.
+  [66, "soviet", "Soviet Space Program", "RU", "#cb4cd9"],
+  [161, "us-air-force", "US Air Force", "US", "#eb52a6", "United States Air Force"],
+  [96, "khrunichev", "Khrunichev", "RU", "#abeb81", "Khrunichev State Research and Production Space Center"],
+  [100, "orbital-sciences", "Orbital Sciences", "US", "#c76d9f", "Orbital Sciences Corporation"],
+  [118, "ils", "ILS", "US", "#81ebcb", "International Launch Services"]
 ];
 
 const LISTED = LIST.map(([id, key, name, country, color, full = name]) =>

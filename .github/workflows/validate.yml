@@ -53,6 +53,9 @@ jobs:
       - name: About this data panel
         run: node tests/about.test.mjs
 
+      - name: History page (list file, filters, years, links)
+        run: node tests/history-page.test.mjs
+
       - name: Calendar (.ics) tests
         run: node tests/calendar.test.mjs
 

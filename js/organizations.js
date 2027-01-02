@@ -209,11 +209,13 @@ const ROCKETS = [
 const plain = (text) => String(text).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const slug = (text) => plain(text).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50);
 
+export const knownRocket = (name) => ROCKETS.find(([pattern]) => pattern.test(name))?.[1] || "";
+
 export function rocketName(launch) {
   const name = String(launch?.rocket || "").trim();
   if (!name || /^unknown/i.test(name)) return "";
-  const known = ROCKETS.find(([pattern]) => pattern.test(name));
-  if (known) return known[1];
+  const known = knownRocket(name);
+  if (known) return known;
   const longMarch = /^long march (\d+)/i.exec(name);
   return longMarch ? `Long March ${longMarch[1]}` : name.replace(/\s+block\s+\w+$/i, "");
 }

@@ -3920,6 +3920,11 @@ html.is-booting .boot[hidden] { display: grid; }
 }
 .previous-note.is-error { color: #ffc1c9; }
 
+.previous-all {
+  align-self: center;
+  text-decoration: none;
+}
+
 .previous-list {
   display: flex;
   flex-direction: column;

@@ -13,6 +13,7 @@ Live site: <https://dawsoncodes.github.io/Space-Mission-Control/>
 - Live countdowns, mission details and launch pad weather
 - Search, and filters for mission type, rocket, date, launch site, orbit and status
 - The 20 most recent launches with their results and videos
+- Launch history since 1957, by year, country, provider, rocket and result
 - Saved missions, calendar files and links to a mission
 - Works on phones, tablets and desktops
 
@@ -25,16 +26,6 @@ files. Weather comes from [Open-Meteo](https://open-meteo.com/) and maps from
 
 A country is the home of the provider, not the place it launches from. NASA missions
 also count under the provider flying them.
-
-## Run it locally
-
-Plain HTML, CSS and JavaScript, with no build step or dependencies.
-
-```bash
-python3 -m http.server 8000
-```
-
-Then open <http://localhost:8000/>.
 
 ## More
 
