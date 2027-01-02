@@ -153,7 +153,7 @@ check("the rolling window reports where the cycle stands", () => {
   // The seeded data is three hours old, so the honest reading is that an update
   // is overdue rather than a made-up countdown.
   const text = nodes.get("refreshWindowText").textContent;
-  assert.match(text, /Updated .* ago\. Next check in \d+ minutes?\./, `unexpected readout: ${text}`);
+  assert.match(text, /Last change .* ago\. Next check in \d+ minutes?\./, `unexpected readout: ${text}`);
 });
 
 check("an automatic check is actually scheduled", () => {

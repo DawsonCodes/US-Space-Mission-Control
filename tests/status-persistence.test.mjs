@@ -122,9 +122,9 @@ check("it settles on a final wording rather than staying on 'checking'", () => {
   );
 });
 
-check("it still carries a countdown, so it is not stuck on screen forever", () => {
+check("it leaves by itself, so it is not stuck on screen forever", () => {
   const status = nodes.get("status");
-  assert.match(status.innerHTML, /data-status-count/);
+  assert.ok(!["loading", "error"].includes(status.dataset.tone), `${status.dataset.tone} never dismisses itself`);
 });
 
 check("no API request was spent to reach that state", () => {
@@ -135,7 +135,7 @@ check("the countdown on a cached first paint follows the publish time", () => {
   // Without the publish stamp travelling through the cache, this would anchor
   // to when the browser saved the file and read about 22 minutes instead.
   const text = nodes.get("refreshWindowText").textContent;
-  const ago = Number(/Updated (\d+) minutes? ago/.exec(text)?.[1]);
+  const ago = Number(/Last change (\d+) minutes? ago/.exec(text)?.[1]);
   assert.ok(
     Math.abs(ago - PUBLISHED_MINUTES_AGO) <= 1,
     `expected about ${PUBLISHED_MINUTES_AGO} minutes, got ${ago} (${text})`

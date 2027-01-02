@@ -41,7 +41,11 @@ Missions
 
 - Organization tabs and clickable overview tiles for the six tracked
   organizations
-- A featured spotlight for the next mission matching your current view
+- A featured spotlight for the next mission matching your current view, with the
+  three after it alongside
+- Dates shown only as precisely as they are known. A launch with a set time gets
+  a live countdown, one with only a day counts in days, and one planned for a
+  month, quarter or year says just that
 - Mission details with local, UTC and launch-site times, rocket, pad, orbit,
   description, weather, launch probability and a pad map link
 - Previous launches with a Success, Partial failure or Failure outcome, the
@@ -59,9 +63,11 @@ Finding things
 
 Keeping things
 
-- Save any mission to a drawer that survives refreshes and new visits
-- Download a calendar file for any launch with a confirmed time
-- Copy a shareable link that opens straight to a mission
+- Save any mission to a drawer that survives refreshes and new visits. Saved
+  missions follow the launch when its date moves, and removing one can be undone
+- Download a calendar file for any launch with a confirmed day
+- Copy a shareable link that opens straight to a mission, including after it has
+  flown
 
 Presentation
 
@@ -203,6 +209,8 @@ js/
   storage.js          Prefs, favorites, manifest cache, key migration
   previous-store.js   Rolling window of completed launches and their weather
   utils.js            Escaping, URL safety, date and countdown formatting
+  net-precision.js    How exact a launch date is, and how to say it
+  focus.js            Keeps keyboard focus in place across re-renders
   normalize.js        Launch normalization and merge, shared with the workflow
   api.js              Snapshot loading, API fallback, paging, rate limiting
   organizations.js    Organization, mission type, orbit, site, status, outcome
@@ -210,7 +218,7 @@ js/
   filters.js          Keyword, date, site, orbit and sorting pipeline
   calendar.js         Calendar file generation
   deeplink.js         Shareable mission links
-  status-timer.js     Status-banner countdown state machine
+  status-timer.js     How long a notification stays on screen
   org-theme.js        Organization colours and saved customization
   customize.js        Colour customization panel
   search-hint.js      Typewriter search hint

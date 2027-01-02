@@ -180,7 +180,7 @@ check("a real Starlink flight is still classified Starlink", () => {
 });
 
 // ---------- placeholder NETs ------------------------------------------------
-const { isApproximateNet } = await import("../js/utils.js");
+const { isApproximateNet } = await import("../js/net-precision.js");
 const { buildICS } = await import("../js/calendar.js");
 const { matchesDateRange } = await import("../js/filters.js");
 const { getWeatherForLaunch } = await import("../js/weather.js");

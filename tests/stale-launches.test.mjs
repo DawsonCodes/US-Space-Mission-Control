@@ -144,15 +144,15 @@ check("long-flown launches are gone from the list, recent and future ones remain
   }
 });
 
-check("the startup message counts what is actually shown", () => {
-  const status = nodes.get("status");
-  assert.match(status.innerHTML, /\b4 upcoming launches\b/, `count does not match the list: ${status.innerHTML.slice(0, 120)}`);
+check("the results count matches what is actually shown", () => {
+  const text = nodes.get("resultsMeta").textContent;
+  assert.match(text, /Showing 4 of 4 launches/, `count does not match the list: ${text}`);
 });
 
 // ---------- the trap ---------------------------------------------------------
 // An automatic check re-reads the same file. If only the on-screen list were
 // filtered, it would never equal the incoming one and the page would re-render,
-// with an "Updated." banner, every half hour for as long as the file is stale.
+// with a "Launch list updated" message, every half hour for as long as the file is stale.
 const realNow = Date.now;
 Date.now = () => realNow() + 31 * 60 * 1000;
 const fetchesBefore = launchFetches;
@@ -167,7 +167,7 @@ check("an automatic check actually ran against the same file", () => {
 
 check("an unchanged stale file is recognised as unchanged", () => {
   const status = nodes.get("status");
-  assert.ok(!/Updated\./.test(status.innerHTML), `the page re-rendered for nothing: ${status.innerHTML.slice(0, 120)}`);
+  assert.ok(!/Launch list updated/.test(status.innerHTML), `the page re-rendered for nothing: ${status.innerHTML.slice(0, 120)}`);
   assert.ok(!state.launches.some((l) => l.id === "flew-a-week-ago"), "the flown launch came back");
 });
 

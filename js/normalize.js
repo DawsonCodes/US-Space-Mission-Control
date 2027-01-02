@@ -87,12 +87,13 @@ export function simplifyLaunch(raw) {
     // indistinguishable from a launch genuinely scheduled for midnight.
     netPrecision: raw?.net_precision?.name || raw?.net_precision?.abbrev || "",
     // Why a launch failed. LL2 exposes this as `failreason` on the launch, but
-    // older/other shapes nest it; take the first non-empty candidate.
+    // older/other shapes nest it; take the first non-empty candidate. Never the
+    // status description: that is the same boilerplate for every launch with
+    // that status, and it was being shown as the published cause of a failure.
     failReason:
       raw?.failreason ||
       raw?.fail_reason ||
       raw?.failure?.reason ||
-      raw?.status?.description ||
       "",
     probability: typeof raw?.probability === "number" ? raw.probability : null,
     // Provider (launch service provider). `provider` kept for back-compat.
@@ -181,6 +182,7 @@ export function mergeLaunch(a, b) {
     ...b,
     ...a, // scalar fields default to the provider feed
     net: nonEmpty(a.net, b.net),
+    netPrecision: nonEmpty(a.netPrecision, b.netPrecision),
     name: nonEmpty(a.name, b.name),
     missionName: nonEmpty(a.missionName, b.missionName),
     missionType: nonEmpty(a.missionType, b.missionType),

@@ -2,6 +2,65 @@
 
 Release history for U.S. Space Mission Control, newest first.
 
+## v3.9.0 — Honest Dates and Quieter Notifications
+
+Dates
+
+- Launches are shown only as precisely as Launch Library knows them. Nearly
+  every launch on the list has no set time, and a mission planned for some time
+  in 2027 arrives stamped 31 December at midnight. That was shown as a real
+  moment, with a countdown in seconds, and a day early in American time zones.
+  It now reads January 2027, Q1 2027 or Sometime in 2027. A launch with a known
+  day counts in days, and only a launch with a real time gets a countdown
+- The date filters and Mission Insights follow the same rule, so a launch known
+  only by its year no longer counts as being in the next 30 days every December
+- A launch with a known day and no time stays listed until that day is over. It
+  was being dropped early the same morning
+
+Notifications
+
+- Redesigned. One small solid bar at the bottom of the screen, with a single
+  coloured icon in place of the coloured text, ticking seconds and shrinking line
+- They appear far less often. Loading the page, switching organization and
+  changing the time mode no longer raise one, because the page already shows it
+- Removing a saved mission or clearing them all can be undone
+
+Fixed
+
+- Saved missions kept the date they were saved with. They now follow the launch
+  when it moves
+- The Back button seemed to do nothing after viewing missions, because every one
+  opened left a copy of the page in the history
+- A shared link to a launch that has since flown opens it in Previous launches
+- Dialogs never received keyboard focus when they opened, and re-rendering a
+  panel dropped focus back to the top of the page
+- A slow weather answer could appear under a different featured mission, and
+  clearing saved missions blanked the featured weather
+- A picture that fails to load in the details view is replaced with a plain
+  placeholder instead of a broken image
+- Previous launches showed a general description of what a failure is as the
+  reason for one. It now gives the published cause or says there is none
+- Random mission could add hundreds of cards to the page to reach its pick
+- Dialogs and the saved drawer are solid, so the cards behind no longer show
+  through the text
+
+Improved
+
+- Coming up lists the next three launches beside the featured mission
+- All seven organization tabs fit on one line on a desktop
+- The header says when the data last changed, rather than Updated, which made a
+  quiet day look like a broken site
+- Shared links to the site show a title, description and picture
+
+Data refresh
+
+- An incomplete list is never published over a complete one, a short answer no
+  longer empties the completed launches, and a failure there no longer holds
+  back the upcoming list
+- Retries no longer use up the pages a run needs, and a run has a hard limit of
+  12 requests
+- An empty published file can no longer replace a visitor's good saved copy
+
 ## v3.8.7 — Offline Project Audit
 
 - Fixed a test check that could fail at random. The project audit loads the app

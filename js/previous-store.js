@@ -29,7 +29,8 @@ export function mergePreviousLaunches(stored, incoming, limit = PREVIOUS_LIMIT) 
     if (!launch?.id) continue;
     const existing = byId.get(launch.id);
     const next = { ...launch };
-    if (existing?.weather) next.weather = existing.weather;
+    // A published reading wins; the stored one only fills a gap.
+    if (!next.weather && existing?.weather) next.weather = existing.weather;
     byId.set(launch.id, next);
   }
 

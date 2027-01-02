@@ -2,7 +2,7 @@
 // backend, no account. The details modal builds a Blob from buildICS() and
 // triggers a browser download (see main.js). All timestamps are UTC.
 
-import { isApproximateNet } from "./utils.js";
+import { hasLaunchTime, isApproximateNet } from "./net-precision.js";
 
 // Escape a value for an ICS text field per RFC 5545 (backslash, comma,
 // semicolon, and newlines).
@@ -75,6 +75,8 @@ export function buildICS(launch, { now = new Date(), durationMs = 2 * 60 * 60 * 
   // commitment in someone's real calendar, on a day the data never claimed.
   // Those export as an all-day marker on the placeholder date, and say so.
   const approximate = isApproximateNet(launch);
+  // A known day with no time is a real date, but still not an appointment.
+  const allDay = !hasLaunchTime(launch);
   const dayStamp = (ms) => formatICSDate(new Date(ms))?.slice(0, 8) || "";
   const dtStamp = formatICSDate(now) || formatICSDate(new Date());
   const uid = `${String(launch?.id || "launch")}@us-space-mission-control`;
@@ -97,6 +99,7 @@ export function buildICS(launch, { now = new Date(), durationMs = 2 * 60 * 60 * 
       "Launch Library has not confirmed a date or time for this launch. This entry marks the placeholder date only."
     );
   }
+  if (allDay && !approximate) descLines.push("The launch time has not been announced yet.");
   descLines.push("Schedules, statuses, and webcast links can change.");
   const description = descLines.join("\n");
 
@@ -111,7 +114,7 @@ export function buildICS(launch, { now = new Date(), durationMs = 2 * 60 * 60 * 
     "BEGIN:VEVENT",
     `UID:${escapeICSText(uid)}`,
     `DTSTAMP:${dtStamp}`,
-    ...(approximate
+    ...(allDay
       ? [
           `DTSTART;VALUE=DATE:${dayStamp(startMs)}`,
           `DTEND;VALUE=DATE:${dayStamp(startMs + 24 * 60 * 60 * 1000)}`

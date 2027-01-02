@@ -207,6 +207,8 @@ export function isUsableCache(info) {
 // Persist a fresh normalized manifest. Guarded against quota / serialization
 // failures so a full localStorage never breaks the app. Returns success.
 export function saveLaunchCache(payload, now = Date.now()) {
+  // An empty list is never worth keeping over a real one.
+  if (!Array.isArray(payload?.launches) || payload.launches.length === 0) return false;
   try {
     const wrapper = { schema: MANIFEST_CACHE_SCHEMA, savedAt: now, payload };
     localStorage.setItem(STORAGE_KEYS.manifest, JSON.stringify(wrapper));

@@ -1,7 +1,9 @@
 // Accessible overlay mechanics shared by the mission-details modal and the
 // saved-missions drawer: focus trap, Escape to close, backdrop-click to close,
 // background scroll lock, and focus restoration to the triggering element.
-// Pure DOM utility — imports nothing app-specific (leaf module).
+// Pure DOM utility: imports nothing app-specific beyond the focus helper.
+
+import { focusKey } from "./focus.js";
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]),' +
@@ -92,5 +94,9 @@ export function closeOverlay() {
   active = null;
 
   if (typeof onClose === "function") onClose();
-  if (opener && typeof opener.focus === "function") opener.focus();
+  // The page may have re-rendered behind the overlay and replaced the control
+  // that opened it, in which case its counterpart takes the focus instead.
+  const key = opener && opener.isConnected === false ? focusKey(opener) : "";
+  const target = key ? document.querySelector(key) : opener;
+  if (target && typeof target.focus === "function") target.focus();
 }

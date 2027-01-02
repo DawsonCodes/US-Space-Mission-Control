@@ -2,8 +2,7 @@
 // list of launches currently shown in the results grid.
 
 import { state } from "./state.js";
-import { isApproximateNet } from "./utils.js";
-import { FLOWN_AFTER_NET_MS } from "./config.js";
+import { hasFlown, netPrecisionKind, netWindowEnd, precisionRank } from "./net-precision.js";
 import {
   classifyMissionType,
   matchesOrg,
@@ -13,43 +12,45 @@ import {
 } from "./organizations.js";
 import { savePreferences } from "./storage.js";
 
-const HOUR_MS = 1000 * 60 * 60;
-const DAY_MS = HOUR_MS * 24;
+const DAY_MS = 1000 * 60 * 60 * 24;
 
-// Date-range filter against the launch NET. Missing/invalid dates only ever
-// match "All upcoming" — a stricter range logically excludes an unknown date.
-// Drops launches whose NET is long enough past that they can only be left over
-// from a stale file. A launch with no parseable NET is kept: missing data is not
-// evidence that it has flown.
+// Drops launches whose date is long enough past that they can only be left over
+// from a stale file. See hasFlown for what "long enough" means for a launch
+// whose day is known but whose time is not.
 export function withoutFlown(launches, now = Date.now()) {
   if (!Array.isArray(launches)) return [];
-  return launches.filter((launch) => {
-    const net = launch?.net;
-    // Checked before parsing: new Date(null) is not invalid, it is 1 January
-    // 1970, which would count as having flown half a century ago.
-    if (net === null || net === undefined || net === "") return true;
-    const t = new Date(net).getTime();
-    return !Number.isFinite(t) || t >= now - FLOWN_AFTER_NET_MS;
-  });
+  return launches.filter((launch) => !hasFlown(launch, now));
 }
 
+// How vague a date may be and still belong in a range. A launch known only as
+// "2027" is stamped 31 December, so without this every one of them counted as
+// "in the next 30 days" each December.
+const NEAR_TERM_KINDS = new Set(["time", "day"]);
+const MONTH_KINDS = new Set(["time", "day", "week", "month"]);
+
+// Date-range filter against the launch NET. Missing/invalid dates only ever
+// match "All upcoming", since a stricter range logically excludes an unknown
+// date.
 export function matchesDateRange(launch, range) {
   if (range === "all") return true;
   const t = new Date(launch?.net).getTime();
   if (!Number.isFinite(t)) return false;
   const now = Date.now();
+  const kind = netPrecisionKind(launch);
+  // The end of the launch's own window, so a launch due today still counts.
+  const within = (days) => netWindowEnd(launch) >= now && t <= now + days * DAY_MS;
   switch (range) {
-    // A placeholder NET means "sometime this month" and carries no claim about
-    // a day, let alone an hour. Admitting one to a near-term filter presents it
-    // as imminent next to launches that really are.
     case "24h":
-      return !isApproximateNet(launch) && t >= now && t <= now + 24 * HOUR_MS;
+      return NEAR_TERM_KINDS.has(kind) && within(1);
     case "7d":
-      return !isApproximateNet(launch) && t >= now && t <= now + 7 * DAY_MS;
+      return NEAR_TERM_KINDS.has(kind) && within(7);
     case "30d":
-      return t >= now && t <= now + 30 * DAY_MS;
-    case "year":
-      return new Date(t).getFullYear() === new Date(now).getFullYear();
+      return MONTH_KINDS.has(kind) && within(30);
+    case "year": {
+      if (kind === "decade") return false;
+      const year = kind === "time" ? new Date(t).getFullYear() : new Date(t).getUTCFullYear();
+      return year === new Date(now).getFullYear();
+    }
     default:
       return true;
   }
@@ -104,7 +105,9 @@ export function compareLaunches(a, b) {
     }
     case "soonest":
     default:
-      return new Date(a.net) - new Date(b.net);
+      // Month, quarter and year placeholders can share a timestamp; the one that
+      // is pinned down most closely comes first.
+      return new Date(a.net) - new Date(b.net) || precisionRank(a) - precisionRank(b);
   }
 }
 

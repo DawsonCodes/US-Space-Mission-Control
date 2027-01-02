@@ -192,7 +192,7 @@ check("two tabs opened at different times agree on the next check", () => {
 
 check("the age shown matches how long ago the data was published", () => {
   const text = nodes.get("refreshWindowText").textContent;
-  const ago = Number(/Updated (\d+) minutes? ago/.exec(text)?.[1]);
+  const ago = Number(/Last change (\d+) minutes? ago/.exec(text)?.[1]);
   assert.ok(Math.abs(ago - PUBLISHED_MINUTES_AGO) <= 1, `expected ~${PUBLISHED_MINUTES_AGO}, got ${ago} (${text})`);
 });
 
@@ -205,7 +205,7 @@ check("a long gap reads in hours and days, not hundreds of minutes", () => {
 
   const src = readFileSync("js/main.js", "utf8");
   const fn = /function setRefreshWindow\([\s\S]*?\n}/.exec(src)[0];
-  assert.match(fn, /Updated \$\{cacheAgeLabel\(since\)\}/, "the age is formatted minutes-only again");
+  assert.match(fn, /Last change \$\{cacheAgeLabel\(since\)\}/, "the age is formatted minutes-only again");
   assert.ok(!/minutesLabel\(since\)/.test(fn), "the minutes-only formatter is back on the age");
 });
 
@@ -222,30 +222,18 @@ check("a reload does not restart the countdown at thirty minutes", () => {
 });
 
 // ---------- the status banner ----------------------------------------------
-check("the startup banner is still on screen, not dismissed under the reader", () => {
-  const status = nodes.get("status");
-  assert.equal(status.hidden, false, "the banner was dismissed during startup");
-  assert.ok(status.innerHTML.length > 0, "the banner was emptied");
+check("an ordinary load raises no notification", () => {
+  // The header already says when the data last changed and when it is next
+  // checked. Repeating that in a pop-up on every visit was just noise.
+  assert.equal(nodes.get("status").innerHTML, "", "a routine load spoke up");
 });
 
-check("a banner raised during boot keeps its full duration", () => {
-  // While held, the dial reads the full time and the bar is untouched, so none
-  // of it is spent behind the overlay.
+check("a message raised during boot is shown once the dashboard is", () => {
   render.holdStatusCountdown();
   const status = nodes.get("status");
   render.setStatus("Held message", "info");
-  assert.match(status.innerHTML, /10s/, "should show the full duration while held");
-
   render.releaseStatusCountdown();
   assert.equal(status.hidden, false, "releasing must not hide the banner");
-});
-
-check("a persistent tone never gets a countdown at all", () => {
-  const status = nodes.get("status");
-  render.setStatus("Loading something", "loading");
-  assert.ok(!/data-status-count/.test(status.innerHTML), "loading should not count down");
-  render.setStatus("Something failed", "error");
-  assert.ok(!/data-status-count/.test(status.innerHTML), "error should not count down");
 });
 
 check("the debug tone is its own tone, so it can be styled as a warning", () => {

@@ -14,10 +14,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: "22"
 
@@ -148,3 +148,9 @@ jobs:
 
       - name: Headless UI / render harness
         run: node tests/headless.test.mjs
+
+      - name: Launch dates at the precision they were published with
+        run: node tests/launch-dates.test.mjs
+
+      - name: Saved missions, data sources and keyboard focus
+        run: node tests/saved-and-sources.test.mjs

@@ -5,6 +5,7 @@
 // config and manages its own guarded cache. Fetching/cancellation is driven by
 // main.js; render.js imports only the pure formatting helpers.
 
+import { hasFlown, hasLaunchTime } from "./net-precision.js";
 import {
   OPEN_METEO_URL,
   WEATHER_TTL_MS,
@@ -254,6 +255,12 @@ export async function getWeatherForLaunch(launch, { signal } = {}) {
     return { status: "invalid-time" };
   }
 
+  // A forecast is for an hour. Without a launch time the hour being asked about
+  // is a placeholder midnight, and its weather says nothing about the launch.
+  if (!hasLaunchTime(launch)) {
+    return { status: "unscheduled" };
+  }
+
   if (launchMs - Date.now() > WEATHER_FORECAST_DAYS * DAY_MS) {
     return { status: "beyond-horizon" };
   }
@@ -263,7 +270,9 @@ export async function getWeatherForLaunch(launch, { signal } = {}) {
   // that mission's "Local weather outlook". Conditions at a launch that has
   // already flown are a different question, answered by
   // getRecordedWeatherForLaunch against the archive.
-  if (launchMs < Date.now()) {
+  // Not the moment the clock hits zero, though: a launch minutes past its time
+  // may be in a hold, and calling it flown would be a guess.
+  if (hasFlown(launch)) {
     return { status: "already-flown" };
   }
 

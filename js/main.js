@@ -30,7 +30,7 @@ import {
   fetchPreviousLaunches,
   fetchDevLaunches
 } from "./api.js";
-import { ORG, ORG_LABELS } from "./organizations.js";
+import { ORG } from "./organizations.js";
 import { applyOrgColors } from "./org-theme.js";
 import { buildColorCustomizerContent, wireColorCustomizer } from "./customize.js";
 import { setupSearchHint } from "./search-hint.js";
@@ -39,12 +39,16 @@ import { buildICS, icsFilename } from "./calendar.js";
 import { buildMissionUrl, parseMissionId, stripMissionParam } from "./deeplink.js";
 import { setupStarfield } from "./starfield.js";
 import { openOverlay, closeOverlay, isOverlayOpen } from "./modal.js";
+import { keepFocus } from "./focus.js";
+import { isApproximateNet } from "./net-precision.js";
 import { getWeatherForLaunch, getRecordedWeatherForLaunch } from "./weather.js";
 import { setRecordedWeather } from "./previous-store.js";
 import {
   els,
   setStatus,
   dismissStatus,
+  clearLoadStatus,
+  runStatusAction,
   holdStatusCountdown,
   releaseStatusCountdown,
   setupStatusBanner,
@@ -92,14 +96,20 @@ function refreshHero() {
 }
 
 async function loadHeroWeather() {
-  if (!state.nextLaunch) return;
+  const launch = state.nextLaunch;
+  if (!launch) return;
   heroWeather = { status: "loading" };
   paintHeroWeather();
+  let result;
   try {
-    heroWeather = await getWeatherForLaunch(state.nextLaunch);
+    result = await getWeatherForLaunch(launch);
   } catch {
-    heroWeather = { status: "error" };
+    result = { status: "error" };
   }
+  // The featured mission can change while this is in flight. A slow answer for
+  // the old one must not land under the new one's name.
+  if (state.nextLaunch?.id !== launch.id || state.nextLaunch?.net !== launch.net) return;
+  heroWeather = result;
   paintHeroWeather();
 }
 
@@ -193,16 +203,34 @@ function addFavorite(launch) {
   state.favorites.unshift(launch);
   afterFavoriteChange(launch.id);
   burstConfetti(launch.id); // ANIM-16
-  setStatus(`Saved "${launch.name}" to your missions.`, "success");
+  setStatus(`Saved ${shortName(launch)}`, "success");
+}
+
+// "Falcon 9 Block 5 | USSF-494" is most of a line before it says which mission.
+function shortName(launch) {
+  const name = String(launch?.name || "");
+  return name.split("|").pop().trim() || name || "mission";
+}
+
+// Put back what a removal took away, keeping anything saved since.
+function restoreFavorites(before) {
+  const ids = new Set(before.map((launch) => launch.id));
+  state.favorites = [...state.favorites.filter((launch) => !ids.has(launch.id)), ...before];
+  saveFavorites();
+  renderAll(); // rebuilds the hero, so its weather has to go back in afterwards
+  paintHeroWeather();
+  before.forEach((launch) => syncModalFavorite(launch.id));
 }
 
 function removeFavorite(id) {
-  const before = state.favorites.length;
+  const before = state.favorites;
   const removed = state.favorites.find((launch) => launch.id === id);
   state.favorites = state.favorites.filter((launch) => launch.id !== id);
-  if (state.favorites.length === before) return;
+  if (!removed) return;
   afterFavoriteChange(id);
-  setStatus(`Removed "${removed?.name || "mission"}" from saved.`, "removed");
+  setStatus(`Removed ${shortName(removed)}`, "removed", {
+    action: { label: "Undo", run: () => restoreFavorites(before) }
+  });
 }
 
 function clearFavorites() {
@@ -210,13 +238,14 @@ function clearFavorites() {
     setStatus("No saved missions to clear.", "warning");
     return;
   }
+  const before = state.favorites;
   state.favorites = [];
   saveFavorites();
-  refreshHero();
-  renderResultsAndOverview();
-  renderDrawer();
-  renderSavedCount();
-  setStatus("All saved missions cleared.", "removed");
+  renderAll();
+  paintHeroWeather();
+  setStatus(`Cleared ${before.length} saved mission${before.length === 1 ? "" : "s"}`, "removed", {
+    action: { label: "Undo", run: () => restoreFavorites(before) }
+  });
 }
 
 // ----- Data loading -------------------------------------------------------
@@ -234,11 +263,6 @@ function renderLoadError() {
   els.btnShowAll.hidden = true;
 }
 
-function renderResultsAndOverview() {
-  // Light import-free helper: render.js owns the functions; re-render grid + tiles.
-  renderAll();
-}
-
 // Cheap equality for an automatic refresh: same launches, same order, and no
 // field that shows on screen has moved. Lets a scheduled tick that found
 // nothing new leave the page completely alone, rather than re-rendering and
@@ -252,12 +276,48 @@ function isSameManifest(next, current) {
       other &&
       launch.id === other.id &&
       launch.net === other.net &&
+      launch.netPrecision === other.netPrecision &&
+      launch.padName === other.padName &&
       launch.statusName === other.statusName &&
       launch.name === other.name &&
       launch.probability === other.probability &&
       launch.webcast === other.webcast
     );
   });
+}
+
+// A saved mission is a copy, taken when the star was pressed, so a launch that
+// slipped kept its old date in the drawer for good. Each load brings the copies
+// up to date; one that is no longer published keeps what it last knew.
+function syncFavorites() {
+  const byId = new Map(state.launches.map((launch) => [launch.id, launch]));
+  let changed = false;
+  state.favorites = state.favorites.map((saved) => {
+    const current = byId.get(saved?.id);
+    if (!current || JSON.stringify(current) === JSON.stringify(saved)) return saved;
+    changed = true;
+    return current;
+  });
+  if (changed) saveFavorites();
+}
+
+// Keep an open details view in step with the data behind it, without closing
+// it, moving focus, or fetching anything when nothing about the launch moved.
+let detailsShown = "";
+
+function syncOpenDetails() {
+  if (!state.selectedLaunchId || !isOverlayOpen(els.detailsModal)) return;
+  const launch = findLaunch(state.selectedLaunchId);
+  if (!launch || JSON.stringify(launch) === detailsShown) return;
+  paintDetails(launch);
+}
+
+function paintDetails(launch) {
+  detailsShown = JSON.stringify(launch);
+  keepFocus(els.detailsContent, () => {
+    els.detailsContent.innerHTML = buildDetailsContent(launch);
+  });
+  loadDetailsWeather(launch);
 }
 
 // Apply a normalized manifest to state + the UI. `source` is live | cache |
@@ -271,13 +331,17 @@ function renderManifest(launches, truncated, source, dataTime, { preservePaginat
   state.usingDemo = source === "demo";
   state.dataSource = source;
   state.lastUpdated = dataTime || Date.now();
+  // Debug data is knowingly out of date; it must not overwrite a real saved one.
+  if (!state.usingDemo) syncFavorites();
   if (!preservePagination) state.visibleCount = DEFAULT_VISIBLE;
   applyFilters();
   state.visibleCount = Math.min(state.visibleCount, Math.max(DEFAULT_VISIBLE, state.filteredLaunches.length));
-  const nextId = state.filteredLaunches[0]?.id || null;
-  const heroChanged = nextId !== (state.nextLaunch?.id || null);
-  state.nextLaunch = state.filteredLaunches[0] || null;
+  const next = state.filteredLaunches[0] || null;
+  // A new time is a new forecast, even for the same mission.
+  const heroChanged = next?.id !== state.nextLaunch?.id || next?.net !== state.nextLaunch?.net;
+  state.nextLaunch = next;
   renderAll({ resultsEntrance: entrance });
+  syncOpenDetails();
   signalBootReady(); // ANIM-01: first paint is up — the boot hand-off may proceed
   if (heroChanged) {
     heroWeather = null;
@@ -294,8 +358,8 @@ function renderManifest(launches, truncated, source, dataTime, { preservePaginat
 function startInitialLoad() {
   const cache = getLaunchCache();
   if (isUsableCache(cache)) {
+    lastDataAt = cache.savedAt;
     renderManifest(cache.launches, cache.truncated, "cache", cache.publishedAt || cache.savedAt, { entrance: "none" });
-    setStatus(`Showing saved launch data from ${cacheAgeLabel(cache.ageMs)}. Checking for an update…`, "warning");
     // Reading the published snapshot is free, so that always happens. Falling
     // back to the API is not, so it is withheld unless what we are showing has
     // genuinely aged: reloading with recent data must never cost a request.
@@ -319,14 +383,18 @@ function startInitialLoad() {
 let autoRefreshTimer = null;
 let windowTicker = null;
 let lastRefreshAt = 0;
+// When this browser last received a complete list, from any source.
+let lastDataAt = 0;
 
 // The API fallback costs budget, so it is only worth spending when there is
 // nothing on screen, or what is on screen has aged past the point where showing
 // it is doing the reader a disservice. Reloading never qualifies on its own.
 function apiWorthSpending() {
   if (state.launches.length === 0) return true;
-  const age = Date.now() - (state.lastUpdated || 0);
-  return age > API_FALLBACK_MIN_AGE_MS;
+  // Measured from when data last arrived here, not from when it was published.
+  // The published file is often a day old on a healthy site, so measuring that
+  // meant one failed read of it was enough to send every open tab to the API.
+  return Date.now() - lastDataAt > API_FALLBACK_MIN_AGE_MS;
 }
 
 function markRefreshed() {
@@ -387,7 +455,9 @@ function setRefreshWindow({ checking = false } = {}) {
   const until = msUntilNextScheduledCheck();
 
   els.refreshWindow?.setAttribute("data-state", "idle");
-  const age = `Updated ${cacheAgeLabel(since)}`;
+  // "Last change" rather than "Updated": the file only moves when a launch does,
+  // so a quiet day made a site that checks every half hour look abandoned.
+  const age = `Last change ${cacheAgeLabel(since)}`;
   el.textContent = `${age}. Next check in ${minutesLabel(until)}.`;
 }
 
@@ -477,43 +547,24 @@ function partialCoverageMessage(failedFeeds, { kept = false } = {}) {
     : "Partial list. The NASA feed didn't respond, so some NASA overlaps may be missing.";
 }
 
-// How the loaded data should be described, given where it came from.
-function sourceMessage({ source, launches, truncated, generatedAt }) {
-  const note = truncated ? " Some launches beyond these are not listed." : "";
-  if (source === "snapshot") {
-    return {
-      text: `${launches.length} upcoming launches, updated ${cacheAgeLabel(Date.now() - generatedAt)}.${note}`,
-      tone: "success"
-    };
-  }
-  if (source === "snapshot-stale") {
-    return {
-      text: `Showing the last published launch data from ${cacheAgeLabel(Date.now() - generatedAt)}. The scheduled update hasn't run recently.`,
-      tone: "warning"
-    };
-  }
-  return {
-    text: `Loaded ${launches.length} upcoming launches directly from the launch API.${note}`,
-    tone: "success"
-  };
-}
-
 // Fetch fresh live data. `background` keeps current/cached content visible while
 // refreshing; otherwise skeletons are already showing. A new refresh aborts any
 // in-flight one (no duplicate loads); a superseded request resolves silently.
 // `attempt` guards the one-time uncached-startup retry.
-async function refreshData({ background = false, manual = false, auto = false, attempt = 0, allowApi = true } = {}) {
+async function refreshData({ background = false, auto = false, attempt = 0, allowApi = true } = {}) {
   if (state.activeRequest) state.activeRequest.abort();
   const controller = new AbortController();
   state.activeRequest = controller;
 
-  if (manual) setStatus("Checking for new launch data…", "loading");
-  else if (!background) setStatus(attempt > 0 ? "Retrying…" : "Loading launches…", "loading");
+  // No notification for loading: the header readout and the skeletons say so.
   setRefreshWindow({ checking: true });
 
   try {
     const result = await loadLaunchData({ signal: controller.signal, allowApi });
     if (state.activeRequest !== controller) return; // superseded by a newer refresh
+    // Half a list does not count: the next check should still be free to ask
+    // for the half that is missing.
+    if (!result.partial) lastDataAt = Date.now();
     markRefreshed();
 
     const { truncated, partial, failedFeeds = [], source, generatedAt, apiUsage } = result;
@@ -547,7 +598,7 @@ async function refreshData({ background = false, manual = false, auto = false, a
     // no re-render, no status banner, no scroll or pagination reset.
     const unchanged = auto && isSameManifest(launches, state.launches);
     if (unchanged) {
-      markRefreshed();
+      clearLoadStatus();
       return;
     }
 
@@ -561,10 +612,10 @@ async function refreshData({ background = false, manual = false, auto = false, a
       // Usable data arrived, but one feed failed — honest, non-destructive.
       setStatus(partialCoverageMessage(failedFeeds), "warning");
     } else if (auto) {
-      setStatus(`Updated. ${launches.length} upcoming launches.`, "success");
+      // The list changed while someone was looking at it, so say why it moved.
+      setStatus("Launch list updated", "info");
     } else {
-      const { text, tone } = sourceMessage({ source, launches, truncated, generatedAt });
-      setStatus(text, tone);
+      clearLoadStatus();
     }
     openMissionFromUrl();
   } catch (error) {
@@ -602,7 +653,7 @@ async function refreshData({ background = false, manual = false, auto = false, a
       setStatus(rateLimitMessage(error), "error");
       if (state.launches.length === 0) renderLoadError();
       signalBootReady();
-    } else if (!background && !manual && attempt === 0) {
+    } else if (!background && attempt === 0) {
       // No usable cache on first load: retry exactly once after a short delay.
       setStatus("Launch data didn't load. Retrying shortly…", "loading");
       window.setTimeout(() => {
@@ -621,13 +672,6 @@ async function refreshData({ background = false, manual = false, auto = false, a
       setRefreshWindow();
     }
   }
-}
-
-// Manual "Reload live data" / Refresh: force a network refresh, keeping the
-// current content visible as a temporary fallback.
-function loadLaunches(forceRefresh = false) {
-  if (forceRefresh) refreshData({ background: true, manual: true });
-  else startInitialLoad();
 }
 
 // Debug only. Lives in the footer rather than the More menu because it is not a
@@ -751,7 +795,7 @@ function scrollActiveTabIntoView() {
   }
 }
 
-function setActiveOrg(org, { announce = false } = {}) {
+function setActiveOrg(org) {
   state.activeOrg = org;
   state.visibleCount = DEFAULT_VISIBLE;
   applyFilters();
@@ -762,10 +806,6 @@ function setActiveOrg(org, { announce = false } = {}) {
   updateResetState();
   scrollActiveTabIntoView();
   savePreferences();
-  if (announce) {
-    const label = ORG_LABELS[org] || "all tracked missions";
-    setStatus(`Showing ${label}.`, "info");
-  }
 }
 
 function toggleOrg(org) {
@@ -801,13 +841,16 @@ function resetFilters() {
   renderOrgControls();
   updateHeroSpotlight();
   updateInputsFromState();
-  setStatus("Filters reset.", "success");
+  setStatus("Filters reset", "success");
+  // The button that did this has just been disabled or removed along with the
+  // filters, so hand focus to the count it changed.
+  if (document.activeElement === document.body) els.resultsMeta.focus?.({ preventScroll: true });
 }
 
-// Random honors EVERY active filter (org, mission type, flight type, search)
-// by picking from the full filtered manifest — never the visible page. On a
-// match it scrolls to and briefly highlights the card WITHOUT mutating the
-// search field or collapsing the list.
+// Random honors every active filter by picking from the full filtered manifest,
+// never just the visible page, and opens what it picked. The list underneath is
+// left alone: revealing down to the pick could put 300 cards on the page for a
+// mission that was about to be covered by its own details view.
 function randomMission() {
   const pool = state.filteredLaunches;
   if (pool.length === 0) {
@@ -821,28 +864,14 @@ function randomMission() {
 
   const pick = pool[Math.floor(Math.random() * pool.length)];
 
-  // Make sure the pick is within the revealed range so it can be scrolled to.
-  const index = pool.findIndex((l) => l.id === pick.id);
-  if (index >= state.visibleCount) {
-    state.visibleCount = index + 1;
-    renderResults({ append: true });
-    renderOverview();
-  }
-
-  // Open it. Scrolling to a highlighted card asked the reader to work out what
-  // had just been chosen, and on a long list the flash was often off-screen by
-  // the time the smooth scroll finished. The mission itself is the answer, so
-  // show it.
   const card = document.querySelector(`[data-launch-id=${JSON.stringify(pick.id)}]`);
   if (card) {
-    card.scrollIntoView({ behavior: "smooth", block: "center" });
     card.classList.remove("is-flash");
     // Reflow so the animation can retrigger on repeated picks.
     void card.offsetWidth;
     card.classList.add("is-flash");
   }
 
-  setStatus(`Random pick: ${pick.name}`, "success");
   openDetails(pick.id, els.btnRandom);
 }
 
@@ -927,11 +956,24 @@ async function loadRecordedWeather(launch) {
   }
 }
 
+// The element that actually scrolls is the panel, not the content inside it.
+function previousPanel() {
+  return els.previousContent?.closest?.("[data-overlay-panel]") || null;
+}
+
+// Where the list was, so Back returns to the same place in it.
+let previousListScroll = 0;
+let previousShownId = null;
+
 function showPreviousDetail(id) {
   if (!els.previousContent) return;
   const launch = previousLaunches.find((l) => l.id === id);
+  const panel = previousPanel();
+  if (panel && !previousShownId) previousListScroll = panel.scrollTop;
+  previousShownId = id;
   els.previousContent.innerHTML = buildPreviousDetail(launch, { weather: launch?.weather });
-  els.previousContent.scrollTop = 0;
+  if (panel) panel.scrollTop = 0;
+  els.previousContent.querySelector?.("[data-previous-back]")?.focus?.({ preventScroll: true });
   if (launch) loadRecordedWeather(launch);
 }
 
@@ -942,7 +984,15 @@ function showPreviousList() {
     previousWeatherRequest = null;
   }
   els.previousContent.innerHTML = buildPreviousContent(previousLaunches);
-  els.previousContent.scrollTop = 0;
+  const from = previousShownId;
+  previousShownId = null;
+  const panel = previousPanel();
+  if (panel) panel.scrollTop = previousListScroll;
+  if (from) {
+    els.previousContent
+      .querySelector?.(`[data-previous-id=${JSON.stringify(from)}]`)
+      ?.focus?.({ preventScroll: true });
+  }
 }
 
 // Pull the published completed-launch file into the rolling store. Reading it
@@ -955,18 +1005,22 @@ async function syncPreviousWindow() {
     previousLaunches = await fetchPreviousLaunches({ allowApi: false });
     // If the panel happens to be open on its list view, keep it in step.
     if (isOverlayOpen(els.previousModal) && !els.previousContent?.querySelector?.("[data-previous-back]")) {
-      els.previousContent.innerHTML = buildPreviousContent(previousLaunches);
+      keepFocus(els.previousContent, () => {
+        els.previousContent.innerHTML = buildPreviousContent(previousLaunches);
+      });
     }
   } catch {
     // Nothing published yet and nothing stored: the panel will say so if opened.
   }
 }
 
-function openPrevious(opener) {
+function openPrevious(opener, { showId = null } = {}) {
   if (!els.previousModal || !els.previousContent) return;
+  previousShownId = null;
+  previousListScroll = 0;
   els.previousModal.setAttribute("aria-labelledby", "previousTitle");
   openOverlay(els.previousModal, {
-    returnFocusTo: opener || els.btnPrevious,
+    returnFocusTo: opener || menuButton(),
     onClose: () => {
       if (previousRequest) {
         previousRequest.abort();
@@ -978,7 +1032,8 @@ function openPrevious(opener) {
       }
     }
   });
-  loadPreviousInto();
+  if (showId) showPreviousDetail(showId);
+  else loadPreviousInto();
 }
 
 let colorCustomizerWired = false;
@@ -1000,9 +1055,9 @@ function openColorCustomizer(opener) {
 function downloadCalendar(id) {
   const launch = findLaunch(id);
   if (!launch) return;
-  const ics = buildICS(launch);
+  const ics = isApproximateNet(launch) ? null : buildICS(launch);
   if (!ics) {
-    setStatus("This launch has no confirmed time yet, so it can't be added to a calendar.", "warning");
+    setStatus("This launch has no confirmed date yet, so it can't be added to a calendar.", "warning");
     return;
   }
   try {
@@ -1016,7 +1071,7 @@ function downloadCalendar(id) {
     a.remove();
     // Revoke after the click has a chance to start the download.
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setStatus(`Calendar event downloaded for "${launch.name}".`, "success");
+    setStatus(`Calendar event downloaded for ${shortName(launch)}`, "success");
   } catch {
     setStatus("Couldn't generate the calendar file in this browser.", "error");
   }
@@ -1051,23 +1106,38 @@ async function copyMissionLink(id) {
       copied = false;
     }
   }
-  if (copied) setStatus("Mission link copied.", "success");
-  else setStatus(`Copy not supported — link: ${url}`, "info");
+  if (copied) setStatus("Mission link copied", "success");
+  else setStatus(`This browser can't copy for you. The link is ${url}`, "info");
 }
 
 // ----- Mission deep links (?mission=<id>) ---------------------------------
 
 // Open the mission referenced by the current URL, if any, once data is loaded.
-function openMissionFromUrl() {
+async function openMissionFromUrl() {
   const id = parseMissionId(window.location.search);
   if (!id) return;
-  const launch = findLaunch(id);
-  if (launch) {
+  // Every load calls this. Opening again what is already open tore the view down
+  // and rebuilt it under the reader, and left its weather stuck on loading.
+  if (state.selectedLaunchId === id && isOverlayOpen(els.detailsModal)) return;
+  if (findLaunch(id)) {
     openDetails(id, null, { fromUrl: true });
+    return;
+  }
+
+  // A shared link outlives the launch it points at. Once it has flown it is in
+  // Previous launches, which is where the link should now lead.
+  try {
+    previousLaunches = await fetchPreviousLaunches({ allowApi: false });
+  } catch {
+    /* nothing published or stored; fall through to the message */
+  }
+  if (parseMissionId(window.location.search) !== id) return; // moved on meanwhile
+  history.replaceState({}, "", stripMissionParam(window.location.href));
+  if (previousLaunches.some((launch) => launch.id === id)) {
+    openPrevious(null, { showId: id });
+    setStatus("That mission has already flown. Here is how it went.", "info");
   } else {
-    setStatus("That shared mission isn't in the current view. Try reloading live data.", "warning");
-    // Leave the page usable; drop the stale param.
-    history.replaceState({}, "", stripMissionParam(window.location.href));
+    setStatus("That shared mission is no longer listed by Launch Library.", "warning");
   }
 }
 
@@ -1121,8 +1191,9 @@ async function loadDetailsWeather(launch) {
 function openDetails(id, opener, { fromUrl = false } = {}) {
   const launch = findLaunch(id);
   if (!launch) return;
+  // Before anything else, so the previous view's own clean-up sees its own state.
+  if (isOverlayOpen(els.detailsModal)) closeOverlay();
   state.selectedLaunchId = id;
-  els.detailsContent.innerHTML = buildDetailsContent(launch);
   els.detailsModal.setAttribute("aria-labelledby", "detailsTitle");
 
   // Reflect the open mission in the URL (?mission=<id>) without reloading, so
@@ -1145,18 +1216,20 @@ function openDetails(id, opener, { fromUrl = false } = {}) {
         state.activeWeatherRequest.abort();
         state.activeWeatherRequest = null;
       }
-      // Remove the mission query param on close (no reload).
-      if (parseMissionId(window.location.search)) {
-        try {
-          history.replaceState({}, "", stripMissionParam(window.location.href));
-        } catch {
-          /* ignore */
-        }
+      // Put the address back. An entry this view added is stepped back out of:
+      // rewriting it instead left a copy of the page behind for every mission
+      // opened, and Back then appeared to do nothing that many times.
+      if (parseMissionId(window.location.search) !== id) return;
+      try {
+        if (history.state?.mission === id) history.back();
+        else history.replaceState({}, "", stripMissionParam(window.location.href));
+      } catch {
+        /* ignore */
       }
     }
   });
 
-  loadDetailsWeather(launch);
+  paintDetails(launch);
 }
 
 // ----- Timers & wiring ----------------------------------------------------
@@ -1175,6 +1248,17 @@ function setupImageFallback() {
     (event) => {
       const img = event.target;
       if (!(img instanceof HTMLImageElement)) return;
+      // The detail views caption their picture, so the whole figure goes: a
+      // caption crediting an image that never loaded is worse than none.
+      const figure = img.closest(".details-media");
+      if (figure) {
+        const empty = document.createElement("div");
+        empty.className = "details-media is-empty";
+        empty.setAttribute("aria-hidden", "true");
+        empty.textContent = "No mission image available";
+        figure.replaceWith(empty);
+        return;
+      }
       const media = img.closest(".launch-card-media");
       if (!media) return;
       media.querySelector("img")?.remove();
@@ -1254,6 +1338,12 @@ function setupOrgTabs() {
   });
 }
 
+// Panels opened from the More menu hand focus back to the More button: the item
+// that was pressed sits inside a menu that has closed, so it cannot take it.
+function menuButton() {
+  return els.moreMenu?.querySelector?.("summary") || null;
+}
+
 function closeMoreMenu() {
   if (els.moreMenu) els.moreMenu.open = false;
 }
@@ -1309,19 +1399,19 @@ function setupInsights() {
 function attachEventListeners() {
   if (els.btnUseDemo) els.btnUseDemo.addEventListener("click", () => toggleDebugData());
   if (els.btnAbout)
-    els.btnAbout.addEventListener("click", (e) => {
+    els.btnAbout.addEventListener("click", () => {
       closeMoreMenu();
-      openAbout(e.currentTarget);
+      openAbout(menuButton());
     });
   if (els.btnLegend)
-    els.btnLegend.addEventListener("click", (e) => {
+    els.btnLegend.addEventListener("click", () => {
       closeMoreMenu();
-      openLegend(e.currentTarget);
+      openLegend(menuButton());
     });
   if (els.btnPrevious)
-    els.btnPrevious.addEventListener("click", (e) => {
+    els.btnPrevious.addEventListener("click", () => {
       closeMoreMenu();
-      openPrevious(e.currentTarget);
+      openPrevious(menuButton());
     });
   if (els.btnCustomizeColors)
     els.btnCustomizeColors.addEventListener("click", (e) => openColorCustomizer(e.currentTarget));
@@ -1400,17 +1490,16 @@ function attachEventListeners() {
     paintHeroWeather();
     if (state.selectedLaunchId) {
       const launch = findLaunch(state.selectedLaunchId);
-      if (launch) {
-        els.detailsContent.innerHTML = buildDetailsContent(launch);
-        loadDetailsWeather(launch);
-      }
+      if (launch) paintDetails(launch);
     }
-    const modeLabel = state.dateMode === "utc" ? "UTC" : state.dateMode === "site" ? "launch-site" : "local";
-    setStatus(`Showing ${modeLabel} time.`, "success");
   });
 
   // Delegated clicks for dynamically rendered controls.
   document.addEventListener("click", (event) => {
+    if (event.target.closest("[data-status-action]")) {
+      runStatusAction();
+      return;
+    }
     const statusClose = event.target.closest("[data-status-close]");
     if (statusClose) {
       dismissStatus();
@@ -1425,7 +1514,7 @@ function attachEventListeners() {
 
     const retry = event.target.closest("[data-retry]");
     if (retry) {
-      loadLaunches(true);
+      refreshData({ background: true });
       return;
     }
 
@@ -1546,7 +1635,7 @@ function init() {
   window.addEventListener("popstate", onPopState);
   startCountdownTicker();
   setupStarfield();
-  loadLaunches(false);
+  startInitialLoad();
   setupAutoRefresh();
   syncDebugToggle();
 }
