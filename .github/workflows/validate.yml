@@ -184,3 +184,6 @@ jobs:
 
       - name: Earth page
         run: node tests/earth-page.test.mjs
+
+      - name: Downloads that hang
+        run: node tests/download.test.mjs
