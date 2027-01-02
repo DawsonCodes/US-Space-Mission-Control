@@ -24,6 +24,9 @@ Live Earth
 - Watch a preview of any launch with a set time, or a replay of one that has flown, all
   the way back to 1957. Launch details have a link to it. Rocket paths are estimates
 - Go 12 hours back or ahead, or run time up to 1,000 times faster
+- The page moves with what you do. Next and Recent trade places, cards open and make
+  room, counts run to their new number, and a picked satellite draws its orbit. Back to
+  live runs the sky through the time in between
 
 Providers and countries
 

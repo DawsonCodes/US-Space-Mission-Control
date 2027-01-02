@@ -65,6 +65,7 @@
 }
 
 .earth-panel {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -102,7 +103,7 @@
   min-height: 0;
   margin: 0 -8px -8px;
   padding: 0 8px 8px;
-  overflow-y: auto;
+  overflow: hidden auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
@@ -127,6 +128,7 @@
 
 .text-button {
   cursor: pointer;
+  transition: color var(--motion-fast) var(--ease-standard);
   padding: 4px 8px;
   margin-right: -8px;
   border-radius: 8px;
@@ -165,8 +167,9 @@
   background-color: rgba(255, 255, 255, 0.04);
   color: var(--muted);
   font-size: 0.83rem;
-  transition: color var(--motion-fast) var(--ease-standard), background-color var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard);
+  transition: color var(--motion-normal) var(--ease-standard), background-color var(--motion-normal) var(--ease-standard), border-color var(--motion-normal) var(--ease-standard), transform var(--motion-normal) var(--ease-spring);
 }
+.chip-button.placeholder-block { height: 33px; border-radius: var(--radius-pill); cursor: default; }
 .satellite-popular .chip-button { color: var(--text); }
 .chip-button[aria-pressed="true"] { color: var(--text); background-color: rgba(255, 255, 255, 0.12); border-color: var(--line-strong); }
 .chip-button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
@@ -193,16 +196,31 @@
   background: transparent;
   text-align: left;
   font-size: 0.92rem;
+  transition: background-color var(--motion-fast) var(--ease-standard);
 }
 .group-row span,
 .result-row span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .group-row b { color: var(--muted); font-size: 0.85rem; font-weight: 500; font-variant-numeric: tabular-nums; }
 .result-row small { flex: none; color: var(--muted); font-size: 0.78rem; }
 
-.group-row .swatch { border: 1.5px solid var(--swatch); transition: background-color var(--motion-normal) var(--ease-out), border-color var(--motion-normal) var(--ease-out); }
-.group-row span { transition: color var(--motion-normal) var(--ease-standard); }
-.group-row[aria-pressed="false"] .swatch { border-color: var(--muted); background-color: transparent; }
+.group-row b.is-loading {
+  width: 34px;
+  height: 11px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.04));
+  background-size: 220% 100%;
+  animation: shimmer 1.6s linear infinite;
+}
+/* ANIM-46. The dot fills and empties. Hide all and Show all go down the list. */
+.group-row .swatch {
+  border: 1.5px solid var(--swatch);
+  transition: background-color var(--motion-normal) var(--ease-out), border-color var(--motion-normal) var(--ease-out), transform var(--motion-slow) var(--ease-spring);
+}
+.group-row span,
+.group-row b { transition: color var(--motion-normal) var(--ease-standard), opacity var(--motion-normal) var(--ease-standard); }
+.group-row[aria-pressed="false"] .swatch { border-color: var(--muted); background-color: transparent; transform: scale(0.8); }
 .group-row[aria-pressed="false"] span { color: var(--muted); }
+.satellite-groups.is-sweeping :is(.swatch, span, b) { transition-delay: calc(var(--row, 0) * 26ms); }
 
 .satellite-results { margin: 0 -8px; }
 .satellite-results .panel-meta { padding: 4px 8px 8px; }
@@ -214,7 +232,30 @@
   font-size: 0.84rem;
   line-height: 1.5;
 }
-.earth-about summary { cursor: pointer; padding: 4px 0; border-radius: 6px; }
+.earth-about summary {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 0;
+  border-radius: 6px;
+  list-style: none;
+  transition: color var(--motion-fast) var(--ease-standard);
+}
+.earth-about summary::-webkit-details-marker { display: none; }
+/* ANIM-54. The text opens by its height, in js/earth-motion.js, and the arrow points the
+   way it goes. */
+.earth-about summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  margin-right: 5px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform var(--motion-slow) var(--ease-out);
+}
+.earth-about[open]:not(.is-closing) summary::after { transform: translateY(2px) rotate(225deg); }
 .earth-about summary:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .earth-about p { margin: 8px 0 0; }
 .earth-about a { color: var(--text); }
@@ -233,12 +274,18 @@
   border-radius: 10px;
   background: transparent;
   text-align: left;
+  transition: background-color var(--motion-normal) var(--ease-standard);
 }
+.launch-row.is-placeholder { cursor: default; padding: 12px 8px; gap: 9px; grid-template-columns: 1fr; }
+.launch-row.is-placeholder i { height: 12px; width: 62%; border-radius: 6px; }
+.launch-row.is-placeholder i:last-child { height: 10px; width: 84%; }
 .launch-tick {
   grid-row: 1 / span 2;
   width: 3px;
   border-radius: 2px;
   background-color: var(--swatch);
+  transform-origin: left;
+  transition: transform var(--motion-slow) var(--ease-out);
 }
 .launch-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.93rem; font-weight: 550; }
 .launch-when { color: var(--muted); font-size: 0.85rem; font-variant-numeric: tabular-nums; }
@@ -251,14 +298,17 @@
 @media (hover: hover) {
   .group-row:hover,
   .result-row:hover,
-  .launch-row:hover { background-color: rgba(255, 255, 255, 0.055); }
+  .launch-row:hover:not(.is-placeholder) { background-color: rgba(255, 255, 255, 0.055); }
+  .launch-row:hover .launch-tick { transform: scaleX(1.8); }
   .text-button:hover,
   .chip-button:hover,
+  .earth-about summary:hover,
   .card-close:hover { color: var(--text); }
   .chip-button:hover { border-color: var(--line-strong); }
   .earth-zoom button:hover { background-color: rgba(255, 255, 255, 0.08); }
 }
 .launch-row[aria-current="true"] { background-color: rgba(255, 255, 255, 0.08); }
+.launch-row[aria-current="true"] .launch-tick { transform: scaleX(1.8); }
 
 /* The satellite or launch that is picked -------------------------------------- */
 .card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
@@ -284,6 +334,7 @@
   color: var(--muted);
   font-size: 1.3rem;
   line-height: 1;
+  transition: color var(--motion-fast) var(--ease-standard);
 }
 
 .card-facts,
@@ -345,8 +396,9 @@
   background-color: rgba(255, 255, 255, 0.1);
   font-size: 0.88rem;
   font-weight: 550;
+  transition: background-color var(--motion-slow) var(--ease-standard);
 }
-.live-button i { width: 8px; height: 8px; border-radius: 50%; background-color: var(--muted); }
+.live-button i { position: relative; flex: none; transition: background-color var(--motion-slow) var(--ease-standard), box-shadow var(--motion-slow) var(--ease-standard); width: 8px; height: 8px; border-radius: 50%; background-color: var(--muted); }
 .live-button.is-live { cursor: default; background-color: transparent; }
 .live-button.is-live i { background-color: var(--success); box-shadow: 0 0 0 3px rgba(98, 215, 163, 0.2); }
 
@@ -412,7 +464,9 @@
   background: transparent;
   font-size: 1.25rem;
   line-height: 1;
+  transition: background-color var(--motion-fast) var(--ease-standard);
 }
+.earth-zoom button > * { transition: transform var(--motion-slow) var(--ease-spring); }
 .earth-zoom button + button { border-left: 1px solid var(--line); }
 
 /* Names and marks on the globe ------------------------------------------------- */
@@ -472,7 +526,12 @@
 .site-mark:hover span,
 .site-mark:focus-visible span,
 .globe-marks.is-near .site-mark span { opacity: 1; }
-.globe-marks.is-far .site-mark { opacity: 0; visibility: hidden; }
+/* From far away the names would cover the Earth. Only the one that was picked stays. */
+.globe-marks.is-far > :not(.is-picked) {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity var(--motion-normal) var(--ease-standard), visibility 0s var(--motion-normal);
+}
 .globe-marks.is-flying .site-mark:not(:hover, :focus-visible) span { opacity: 0; }
 .site-mark:hover i,
 .site-mark.is-picked i { transform: rotate(45deg) scale(1.3); }
@@ -521,6 +580,8 @@
   text-align: center;
 }
 .earth-message[hidden] { display: none; }
+/* Without a globe there is nothing for the panels to do. */
+.earth.is-off :is(.earth-sheet, .earth-time, .earth-zoom, .globe-marks, .globe-tip) { display: none; }
 .earth-message h2,
 .earth-message p { margin: 0; }
 .earth-message p { max-width: 42ch; color: var(--muted); line-height: 1.55; }
@@ -597,7 +658,7 @@
     border-radius: 50%;
     background-color: var(--danger);
   }
-  .earth-tabs button[aria-expanded="true"] { background-color: rgba(255, 255, 255, 0.1); color: var(--text); }
+  .earth-tabs button[aria-expanded="true"] { color: var(--text); }
 
   .earth-panel {
     display: none;
@@ -675,13 +736,139 @@
   70%, 100% { transform: scale(2.3); opacity: 0; }
 }
 
-/* ANIM-42. The picked satellite's or launch's card comes in. */
-.earth-card.is-entering { animation: cardIn var(--motion-slow) var(--ease-out) both; }
-@keyframes cardIn {
-  from { opacity: 0; transform: translateY(10px); }
+/* ANIM-44. The panels come in from their own edge when the page opens. They use
+   `translate` because some of them already have a transform for their place. */
+.is-opening .earth-sheet > section,
+.is-opening .earth-side > section,
+.is-opening .earth-time,
+.is-opening .earth-zoom,
+.is-opening .earth-tabs { animation: edgeIn 640ms var(--ease-out) backwards; }
+.is-opening #satellitePanel { --from: -22px 0; }
+.is-opening .earth-side > section { --from: 22px 0; animation-delay: 70ms; }
+.is-opening .earth-time { --from: 0 18px; animation-delay: 140ms; }
+.is-opening .earth-zoom { --from: 0 18px; animation-delay: 200ms; }
+.is-opening .earth-tabs { --from: 0 22px; animation-delay: 70ms; }
+@keyframes edgeIn {
+  from { opacity: 0; translate: var(--from, 0 14px); }
+}
+
+/* Copies of a list, a card or a panel that is on its way out. They have no place in the
+   layout of the page beyond the moment they take to leave. */
+.is-ghost,
+.ghost-frame { pointer-events: none; }
+.ghost-frame { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; }
+.earth-scroll.is-ghost { position: absolute; margin: 0; overflow: hidden; }
+.is-gliding > .earth-scroll { overflow: hidden; }
+
+/* ANIM-48. Digits roll in the clock and the countdowns, and only the ones that changed. */
+.earth-clock,
+.launch-when,
+.launch-count { clip-path: inset(0 -2px); }
+.roll-digit {
+  position: relative;
+  display: inline-block;
+  animation: digitIn 380ms var(--ease-out);
+}
+.roll-digit::before {
+  content: attr(data-was);
+  position: absolute;
+  left: 0;
+  bottom: 100%;
+}
+@keyframes digitIn {
+  from { transform: translateY(100%); }
+}
+
+/* ANIM-51. Marks grow into their place on the globe and shrink away again. */
+.site-mark.is-new i { animation: markIn var(--motion-emphasis) var(--ease-spring) calc(var(--i, 0) * 45ms) backwards; }
+.is-new > span { animation: nameIn var(--motion-emphasis) var(--ease-out) calc(160ms + var(--i, 0) * 45ms) backwards; }
+@keyframes markIn {
+  from { transform: rotate(-45deg) scale(0); }
+}
+@keyframes nameIn {
+  from { opacity: 0; }
+}
+.globe-marks > .is-gone { opacity: 0; pointer-events: none; }
+.site-mark.is-gone i { transform: rotate(45deg) scale(0); }
+
+/* ANIM-52. A ring closes in on the satellite that was picked. The orbit that draws itself
+   at the same time is in js/earth-page.js. */
+.sat-mark.is-picked::before { animation: ringIn var(--motion-emphasis) var(--ease-out); }
+@keyframes ringIn {
+  from { opacity: 0; transform: scale(2.6); }
+}
+
+/* ANIM-53. The name beside the pointer fades in and out. */
+.globe-tip {
+  transition: opacity var(--motion-fast) var(--ease-standard), translate var(--motion-normal) var(--ease-out), display var(--motion-fast) allow-discrete;
+}
+.globe-tip[hidden] { opacity: 0; }
+@starting-style {
+  .globe-tip { opacity: 0; translate: 0 5px; }
+}
+
+/* ANIM-55. Buttons give a little when they are pressed. */
+.chip-button:active { transform: scale(0.95); }
+.earth-zoom button:active > * { transform: scale(0.78); transition-duration: 60ms; }
+.group-row:active .swatch { transform: scale(0.6); transition-delay: 0ms; }
+.launch-row:active .launch-tick { transform: scaleX(2.4); }
+
+/* ANIM-56. A ring leaves the dot while the clock is live. */
+.live-button.is-live i::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background-color: var(--success);
+  animation: liveRing 2.8s var(--ease-out) infinite;
+}
+@keyframes liveRing {
+  0% { transform: scale(1); opacity: 0.55; }
+  65%, 100% { transform: scale(2.9); opacity: 0; }
+}
+
+.earth-message { animation: nameIn var(--motion-slow) var(--ease-out); }
+
+/* ANIM-50. On a phone the panels come up from the tabs, and one highlight slides between
+   the tabs. */
+@media (max-width: 899px) {
+  .earth-sheet[data-open="satellites"] #satellitePanel,
+  .earth-sheet[data-open="launches"] #launchPanel,
+  .earth-sheet[data-open="card"] #pickCard { animation: panelUp 380ms var(--ease-out); }
+  .earth-panel.is-dropping { position: absolute; display: flex; margin: 0; max-height: none; }
+
+  .earth-tabs { position: relative; isolation: isolate; }
+  .earth-tabs::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 4px auto 4px 4px;
+    width: calc(50% - 6px);
+    border-radius: 16px;
+    background-color: rgba(255, 255, 255, 0.1);
+    opacity: 0;
+    transition: transform var(--motion-slow) var(--ease-out), opacity var(--motion-normal) var(--ease-standard);
+  }
+  .earth-tabs:has([aria-expanded="true"])::before { opacity: 1; }
+  .earth-tabs:has(:nth-child(2)[aria-expanded="true"])::before { transform: translateX(calc(100% + 4px)); }
+  .earth-tabs button { transition: color var(--motion-normal) var(--ease-standard); }
+}
+@keyframes panelUp {
+  from { opacity: 0; transform: translateY(36px); }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .site-mark.is-next::before,
-  .earth-card.is-entering { animation: none; }
+  .site-mark.is-new i,
+  .is-new > span,
+  .sat-mark.is-picked::before,
+  .live-button.is-live i::after,
+  .roll-digit,
+  .earth-message,
+  .earth-sheet > section,
+  .earth-side > section,
+  .earth-time,
+  .earth-zoom,
+  .earth-tabs { animation: none !important; }
+  .live-button.is-live i::after { display: none; }
 }

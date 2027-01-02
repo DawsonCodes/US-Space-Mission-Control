@@ -247,7 +247,7 @@ export function setStatus(message, tone = "info", { action = null } = {}) {
   if (!statusHeld && !PERSISTENT_TONES.has(tone)) runStatusTimer();
 }
 
-// Hold a notification while it is hovered or focused, and carry on with the
+// ANIM-18. Hold a notification while it is hovered or focused, and carry on with the
 // time it had left afterwards.
 // Wired once at boot.
 export function setupStatusBanner() {

@@ -3,7 +3,7 @@
 // under prefers-reduced-motion. (Visual review is still a manual browser step.)
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 
 let failures = 0;
 const check = (label, fn) => {
@@ -127,7 +127,7 @@ check("countdown parts handle passed and invalid dates", () => {
 });
 
 // ---------- documented catalog --------------------------------------------
-const css = readFileSync("styles/components.css", "utf8") + readFileSync("styles/base.css", "utf8") + readFileSync("styles/history.css", "utf8") + readFileSync("styles/stats.css", "utf8");
+const css = readFileSync("styles/components.css", "utf8") + readFileSync("styles/base.css", "utf8") + readFileSync("styles/history.css", "utf8") + readFileSync("styles/stats.css", "utf8") + readFileSync("styles/earth.css", "utf8");
 const doc = readFileSync("ANIMATIONS.md", "utf8");
 
 check("every animation in the catalog is documented in ANIMATIONS.md", () => {
@@ -136,6 +136,18 @@ check("every animation in the catalog is documented in ANIMATIONS.md", () => {
   for (const id of new Set(ids)) {
     assert.ok(doc.includes(`ANIM-${id}`), `ANIM-${id} missing from ANIMATIONS.md`);
   }
+});
+
+check("every number in ANIMATIONS.md is beside some code, and every retired one is gone", () => {
+  const code = css + readFileSync("styles/layout.css", "utf8") + readFileSync("index.html", "utf8") + readdirSync("js").map((file) => readFileSync(`js/${file}`, "utf8")).join("");
+  const retired = [...doc.match(/^.*no longer used\.$/m)[0].matchAll(/ANIM-(\d{2})/g)].map((m) => m[1]);
+  for (const [, id] of doc.matchAll(/^\| ANIM-(\d{2}) \|/gm)) assert.ok(code.includes(`ANIM-${id}`), `ANIM-${id} is in no file`);
+  for (const id of retired) assert.ok(!code.includes(`ANIM-${id}`), `ANIM-${id} is still in the code`);
+});
+
+check("the highlight of a switch follows the second button whatever the switch is for", () => {
+  const rule = /\.segmented:has\(:nth-child\(2\)\[aria-pressed="true"\]\)::before \{ transform: translateX\(100%\)/;
+  assert.match(css, rule);
 });
 
 check("key animation hooks exist in CSS", () => {

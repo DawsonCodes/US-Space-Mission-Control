@@ -31,7 +31,7 @@
       </nav>
     </div>
 
-    <main class="earth" id="earth">
+    <main class="earth is-opening" id="earth">
       <h1 class="sr-only">Live Earth</h1>
       <canvas id="globe" tabindex="0" role="application" aria-label="Globe. The arrow keys turn it, plus and minus zoom, and 0 shows the whole Earth."></canvas>
       <div class="globe-marks" id="globeMarks"></div>
@@ -53,7 +53,7 @@
         <section class="earth-panel" id="satellitePanel" aria-labelledby="satelliteTitle">
           <div class="earth-panel-head">
             <h2 id="satelliteTitle">Satellites</h2>
-            <span class="earth-count" id="satelliteCount"></span>
+            <span class="earth-count"><span id="satellitesShown"></span><span id="satellitesAll"></span></span>
           </div>
           <div class="search-field">
             <span class="search-icon" aria-hidden="true"></span>
@@ -71,13 +71,15 @@
               <div class="satellite-groups" id="satelliteGroups" role="group" aria-labelledby="groupsTitle"></div>
               <h3 id="layersTitle">Show</h3>
               <div class="earth-layers" id="earthLayers" role="group" aria-labelledby="layersTitle"></div>
-              <details class="earth-about">
+              <details class="earth-about" id="earthAbout">
                 <summary>About this page</summary>
+                <div id="aboutText">
                 <p id="satelliteUpdated"></p>
                 <p>Satellites are where their latest published orbits put them, usually within a few miles. The large internet networks are updated every few days and the rest every day. Orbits are from <a href="https://celestrak.org" target="_blank" rel="noopener">CelesTrak</a>.</p>
                 <p>Rocket paths are estimates. They come from the launch site, the orbit and a typical climb, because live rocket positions are not published. Launches are from <a href="https://thespacedevs.com/llapi" target="_blank" rel="noopener">Launch Library 2</a>.</p>
                 <p id="cloudNote" hidden></p>
                 <p>Maps are NASA Blue Marble and Black Marble. Borders are from Natural Earth.</p>
+                </div>
               </details>
             </div>
           </div>

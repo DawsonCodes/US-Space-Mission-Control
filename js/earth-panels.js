@@ -50,23 +50,27 @@ const close = `<button class="card-close" type="button" data-close aria-label="C
 
 // ---- Satellites ------------------------------------------------------------------
 
-export const groupRows = (counts, hidden) =>
-  SATELLITE_GROUPS.filter((g) => counts[g.key])
+// The groups are known before their satellites have arrived. Until then the number waits.
+export const groupRows = (counts, hidden, { loading = false } = {}) =>
+  SATELLITE_GROUPS.filter((g) => counts[g.key] || loading)
     .map(
-      (g) =>
-        `<button type="button" class="group-row" data-group="${g.key}" aria-pressed="${!hidden.has(g.key)}">${swatch(g.color)}<span>${g.label}</span><b>${number.format(counts[g.key])}</b></button>`
+      (g, i) =>
+        `<button type="button" class="group-row" data-group="${g.key}" aria-pressed="${!hidden.has(g.key)}" style="--row:${i}">${swatch(g.color)}<span>${g.label}</span>${counts[g.key] ? `<b>${number.format(counts[g.key])}</b>` : `<b class="is-loading" aria-hidden="true"></b>`}</button>`
     )
     .join("");
 
 export const popularRow = (satellites) =>
   satellites.map((s) => `<button type="button" class="chip-button" data-satellite="${s.id}">${escapeHtml(shortName(s))}</button>`).join("");
 
+export const popularPlaceholders = () =>
+  [44, 78, 66, 74, 82].map((width) => `<i class="chip-button placeholder-block" style="width:${width}px" aria-hidden="true"></i>`).join("");
+
 const SHORT = { 25544: "ISS", 48274: "Tiangong", 20580: "Hubble", 25867: "Chandra" };
 export const shortName = (s) => SHORT[s.id] || satelliteName(s.name);
 
 const styleOf = (s) => SATELLITE_GROUPS.find((g) => g.key === s.group);
 
-export const searchRows = (satellites) =>
+export const searchRows = (satellites, { loading = false } = {}) =>
   satellites.length
     ? satellites
         .map(
@@ -74,7 +78,7 @@ export const searchRows = (satellites) =>
             `<button type="button" class="result-row" data-satellite="${s.id}">${swatch(styleOf(s).color)}<span>${escapeHtml(satelliteName(s.name))}</span><small>${styleOf(s).label}</small></button>`
         )
         .join("")
-    : `<p class="panel-meta">No active satellite matches. Try a name or a catalog number.</p>`;
+    : `<p class="panel-meta">${loading ? "The satellites are still loading." : "No active satellite matches. Try a name or a catalog number."}</p>`;
 
 export function satelliteCard(s) {
   const group = styleOf(s);
@@ -119,6 +123,9 @@ export function launchWhen(launch, now) {
   if (isWaiting(launch, now)) return "Due now";
   return launchState(launch, now);
 }
+
+export const launchPlaceholders = (rows = 6) =>
+  `<div aria-hidden="true">${'<div class="launch-row is-placeholder"><i class="placeholder-block"></i><i class="placeholder-block"></i></div>'.repeat(rows)}</div><p class="sr-only">Loading</p>`;
 
 const shortDate = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
 
