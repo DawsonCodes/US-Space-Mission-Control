@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="description" content="A live 3D Earth with every active satellite, launch sites around the world and rockets on their way to orbit." />
+    <meta name="theme-color" content="#04050a" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Live Earth | Space Mission Control" />
+    <meta property="og:description" content="A live 3D Earth with every active satellite, launch sites around the world and rockets on their way to orbit." />
+    <meta property="og:url" content="https://dawsoncodes.github.io/Space-Mission-Control/earth.html" />
+    <meta property="og:image" content="https://dawsoncodes.github.io/Space-Mission-Control/assets/screenshots/earth.jpg" />
+    <title>Live Earth | Space Mission Control</title>
+    <link rel="icon" href="assets/favicon-32.png?v=4" type="image/png" sizes="32x32" />
+    <link rel="icon" href="favicon.svg?v=4" type="image/svg+xml" sizes="any" />
+    <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=4" />
+    <link rel="stylesheet" href="styles/base.css" />
+    <link rel="stylesheet" href="styles/layout.css" />
+    <link rel="stylesheet" href="styles/components.css" />
+    <link rel="stylesheet" href="styles/responsive.css" />
+    <link rel="stylesheet" href="styles/stats.css" />
+    <link rel="stylesheet" href="styles/earth.css" />
+  </head>
+  <body class="earth-page">
+    <div class="shell earth-top">
+      <nav class="site-nav" aria-label="Pages">
+        <a href="./">Upcoming</a>
+        <a href="earth.html" aria-current="page">Earth</a>
+        <a href="history.html">History</a>
+        <a href="stats.html">Stats</a>
+      </nav>
+    </div>
+
+    <main class="earth" id="earth">
+      <h1 class="sr-only">Live Earth</h1>
+      <canvas id="globe" tabindex="0" role="application" aria-label="Globe. The arrow keys turn it, plus and minus zoom, and 0 shows the whole Earth."></canvas>
+      <div class="globe-marks" id="globeMarks"></div>
+      <div class="globe-tip" id="globeTip" aria-hidden="true" hidden></div>
+
+      <div class="earth-message" id="earthMessage" hidden>
+        <h2 id="messageTitle">The globe didn't load</h2>
+        <p id="messageText">Check your connection and try again.</p>
+        <button class="btn" type="button" id="btnRetry">Try again</button>
+      </div>
+      <noscript><p class="earth-message">This page needs JavaScript.</p></noscript>
+
+      <div class="earth-sheet" id="earthSheet">
+        <div class="earth-tabs" role="group" aria-label="Panels">
+          <button type="button" data-panel="satellites" aria-expanded="false" aria-controls="satellitePanel">Satellites</button>
+          <button type="button" data-panel="launches" aria-expanded="false" aria-controls="launchPanel">Launches</button>
+        </div>
+
+        <section class="earth-panel" id="satellitePanel" aria-labelledby="satelliteTitle">
+          <div class="earth-panel-head">
+            <h2 id="satelliteTitle">Satellites</h2>
+            <span class="earth-count" id="satelliteCount"></span>
+          </div>
+          <div class="search-field">
+            <span class="search-icon" aria-hidden="true"></span>
+            <input id="satelliteSearch" type="search" aria-label="Find a satellite" placeholder="Find a satellite" autocomplete="off" spellcheck="false" />
+            <button id="btnClearSatellite" class="search-clear" type="button" aria-label="Clear search" hidden>&times;</button>
+          </div>
+          <div class="earth-scroll">
+            <div class="satellite-results" id="satelliteResults" aria-live="polite" hidden></div>
+            <div id="satelliteBrowse">
+              <div class="satellite-popular" id="satellitePopular" role="group" aria-label="Well-known satellites"></div>
+              <div class="group-head" id="groupHead">
+                <h3 id="groupsTitle">Groups</h3>
+                <button class="text-button" id="btnAllGroups" type="button">Hide all</button>
+              </div>
+              <div class="satellite-groups" id="satelliteGroups" role="group" aria-labelledby="groupsTitle"></div>
+              <h3 id="layersTitle">Show</h3>
+              <div class="earth-layers" id="earthLayers" role="group" aria-labelledby="layersTitle"></div>
+              <details class="earth-about">
+                <summary>About this page</summary>
+                <p id="satelliteUpdated"></p>
+                <p>Satellites are where their latest published orbits put them, usually within a few miles. The large internet networks are updated every few days and the rest every day. Orbits are from <a href="https://celestrak.org" target="_blank" rel="noopener">CelesTrak</a>.</p>
+                <p>Rocket paths are estimates. They come from the launch site, the orbit and a typical climb, because live rocket positions are not published. Launches are from <a href="https://thespacedevs.com/llapi" target="_blank" rel="noopener">Launch Library 2</a>.</p>
+                <p id="cloudNote" hidden></p>
+                <p>Maps are NASA Blue Marble and Black Marble. Borders are from Natural Earth.</p>
+              </details>
+            </div>
+          </div>
+        </section>
+
+        <div class="earth-side">
+          <section class="earth-panel earth-card" id="pickCard" aria-live="off" hidden></section>
+          <section class="earth-panel" id="launchPanel" aria-labelledby="launchTitle">
+            <div class="earth-panel-head">
+              <h2 id="launchTitle">Launches</h2>
+              <div class="segmented" id="launchSwitch" role="group" aria-label="Launches to show">
+                <button type="button" data-launches="next" aria-pressed="true">Next</button>
+                <button type="button" data-launches="recent" aria-pressed="false">Recent</button>
+              </div>
+            </div>
+            <div class="earth-scroll" id="launchList"></div>
+          </section>
+        </div>
+      </div>
+
+      <section class="earth-time" aria-label="Time">
+        <button class="live-button is-live" id="btnLive" type="button"><i aria-hidden="true"></i><span id="liveText">Live</span></button>
+        <time class="earth-clock" id="earthClock"></time>
+        <input class="time-slider" id="timeSlider" type="range" min="-720" max="720" step="1" value="0" aria-label="Time, up to 12 hours before or after now" />
+        <div class="segmented speed-switch" id="speedSwitch" role="group" aria-label="Speed">
+          <button type="button" data-speed="1" aria-pressed="true" aria-label="1× speed">1×</button>
+          <button type="button" data-speed="10" aria-pressed="false" aria-label="10× speed">10×</button>
+          <button type="button" data-speed="100" aria-pressed="false" aria-label="100× speed">100×</button>
+          <button type="button" data-speed="1000" aria-pressed="false" aria-label="1000× speed">1000×</button>
+        </div>
+      </section>
+
+      <div class="earth-zoom" role="group" aria-label="Zoom">
+        <button type="button" id="btnZoomIn" aria-label="Zoom in"><span aria-hidden="true">+</span></button>
+        <button type="button" id="btnZoomOut" aria-label="Zoom out"><span aria-hidden="true">−</span></button>
+        <button type="button" id="btnHome" aria-label="Show the whole Earth">
+          <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="1.7" /><path d="M4 12h16M12 4c5 5 5 11 0 16M12 4c-5 5-5 11 0 16" fill="none" stroke="currentColor" stroke-width="1.4" /></svg>
+        </button>
+      </div>
+    </main>
+
+    <script type="module" src="js/earth-page.js"></script>
+  </body>
+</html>

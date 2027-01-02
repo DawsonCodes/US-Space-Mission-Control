@@ -6,6 +6,25 @@ Release history for Space Mission Control, newest first.
 
 In progress.
 
+Live Earth
+
+- New Earth page with a 3D globe. Drag to spin it, scroll or pinch to zoom, and
+  right-drag to tilt it
+- Every active satellite where it is right now, about 17,000 of them, colored by what
+  they do. Any group can be hidden
+- Click a satellite or search for one to see its orbit, height, speed, owner and the
+  country or sea below it, and follow it around the world. The space station also lists
+  the spacecraft docked to it
+- Day and night as they are at this moment, with city lights, live clouds and the real
+  stars
+- Every launch site with an upcoming launch is on the globe, and the next one counts
+  down
+- When a rocket lifts off, it climbs away from its pad on the globe. The page checks
+  with Launch Library before it shows one
+- Watch a preview of any launch with a set time, or a replay of one that has flown, all
+  the way back to 1957. Launch details have a link to it. Rocket paths are estimates
+- Go 12 hours back or ahead, or run time up to 1,000 times faster
+
 Providers and countries
 
 - Every launch in Launch Library is on the dashboard, from every provider in every

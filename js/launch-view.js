@@ -109,6 +109,14 @@ export function detailsMediaHtml(launch) {
     </figure>`;
 }
 
+// The Earth page can play back or preview any launch with a pad on the map. One that
+// has flown needs its year, which is the file it is in.
+export function globeLinkHtml(launch, year = "") {
+  if (!Number.isFinite(launch.padLat) || !Number.isFinite(launch.padLon)) return "";
+  const query = `launch=${encodeURIComponent(launch.id)}${year ? `&year=${encodeURIComponent(year)}` : ""}`;
+  return `<a class="card-link" href="${escapeHtml(`earth.html?${query}`)}">See it on the globe</a>`;
+}
+
 // Keyless OpenStreetMap link for a launch pad. Built only from validated
 // finite coordinates, run through safeUrl, and opened by the user on demand —
 // no map tiles or third-party requests are loaded into the app itself.
@@ -273,6 +281,7 @@ export function buildPastLaunch(launch) {
 
     <div class="card-actions details-actions">
       ${video ? `<a class="card-link" href="${escapeHtml(video)}" target="_blank" rel="noopener noreferrer">▶ Watch launch</a>` : ""}
+      ${globeLinkHtml(launch, String(launch.net).slice(0, 4))}
       ${official ? `<a class="card-link" href="${escapeHtml(official)}" target="_blank" rel="noopener noreferrer">Official page</a>` : ""}
     </div>
   `;

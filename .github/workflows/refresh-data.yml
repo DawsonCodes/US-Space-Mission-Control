@@ -52,6 +52,13 @@ jobs:
       - name: Fetch launch data
         run: node scripts/fetch-data.mjs
 
+      # Orbits for the Earth page. Most runs find the published files recent enough and
+      # fetch nothing. A failure keeps those files and never holds up the launches.
+      - name: Fetch satellite orbits
+        continue-on-error: true
+        timeout-minutes: 8
+        run: node scripts/fetch-satellites.mjs
+
       - name: Commit the snapshot when it changed
         run: |
           set -e

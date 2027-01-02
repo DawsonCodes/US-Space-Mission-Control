@@ -46,7 +46,8 @@ import {
   flightTypeBadgeHtml,
   missionTypeBadgeHtml,
   orgBadgesHtml,
-  padMapSectionHtml
+  padMapSectionHtml,
+  globeLinkHtml
 } from "./launch-view.js";
 import { createStatusTimer, statusDuration } from "./status-timer.js";
 
@@ -1131,6 +1132,7 @@ export function buildDetailsContent(launch) {
       ${webcastActionHtml(launch)}
       ${calendarAction}
       ${shareAction}
+      ${globeLinkHtml(launch)}
       ${officialUrl ? `<a class="card-link" href="${escapeHtml(officialUrl)}" target="_blank" rel="noopener">Official page</a>` : ""}
       ${wikiUrl ? `<a class="card-link" href="${escapeHtml(wikiUrl)}" target="_blank" rel="noopener">Wiki</a>` : ""}
     </div>
