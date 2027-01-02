@@ -16,6 +16,7 @@ import {
 
 const HOUR_MS = 1000 * 60 * 60;
 const DAY_MS = HOUR_MS * 24;
+const RETRY_MS = 1500;
 
 // WMO weather interpretation codes → short human label.
 const WEATHER_CODES = {
@@ -154,10 +155,23 @@ function pickNearestHour(hourly, launchMs) {
 const HOURLY_FIELDS =
   "temperature_2m,precipitation_probability,weather_code,cloud_cover,visibility,wind_speed_10m,wind_gusts_10m";
 
+// Asks again once if the request is lost or the service fails. Without this, one
+// dropped request left the weather missing until the page was reloaded.
+async function fetchWithRetry(url, signal) {
+  try {
+    const response = await fetch(url, { signal });
+    if (response.ok || response.status < 500) return response;
+  } catch (error) {
+    if (signal?.aborted) throw error;
+  }
+  await new Promise((resolve) => setTimeout(resolve, RETRY_MS));
+  return fetch(url, { signal });
+}
+
 // Shared request + nearest-hour extraction. `key` is optional: forecasts are
 // cached in sessionStorage, recorded conditions are stored by the caller.
 async function requestHourly(params, launchMs, signal, key) {
-  const response = await fetch(`${OPEN_METEO_URL}?${params.toString()}`, { signal });
+  const response = await fetchWithRetry(`${OPEN_METEO_URL}?${params.toString()}`, signal);
   if (!response.ok) return { status: "error" };
 
   const json = await response.json();

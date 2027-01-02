@@ -407,7 +407,6 @@ export function renderSavedCount() {
     els.savedCount.textContent = String(n);
     replay(els.savedCount, "is-popped", 500); // ANIM-36
   }
-  if (els.btnSaved) els.btnSaved.setAttribute("aria-label", `Saved missions (${n})`);
   if (els.drawerCount) els.drawerCount.textContent = String(n);
 }
 
@@ -1175,10 +1174,10 @@ export function buildAboutContent(status) {
   const countries = countCountries(countryTotals(launches));
 
   return `
-    <header class="dialog-head">
+    <div class="dialog-head">
       <h2 id="aboutTitle" class="dialog-title">About this data</h2>
       <p class="dialog-sub">Rocket launches worldwide, updated several times a day.</p>
-    </header>
+    </div>
 
     <div class="fresh" data-about-status>${aboutStatusHtml(status)}</div>
 

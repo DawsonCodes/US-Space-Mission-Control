@@ -1144,11 +1144,6 @@ input:focus-visible {
   gap: 8px;
 }
 
-.card-relative {
-  color: var(--muted);
-  font-size: 0.82rem;
-}
-
 .launch-card h3 {
   margin: 0;
   font-size: 1.08rem;
@@ -1569,10 +1564,12 @@ input:focus-visible {
 
 .details-media figcaption {
   position: absolute;
-  inset: auto 0 0 0;
-  padding: 6px 10px;
-  background: linear-gradient(180deg, transparent, rgba(8, 9, 12, 0.85));
-  color: var(--muted);
+  left: 8px;
+  bottom: 8px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background-color: rgba(8, 9, 12, 0.72);
+  color: #e6ebf5;
   font-size: 0.72rem;
   letter-spacing: 0.02em;
 }
@@ -2629,14 +2626,7 @@ button.directory-country { cursor: pointer; }
   color: var(--muted);
 }
 
-.pad-map-attribution a {
-  color: var(--accent);
-  text-decoration: none;
-}
-
-.pad-map-attribution a:hover {
-  text-decoration: underline;
-}
+.pad-map-attribution a { color: var(--accent); }
 
 /* About this data + status legend ----------------------------------------- */
 /* Utility dialogs: About this data, Mission status legend ------------------
@@ -3070,7 +3060,42 @@ button.directory-country { cursor: pointer; }
   animation: shimmer 1.6s linear infinite;
 }
 
-.spotlight-skeleton { min-height: 280px; gap: var(--space-3); }
+/* While the launches load, the hero takes the room it will need, so what is below
+   it does not get pushed down the page. */
+.spotlight-skeleton {
+  flex: 1;
+  grid-template-rows: auto auto auto auto 1fr;
+  gap: var(--space-3);
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.spotlight-skeleton .placeholder-block { height: auto; }
+
+.next-launch-card:has(.spotlight-skeleton) { min-height: 700px; }
+.org-row:has(.org-tab.is-active:only-child) {
+  align-content: flex-start;
+  min-height: 176px;
+}
+
+@media (min-width: 520px) {
+  .next-launch-card:has(.spotlight-skeleton) { min-height: 574px; }
+  .org-row:has(.org-tab.is-active:only-child) { min-height: 84px; }
+}
+
+@media (min-width: 860px) {
+  .next-launch-card:has(.spotlight-skeleton) { min-height: 628px; }
+}
+
+/* A bar where each total will be, not a zero. */
+.overview:has(.is-skeleton) .overview-stat strong {
+  width: 3.2ch;
+  border-radius: var(--radius-sm);
+  background-color: rgba(255, 255, 255, 0.07);
+  color: transparent;
+}
 
 .overview-tile.is-skeleton,
 .insight-chip.is-skeleton {

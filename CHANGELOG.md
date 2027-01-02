@@ -82,6 +82,9 @@ Design
 - The data source and update times moved from the header to About this data
 - The More menu moved to the top of the page, and Coming up lists five launches
 - The countdown on the featured mission and in mission details is one wide strip
+- The page no longer jumps while the launches load
+- The caption on a photo is readable over a bright picture
+- The weather is asked for again if the first request fails
 - Shorter, plainer text across the site and this changelog, and a much shorter README
 
 Data

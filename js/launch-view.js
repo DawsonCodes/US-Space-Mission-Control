@@ -130,9 +130,9 @@ export function padMapSectionHtml(launch) {
   const place = [launch.padName, launch.location].filter(Boolean).map(escapeHtml).join("<br />");
   return `
     <section class="pad-map">
-      <h4 class="pad-map-heading">Launch pad map</h4>
+      <h3 class="pad-map-heading">Launch pad map</h3>
       ${place ? `<p class="pad-map-place">${place}</p>` : ""}
-      <a class="card-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(`Open map for ${padLabel}`)}">Open pad map</a>
+      <a class="card-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(`Open pad map for ${padLabel}`)}">Open pad map</a>
       <p class="pad-map-attribution">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors.</p>
     </section>
   `;
@@ -146,8 +146,8 @@ function weatherRow(label, value) {
 
 export function buildWeatherHtml(result, { compact = false, recorded = false } = {}) {
   const heading = recorded
-    ? `<h4 class="weather-heading">Weather recorded at launch</h4>`
-    : `<h4 class="weather-heading">Weather at the pad</h4>`;
+    ? `<h3 class="weather-heading">Weather recorded at launch</h3>`
+    : `<h3 class="weather-heading">Weather at the pad</h3>`;
   const note = recorded
     ? `<p class="weather-note">Recorded at the pad for the launch hour. Data from Open-Meteo.</p>`
     : `<p class="weather-note">Data from Open-Meteo. Not an official launch forecast.</p>`;
