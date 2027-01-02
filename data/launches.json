@@ -1,20 +1,20 @@
 {
   "schema": 1,
-  "generatedAt": "2027-01-02T01:28:23.675Z",
+  "generatedAt": "2027-01-02T10:54:18.211Z",
   "truncated": false,
   "counts": {
     "upcoming": 495,
     "published": 495
   },
   "apiUsage": {
-    "requests": 6,
+    "requests": 14,
     "byFeed": {
       "upcoming": 5,
-      "previous": 1
+      "previous": 1,
+      "history": 8
     },
     "retries": 0,
     "hourlyBudget": 15,
-    "runsPerHour": 2,
     "runBudget": 7
   },
   "launches": [
@@ -14157,13 +14157,13 @@
     },
     {
       "id": "562cb854-99a4-4b29-81c8-2fa14dacae55",
-      "name": "Falcon 9 Block 5 | SEOPS Darkstar-1",
+      "name": "Falcon 9 Block 5 | SEOPS Waymaker-3",
       "net": "2028-12-31T00:00:00Z",
-      "lastUpdated": "2026-05-27T15:45:17Z",
-      "missionName": "SEOPS Darkstar-1",
+      "lastUpdated": "2027-01-02T06:54:51Z",
+      "missionName": "SEOPS Waymaker-3",
       "missionType": "Dedicated Rideshare",
       "program": "",
-      "details": "Dedicated ride-share mission to be offered by the small satellite launch integrator SEOPS to geostationary transfer orbit. Payload is TBD.",
+      "details": "Dedicated ride-share mission to be offered by the small satellite launch integrator SEOPS to mid-inclination Low Earth orbit. Payload is TBD.",
       "statusName": "To Be Determined",
       "statusId": 2,
       "statusAbbrev": "TBD",
@@ -14181,8 +14181,8 @@
       "agencies": [],
       "rocket": "Falcon 9 Block 5",
       "rocketFamily": "Falcon",
-      "orbitName": "Geostationary Transfer Orbit",
-      "orbitAbbrev": "GTO",
+      "orbitName": "Low Earth Orbit",
+      "orbitAbbrev": "LEO",
       "padName": "Space Launch Complex 40",
       "location": "Cape Canaveral SFS, FL, USA",
       "padCountry": "US",
