@@ -53,7 +53,7 @@ const check = (label, fn) => { try { fn(); console.log(`ok  - ${label}`); } catc
 
 function setManifest(launches) {
   state.launches = launches;
-  state.activeOrg = "all"; state.missionType = "all"; state.flightType = "all";
+  state.activeOrg = "all"; state.missionType = "all";
   state.dateRange = "all"; state.launchSite = "all"; state.orbit = "all"; state.keyword = "";
   applyFilters();
 }

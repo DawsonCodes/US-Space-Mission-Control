@@ -141,7 +141,7 @@ check("every animation in the catalog is documented in ANIMATIONS.md", () => {
 check("key animation hooks exist in CSS", () => {
   for (const sel of [
     "bootShimmer", "bootTitleIn", "sheenSweep", "countdownRoll",
-    "countBump", "confettiFly", "removeCollapse", "refreshSpin", "countdownTick"
+    "confettiFly", "starPop", "savedCardOut", "countdownTick", "menuIn", "sheetIn", "cardIn", "valueIn"
   ]) {
     assert.ok(css.includes(sel), `${sel} keyframes/rule missing`);
   }

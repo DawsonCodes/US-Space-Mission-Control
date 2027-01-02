@@ -72,29 +72,16 @@
   padding: 16px;
 }
 
-.toolbar-row {
+.toolbar-top {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
-  align-items: end;
-}
-
-.field {
-  display: grid;
-  gap: 6px;
-  flex: 1 1 150px;
-  min-width: 140px;
-}
-
-.field-search {
-  flex: 2 1 240px;
+  gap: 10px 12px;
 }
 
 .toolbar-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-  flex: 1 1 100%;
 }
 
 /* Schedule --------------------------------------------------------------- */
@@ -104,9 +91,10 @@
 
 .panel-head {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 16px;
-  align-items: start;
+  gap: 14px 16px;
+  align-items: center;
   margin-bottom: 18px;
 }
 

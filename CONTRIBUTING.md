@@ -1,92 +1,97 @@
-# Contributing to Space Mission Control
+# Contributing
 
-Thanks for your interest in improving Space Mission Control! This is a
-small, friendly, dependency-free portfolio project that tracks rocket launches
-from every provider worldwide, and thoughtful contributions of any
-size are welcome — bug fixes, docs, accessibility tweaks, or new ideas.
+Bug fixes, documentation, accessibility work and new features are welcome.
 
 ## Before you start
 
-- For anything beyond a small fix, please **open an issue first** so we can
-  discuss the idea before you invest time in a pull request.
-- Keep changes focused. One topic per pull request is much easier to review.
+- Open an issue first for anything bigger than a small fix.
+- Keep each pull request to one topic.
 
-## Project principles
+## Rules
 
-This project is intentionally simple, and we'd like to keep it that way:
+- Plain HTML, CSS and JavaScript. No framework, TypeScript, bundler or build step.
+- No dependencies. There is no `package.json`, and adding one needs an issue first.
+- Use relative paths such as `js/main.js`, never `/js/main.js`. The site is served
+  from <https://dawsoncodes.github.io/Space-Mission-Control/>, so a leading slash
+  points at the wrong place.
+- Keep `index.html` at the root of the repository.
+- The dashboard covers every launch provider in every country. Do not limit the
+  feed to some of them.
 
-- **Plain HTML, CSS, and JavaScript only.** No frameworks, no TypeScript, no
-  bundler, and no build step.
-- **Avoid unnecessary dependencies.** There is no `package.json` and no
-  `node_modules` — please don't add one without a discussion first.
-- **Preserve GitHub Pages compatibility.** The site is served from the repo root
-  under a project path
-  (`https://dawsoncodes.github.io/Space-Mission-Control/`), so always use
-  **relative** asset paths (`js/main.js`, `styles/base.css`, `assets/images/...`)
-  and never leading-slash absolute paths (`/js/main.js`). Keep `index.html` at
-  the repo root.
-- **Keep the focus.** The product tracks rocket launches, from any provider in any
-  country. Please don't narrow the feed to particular providers.
+## Branches
 
-## Branch naming
+Branch from `main` with one of these prefixes:
 
-Please branch from `main` using a descriptive prefix:
+- `feature/` for new features
+- `fix/` for bug fixes
+- `docs/` for documentation
 
-- `feature/...` — new functionality (e.g. `feature/launch-share-links`)
-- `fix/...` — bug fixes (e.g. `fix/countdown-drift`)
-- `docs/...` — documentation only (e.g. `docs/readme-screenshot`)
+## Running it
 
-## Testing locally
-
-The app uses ES modules, so it must be served over `http://` — opening
-`index.html` from the file system (`file://`) will fail. Start any static
-server from the project root:
+The app uses ES modules, so opening `index.html` as a file does not work. Start a
+server in the project folder:
 
 ```bash
 python3 -m http.server 8000
-# then open http://localhost:8000/
 ```
 
-Or, if you prefer Node's one-liner:
+Then open <http://localhost:8000/>.
+
+## Testing
+
+Run every suite. They need Node and nothing else.
 
 ```bash
-npx serve .
+node tests/check-project.mjs
+for f in tests/*.test.mjs; do node "$f" || echo "FAILED $f"; done
 ```
 
-Then manually exercise the features you touched: loading published data, the
-provider and country tabs, overview tiles, Debug data at the foot of the page,
-search, mission-type and flight-type filters, sorting, favorites, the local/UTC
-toggle, and the countdowns. If you touched classification, providers or the data
-scripts, also run the logic tests with Node:
+A new suite also needs a step in `.github/workflows/validate.yml`.
+
+Then try what you changed in a browser. Check the console for errors, and check
+phone, tablet and desktop widths.
+
+## Where things are
+
+| Path | What it is |
+|---|---|
+| `index.html` | The page |
+| `styles/` | Base tokens, layout, components and breakpoints |
+| `js/main.js` | Loads data and connects everything |
+| `js/render.js` | Draws the page |
+| `js/filters.js`, `js/filter-options.js`, `js/menu.js` | Search, filters and their menus |
+| `js/providers.js` | Provider names, home countries and colors |
+| `js/motion.js` | Movement between renders. See [ANIMATIONS.md](ANIMATIONS.md) |
+| `js/config.js` | Addresses, limits and timings |
+| `scripts/` | Fetch the launch data and the launch history |
+| `data/` | Published launch data, written by the workflow |
+| `tests/` | One suite per area |
+
+## Launch data
+
+Launch Library allows about 15 requests an hour. `refresh-data.yml` runs at 17 and 47
+minutes past the hour and uses at most seven requests, plus retries. Requests left
+over go to `data/history/`, which is collecting every launch since 1957.
+
+To fetch the data yourself:
 
 ```bash
-node tests/classification.test.mjs
-node tests/worldwide.test.mjs
-node tests/providers.test.mjs
-node tests/history.test.mjs
+node scripts/fetch-data.mjs
+node scripts/fetch-history.mjs
 ```
-
-Check the browser console for errors and confirm the page still works at mobile,
-tablet, and desktop widths.
 
 ## Pull request checklist
 
-Before opening your PR, please confirm:
+- [ ] All suites pass
+- [ ] No errors in the browser console
+- [ ] Works under the GitHub Pages path, with relative paths only
+- [ ] No framework, build step or dependency added
+- [ ] Documentation updated if behavior or setup changed
+- [ ] Screenshots included for visible changes
 
-- [ ] Tested locally with a static server (no console errors).
-- [ ] Works under the GitHub Pages **project path** (relative paths only).
-- [ ] `index.html` is still at the repository root.
-- [ ] No framework, build step, or unnecessary dependency was added.
-- [ ] Documentation updated if behavior or setup changed.
-- [ ] Screenshots included for any visible UI change.
+## Do not commit
 
-## Please don't commit
-
-Keep the repository clean — do **not** commit:
-
-- secrets, API keys, or access tokens
-- `.env` or other environment files
-- generated junk or build artifacts
-- editor/IDE files unrelated to the project (`.vscode/`, `.idea/`, `*.swp`, etc.)
-
-Thanks again, and happy launching! 🚀
+- Secrets, API keys or tokens
+- `.env` files
+- Build output or other generated files
+- Editor files such as `.vscode/`, `.idea/` or `*.swp`

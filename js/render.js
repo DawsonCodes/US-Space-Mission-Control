@@ -17,7 +17,9 @@ import {
 } from "./utils.js";
 import { isFavorite } from "./storage.js";
 import { apiUsageThisSession } from "./api.js";
-import { hasActiveFilters, baseManifest, matchesDateRange } from "./filters.js";
+import { activeFilterCount, baseManifest, matchesDateRange } from "./filters.js";
+import { menuValueLabel } from "./filter-options.js";
+import { fadeInPhotos, glide, keepPhotos, prefersReducedMotion, replay, revealOnScroll, rollNumber, slideHighlight, stretch } from "./motion.js";
 import {
   daysUntilLabel,
   hasFlown,
@@ -30,13 +32,12 @@ import { WEATHER_FORECAST_DAYS } from "./config.js";
 import {
   ORG,
   orgTags,
+  rocketKey,
   classifyMissionType,
   missionTypeBadgeClass,
   MISSION_TYPE_LABELS,
   flightType,
   FLIGHT_TYPE_LABELS,
-  ORBIT_LABELS,
-  LAUNCH_SITE_LABELS,
   normalizeStatus,
   statusBadgeClass,
   launchOutcome,
@@ -58,18 +59,14 @@ import { createStatusTimer, statusDuration } from "./status-timer.js";
 export const els = {
   status: document.getElementById("status"),
   keyword: document.getElementById("keyword"),
-  missionType: document.getElementById("missionType"),
-  flightType: document.getElementById("flightType"),
-  dateRange: document.getElementById("dateRange"),
-  launchSite: document.getElementById("launchSite"),
-  orbit: document.getElementById("orbit"),
-  sortMode: document.getElementById("sortMode"),
-  dateMode: document.getElementById("dateMode"),
+  searchHint: document.getElementById("searchHint"),
+  filterCount: document.getElementById("filterCount"),
+  menu: document.getElementById("menu"),
+  menuScrim: document.getElementById("menuScrim"),
   results: document.getElementById("results"),
   resultsMeta: document.getElementById("resultsMeta"),
   upNext: document.getElementById("upNext"),
   coverageNote: document.getElementById("coverageNote"),
-  activeFilters: document.getElementById("activeFilters"),
   overviewStats: document.getElementById("overviewStats"),
   overviewTiles: document.getElementById("overviewTiles"),
   overviewNote: document.getElementById("overviewNote"),
@@ -187,10 +184,6 @@ function runStatusTimer() {
   statusInterval = window.setInterval(() => {
     if (statusTimer.isExpired()) dismissStatus();
   }, STATUS_TICK_MS);
-}
-
-function prefersReducedMotion() {
-  return Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 }
 
 export function dismissStatus() {
@@ -426,20 +419,37 @@ function favoriteButtonHtml(launch, { variant = "grid" } = {}) {
 
 // ----- Reset / inputs -----------------------------------------------------
 
-export function updateResetState() {
-  if (els.btnClearFilters) els.btnClearFilters.disabled = !hasActiveFilters();
+// What each menu button says, which filters can be cleared on their own, and how
+// many there are. The buttons stay put, so only a value that changed moves.
+export function syncFilterBar() {
+  document.querySelectorAll("[data-menu]").forEach((button) => {
+    const key = button.getAttribute("data-menu");
+    const value = button.querySelector("[data-value]");
+    const label = menuValueLabel(key);
+    if (value && value.textContent !== label) {
+      value.textContent = label;
+      replay(value, "is-changed", 400); // ANIM-27
+    }
+    const tool = button.querySelector(".tool-label");
+    if (tool) button.setAttribute("aria-label", `${tool.textContent}: ${label}`);
+    const filter = button.closest(".filter");
+    if (!filter) return;
+    const isSet = state[key] !== "all";
+    filter.classList.toggle("is-set", isSet);
+    filter.querySelector("[data-clear-filter]").hidden = !isSet;
+  });
+
+  const count = activeFilterCount();
+  if (els.btnClearFilters) els.btnClearFilters.disabled = count === 0;
+  if (els.filterCount) {
+    els.filterCount.hidden = count === 0;
+    els.filterCount.textContent = String(count || "");
+  }
 }
 
 export function updateInputsFromState() {
   if (els.keyword) els.keyword.value = state.keyword;
-  if (els.missionType) els.missionType.value = state.missionType;
-  if (els.flightType) els.flightType.value = state.flightType;
-  if (els.dateRange) els.dateRange.value = state.dateRange;
-  if (els.launchSite) els.launchSite.value = state.launchSite;
-  if (els.orbit) els.orbit.value = state.orbit;
-  if (els.sortMode) els.sortMode.value = state.sortMode;
-  if (els.dateMode) els.dateMode.value = state.dateMode;
-  updateResetState();
+  syncFilterBar();
   syncSearchClear();
   renderSavedCount();
   renderOrgControls();
@@ -462,7 +472,10 @@ export function syncGridFavorite(id) {
 
 export function renderSavedCount() {
   const n = state.favorites.length;
-  if (els.savedCount) els.savedCount.textContent = String(n);
+  if (els.savedCount && els.savedCount.textContent !== String(n)) {
+    els.savedCount.textContent = String(n);
+    replay(els.savedCount, "is-popped", 500); // ANIM-36
+  }
   if (els.btnSaved) els.btnSaved.setAttribute("aria-label", `Saved missions (${n})`);
   if (els.drawerCount) els.drawerCount.textContent = String(n);
 }
@@ -549,7 +562,7 @@ export function renderHeroMeta() {
   if (els.lastUpdated) {
     els.lastUpdated.textContent = state.lastUpdated
       ? `Updated ${formatCompactDate(state.lastUpdated)}`
-      : "Awaiting data";
+      : "Loading";
   }
 }
 
@@ -572,6 +585,9 @@ function pad2(n) {
   return String(Math.max(0, n)).padStart(2, "0");
 }
 
+// One element per digit, so only the digits that change roll.
+const digitsHtml = (text) => [...text].map((d) => `<span class="cd-digit">${d}</span>`).join("");
+
 function countdownUnitsHtml(net, { compact = false } = {}) {
   const parts = getCountdownParts(net);
   const label = getCountdownText(net);
@@ -583,7 +599,7 @@ function countdownUnitsHtml(net, { compact = false } = {}) {
   const cells = CD_UNITS.map(
     ([key, short]) => `
       <span class="cd-unit">
-        <b class="cd-value" data-cd="${key}">${escapeHtml(key === "days" ? String(parts.days) : pad2(parts[key]))}</b>
+        <b class="cd-value" data-cd="${key}">${digitsHtml(key === "days" ? String(parts.days) : pad2(parts[key]))}</b>
         <i class="cd-label">${escapeHtml(short)}</i>
       </span>`
   ).join('<span class="cd-sep" aria-hidden="true">:</span>');
@@ -596,7 +612,7 @@ function countdownUnitsHtml(net, { compact = false } = {}) {
 // What goes where a countdown would. Only a launch with a real time gets one:
 // for the rest it ticked down in seconds to a midnight nobody scheduled. A known
 // day counts in days, and anything vaguer names the period it is expected in.
-// Returns the markup and the caption that belongs under it.
+// Returns the markup and the caption that belongs above it.
 export function launchClock(launch, { compact = false } = {}) {
   if (hasLaunchTime(launch)) {
     return { html: countdownUnitsHtml(launch.net, { compact }), caption: "Countdown" };
@@ -656,9 +672,9 @@ let lastHeroId = null;
 function triggerSpotlightEnter() {
   const el = els.nextLaunchCard;
   if (!el) return;
-  el.classList.remove("motion-spotlight-enter");
-  void el.offsetWidth; // restart
-  el.classList.add("motion-spotlight-enter");
+  // Taken off again afterwards: the card's contents are rebuilt on every refresh,
+  // and would otherwise come in again each time.
+  replay(el, "motion-spotlight-enter", 800);
 }
 
 export function renderHero() {
@@ -718,8 +734,8 @@ function paintHero() {
         </dl>
       </div>
       <div class="${ringClass}">
+        <span class="ring-caption">${escapeHtml(clock.caption)}</span>
         ${clock.html}
-        <span>${escapeHtml(clock.caption)}</span>
       </div>
     </div>
 
@@ -745,9 +761,20 @@ function paintHero() {
 
 export function renderOverview() {
   renderOverviewStats();
-  keepFocus(els.overviewTiles, paintOverview);
-  renderActiveFilters();
+  // ANIM-12. Tiles that are still here keep their place, and the bars start from
+  // the length they had.
+  const barWidths = new Map(tileBars().map(({ key, bar }) => [key, bar.offsetWidth]));
+  glide(els.overviewTiles, ".overview-tile", "data-org", () => keepFocus(els.overviewTiles, paintOverview));
+  tileBars().forEach(({ key, bar }, i) => stretch(bar, barWidths.get(key) || 0, bar.offsetWidth, Math.min(i, 8) * 25));
+  syncFilterBar();
   renderInsights();
+}
+
+function tileBars() {
+  return Array.from(els.overviewTiles?.querySelectorAll?.(".overview-tile[data-org]") || [], (tile) => ({
+    key: tile.getAttribute("data-org"),
+    bar: tile.querySelector(".tile-bar > span")
+  })).filter(({ bar }) => bar);
 }
 
 const statHtml = (className) => (value, label) => `
@@ -768,6 +795,7 @@ function renderOverviewStats() {
     stat(week, "In the next 7 days") +
     stat(providers, providers === 1 ? "Provider" : "Providers") +
     stat(countries, countries === 1 ? "Country" : "Countries");
+  rollNumbers(els.overviewStats);
 }
 
 function paintOverview() {
@@ -780,106 +808,33 @@ function paintOverview() {
   if (els.overviewNote) {
     els.overviewNote.textContent =
       state.groupBy === "country"
-        ? "By the provider's home country, wherever the rocket lifts off."
-        : "A NASA mission also counts under whoever flies it.";
+        ? "Grouped by the provider's home country, not the launch site."
+        : "NASA missions are also counted under the provider that launches them.";
   }
-  animateOverviewNumbers();
+  rollNumbers(els.overviewTiles, (strong) => strong.closest("[data-count-key]")?.getAttribute("data-count-key"));
 }
 
-// Animate single-number tile values from their previous value to the new one.
-// Skips the first render (so cached values never animate up from zero), respects
-// reduced-motion, and clamps very large jumps. The final value is already in the
-// markup, so screen-reader / non-animated reads are accurate immediately.
-let prevOverviewCounts = {};
+// Numbers count from what they said before to what they say now. The first time
+// there is nothing to count from, so they are simply shown.
+const shownNumbers = new Map();
 
-function animateOverviewNumbers() {
-  if (!els.overviewTiles) return;
-  const reduce = prefersReducedMotion();
-  els.overviewTiles.querySelectorAll("[data-count-key]").forEach((tile) => {
-    const key = tile.getAttribute("data-count-key");
-    const to = Number(tile.getAttribute("data-count"));
-    const from = prevOverviewCounts[key];
-    prevOverviewCounts[key] = to;
-    const strong = tile.querySelector("strong");
-    if (!strong) return;
-    if (reduce || from === undefined || from === to || Math.abs(to - from) > 200) {
-      strong.textContent = String(to);
-      return;
-    }
-    countUp(strong, from, to);
-    // ANIM-12: pop the digits so a changed count is felt, not just read.
-    strong.classList.remove("is-bumped");
-    void strong.offsetWidth; // restart the animation
-    strong.classList.add("is-bumped");
+function rollNumbers(container, keyOf = (_, i) => i) {
+  const before = shownNumbers.get(container);
+  const now = new Map();
+  Array.from(container?.querySelectorAll?.("strong") || []).forEach((strong, i) => {
+    const key = keyOf(strong, i);
+    if (key === undefined) return;
+    const to = Number(strong.textContent);
+    now.set(key, to);
+    if (before?.has(key)) rollNumber(strong, before.get(key), to);
   });
+  shownNumbers.set(container, now);
 }
 
-function nowMs() {
-  return typeof performance !== "undefined" && performance.now ? performance.now() : Date.now();
-}
-
-function countUp(el, from, to) {
-  const raf = window.requestAnimationFrame ? window.requestAnimationFrame.bind(window) : (cb) => setTimeout(() => cb(nowMs()), 16);
-  const duration = 320;
-  const start = nowMs();
-  const step = () => {
-    const t = Math.min(1, (nowMs() - start) / duration);
-    const eased = 1 - Math.pow(1 - t, 3);
-    el.textContent = String(Math.round(from + (to - from) * eased));
-    if (t < 1) raf(step);
-    else el.textContent = String(to);
-  };
-  raf(step);
-}
-
-// Reset the count-animation memory (e.g. before a skeleton load) so the first
-// real render shows final values without animating up from zero.
+// Forget them before a skeleton load, so the first real numbers do not count up
+// from whatever was there before.
 export function resetOverviewCountMemory() {
-  prevOverviewCounts = {};
-}
-
-// ----- Active-filter summary ----------------------------------------------
-// A compact summary shown only while non-default filters are active, with a
-// Clear all affordance. Updates on every filter/org change (called from
-// renderOverview).
-
-const DATE_RANGE_LABELS = {
-  "24h": "Next 24 hours",
-  "7d": "Next 7 days",
-  "30d": "Next 30 days",
-  year: "This year"
-};
-const SORT_LABELS = {
-  latest: "Latest first",
-  name: "Name A–Z",
-  probability: "Highest probability",
-  updated: "Recently updated"
-};
-
-export function renderActiveFilters() {
-  if (!els.activeFilters) return;
-  const chips = [];
-  if (state.activeOrg !== "all") chips.push(orgName(state.activeOrg) || "Selected provider");
-  if (state.keyword.trim()) chips.push(`Search: “${state.keyword.trim()}”`);
-  if (state.missionType !== "all") chips.push(MISSION_TYPE_LABELS[state.missionType] || state.missionType);
-  if (state.flightType !== "all") chips.push(FLIGHT_TYPE_LABELS[state.flightType] || state.flightType);
-  if (state.dateRange !== "all") chips.push(DATE_RANGE_LABELS[state.dateRange] || state.dateRange);
-  if (state.launchSite !== "all") chips.push(LAUNCH_SITE_LABELS[state.launchSite] || state.launchSite);
-  if (state.orbit !== "all") chips.push(ORBIT_LABELS[state.orbit] || state.orbit);
-  if (state.sortMode !== "soonest") chips.push(SORT_LABELS[state.sortMode] || state.sortMode);
-
-  if (chips.length === 0) {
-    els.activeFilters.hidden = true;
-    els.activeFilters.innerHTML = "";
-    return;
-  }
-
-  els.activeFilters.hidden = false;
-  els.activeFilters.innerHTML = `
-    <span class="active-filters-count">${chips.length} active filter${chips.length === 1 ? "" : "s"}</span>
-    <span class="active-filters-list">${chips.map((c) => `<span class="active-filter-chip">${escapeHtml(c)}</span>`).join("")}</span>
-    <button type="button" class="active-filters-clear" data-clear-filters aria-label="Clear all active filters">Clear all</button>
-  `;
+  shownNumbers.clear();
 }
 
 // ----- Mission insights ----------------------------------------------------
@@ -918,14 +873,21 @@ export function renderInsights() {
     chip(sites, "Launch pads") +
     chip(webcasts, "Webcasts") +
     chip(weatherable, "Weather outlooks");
+  rollNumbers(els.insightsChips);
 }
 
 // The tabs, the button beside them and the Providers / Countries switches.
 export function renderOrgControls() {
   const totals = totalsFor(state.launches, state.groupBy);
   if (els.orgTabs) {
-    keepFocus(els.orgTabs, () => {
-      els.orgTabs.innerHTML = buildTabsHtml(totals, state.activeOrg);
+    // ANIM-10. The highlight travels from the old tab to the new one.
+    const activeTab = () => els.orgTabs.querySelector?.(".org-tab.is-active");
+    const from = activeTab()?.getBoundingClientRect?.();
+    glide(els.orgTabs, ".org-tab", "data-org", () => {
+      keepFocus(els.orgTabs, () => {
+        els.orgTabs.innerHTML = buildTabsHtml(totals, state.activeOrg);
+      });
+      slideHighlight(from, activeTab());
     });
   }
   if (els.btnProviders) {
@@ -942,7 +904,7 @@ export function renderCoverageNote() {
   if (!els.coverageNote) return;
   if (state.truncated && state.launches.length > 0) {
     els.coverageNote.hidden = false;
-    els.coverageNote.textContent = `Showing the next ${state.launches.length} launches. A few of the furthest-out ones are not listed.`;
+    els.coverageNote.textContent = `Showing the next ${state.launches.length} launches. Later launches are not listed.`;
   } else {
     els.coverageNote.hidden = true;
     els.coverageNote.textContent = "";
@@ -999,19 +961,19 @@ function buildLaunchCard(launch, index, { enter = false } = {}) {
   `;
 }
 
-// entrance: "stagger" (per-card rise, capped) | "fade" (quick container fade,
-// e.g. filter changes) | "none" (instant, e.g. cached render). append:true adds
-// only the newly revealed cards (Load 10 more / Show all) so existing cards stay
-// stable and only new ones animate in.
+// entrance: "stagger" brings every card in, "move" (ANIM-28, for a filter or sort)
+// slides the cards that stay to their new places and fades in the rest, and "none"
+// just replaces them. append:true adds only the newly revealed cards, so the ones
+// already there stay put.
 export function renderResults({ append = false, entrance = "none" } = {}) {
   if (state.launches.length === 0) {
     els.results.innerHTML = `
       <div class="empty-state motion-fade-in">
-        <strong>No launches loaded yet</strong>
+        <strong>No launches loaded</strong>
         <span>Launch data is loading. It updates automatically.</span>
       </div>
     `;
-    els.resultsMeta.textContent = "Nothing loaded yet.";
+    els.resultsMeta.textContent = "No launches loaded.";
     els.btnLoadMore.hidden = true;
     els.btnShowAll.hidden = true;
     return;
@@ -1023,7 +985,8 @@ export function renderResults({ append = false, entrance = "none" } = {}) {
     els.results.innerHTML = `
       <div class="empty-state motion-fade-in">
         <strong>No launches match your filters</strong>
-        <span>Try another provider, country or search, or reset the filters.</span>
+        <span>Try another provider, country or search.</span>
+        <button class="btn" type="button" data-clear-filters>Reset filters</button>
       </div>
     `;
     els.resultsMeta.textContent = "0 matches";
@@ -1044,6 +1007,7 @@ export function renderResults({ append = false, entrance = "none" } = {}) {
         .map((launch, i) => buildLaunchCard(launch, current + i, { enter: true }))
         .join("");
       els.results.insertAdjacentHTML("beforeend", html);
+      revealOnScroll(Array.from(els.results.querySelectorAll(".launch-card")).slice(current));
     }
   } else {
     const stagger = entrance === "stagger";
@@ -1051,25 +1015,20 @@ export function renderResults({ append = false, entrance = "none" } = {}) {
       .slice(0, visible)
       .map((launch, i) => buildLaunchCard(launch, i, { enter: stagger }))
       .join("");
-    keepFocus(els.results, () => {
-      els.results.innerHTML = html;
-    });
-    if (entrance === "fade") pulseResults();
+    const paint = () =>
+      keepFocus(els.results, () => {
+        els.results.innerHTML = html;
+      });
+    keepPhotos(els.results, () =>
+      entrance === "move" ? glide(els.results, ".launch-card", "data-launch-id", paint) : paint()
+    );
+    if (stagger) revealOnScroll(els.results.querySelectorAll(".launch-card"));
   }
+  fadeInPhotos(els.results);
 
   els.resultsMeta.textContent = `Showing ${visible} of ${total} launch${total === 1 ? "" : "es"}`;
   els.btnLoadMore.hidden = visible >= total;
   els.btnShowAll.hidden = visible >= total;
-}
-
-// A quick one-shot container fade for filter/replacement changes (no per-card
-// entrance replay). Self-clears; reduced-motion makes it effectively instant.
-function pulseResults() {
-  const el = els.results;
-  if (!el) return;
-  el.classList.remove("motion-fade-in");
-  void el.offsetWidth; // restart the animation
-  el.classList.add("motion-fade-in");
 }
 
 // ----- Saved drawer -------------------------------------------------------
@@ -1077,7 +1036,7 @@ function pulseResults() {
 export function renderDrawer() {
   const removeButtons = () => Array.from(els.drawerList?.querySelectorAll?.(".saved-remove") || []);
   const at = removeButtons().indexOf(document.activeElement);
-  if (keepFocus(els.drawerList, paintDrawer)) return;
+  if (glide(els.drawerList, ".saved-card", "data-saved-id", () => keepFocus(els.drawerList, paintDrawer))) return;
   // The focused mission was just removed: move to the one that took its place,
   // or out to the drawer's own controls when nothing is left.
   const left = removeButtons();
@@ -1093,8 +1052,7 @@ function paintDrawer() {
         <span class="saved-empty-icon" aria-hidden="true">☆</span>
         <strong>Nothing saved yet</strong>
         <span class="saved-empty-text">
-          Use Save on any mission to keep it here. Saved missions stay put across
-          refreshes and new visits.
+          Press Save on a mission to add it here.
         </span>
       </div>
     `;
@@ -1134,7 +1092,7 @@ function paintDrawer() {
         : launchClock(launch, { compact: true }).html;
 
       return `
-        <article class="saved-card${past ? " is-past" : ""}"${accentAttrs(launch)}>
+        <article class="saved-card${past ? " is-past" : ""}" data-saved-id="${escapeHtml(launch.id)}"${accentAttrs(launch)}>
           <div class="saved-card-head">
             <div class="badge-row">${orgBadgesHtml(launch)}</div>
             <button
@@ -1272,9 +1230,9 @@ export function buildDetailsContent(launch) {
 
     ${detailsMediaHtml(launch)}
 
-    <div class="details-countdown">
+    <div class="countdown-ring details-countdown">
+      <span class="ring-caption">${escapeHtml(clock.caption)}</span>
       ${clock.html}
-      <span>${escapeHtml(clock.caption)}</span>
     </div>
 
     <dl class="details-grid">
@@ -1288,7 +1246,7 @@ export function buildDetailsContent(launch) {
     </dl>
 
     <p class="details-description">
-      ${escapeHtml(launch.details || "No mission description has been provided yet.")}
+      ${escapeHtml(launch.details || "No description available.")}
     </p>
 
     <section class="weather-block" data-weather aria-live="polite"></section>
@@ -1308,136 +1266,164 @@ export function buildDetailsContent(launch) {
 
 // ----- About this data ----------------------------------------------------
 
-export function buildAboutContent() {
-  const loaded = state.launches.length;
-  const filtered = state.filteredLaunches.length;
-  const source = dataSourceLabel();
-  const refreshed = state.lastUpdated ? formatCompactDate(state.lastUpdated) : "Not yet";
-  const coverage = state.truncated
-    ? `Partial. The soonest ${loaded} launches, with more scheduled beyond them.`
-    : "Every upcoming launch Launch Library lists, worldwide.";
+// How exactly each launch date is known, most exact first. The groups follow
+// js/net-precision.js.
+const DATE_GROUPS = [
+  ["Exact time", ["time"]],
+  ["Day", ["day"]],
+  ["Month", ["week", "month"]],
+  ["Part of a year", ["quarter", "half"]],
+  ["Year or later", ["year", "fiscal", "decade"]]
+];
 
-  const fact = (label, value) =>
-    `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`;
+const SOURCES = [
+  ["Launch Library 2", "Launches, rockets, pads and photos", "https://thespacedevs.com/llapi"],
+  ["Open-Meteo", "Weather at the pad, forecast and recorded", "https://open-meteo.com/"],
+  ["OpenStreetMap", "Launch pad maps", "https://www.openstreetmap.org/copyright"]
+];
 
-  const stat = (value, label, quiet = false) => `
-    <div class="stat-tile${quiet ? " is-quiet" : ""}">
-      <span class="stat-value">${escapeHtml(String(value))}</span>
-      <span class="stat-label">${escapeHtml(label)}</span>
-    </div>`;
+const COUNTING_NOTES = [
+  "Providers are listed under their home country, not the country they launch from.",
+  "A NASA mission counts under NASA and under the provider flying it.",
+  "China announces most launches only days ahead, so its list is short.",
+  "Dates can change. The weather is not an official launch forecast."
+];
 
-  // What the data actually costs. The scheduled run's spend is published in the
-  // snapshot; this browser's is counted locally and should read zero on the
-  // normal path, which is the whole point of publishing the file.
-  const spend = state.apiUsage;
-  const mine = apiUsageThisSession();
-  const runs = spend ? spend.runsPerHour || 2 : 2;
-  const budget = spend ? spend.hourlyBudget || 15 : 15;
-  const perHour = spend ? spend.requests * runs : null;
+const FEED_LABELS = { upcoming: "upcoming", previous: "completed", history: "history" };
+
+const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+export function buildAboutContent(status) {
+  const launches = state.launches;
+  const rockets = new Set(launches.map(rocketKey).filter((key) => key !== "unknown"));
+  const figure = statHtml("about-figure");
+  const providers = providerTotals(launches, orgTags).length;
+  const countries = countCountries(countryTotals(launches));
 
   return `
     <header class="dialog-head">
       <h2 id="aboutTitle" class="dialog-title">About this data</h2>
-      <p class="dialog-sub">Where the numbers on this dashboard come from, and what they cost.</p>
+      <p class="dialog-sub">Rocket launches worldwide, checked every 30 minutes.</p>
     </header>
 
-    <div class="stat-row">
-      ${stat(loaded, loaded === 1 ? "Mission loaded" : "Missions loaded")}
-      ${stat(filtered, "Shown by your filters")}
-      ${stat(mine.requests, mine.requests === 1 ? "API request from this browser" : "API requests from this browser", mine.requests === 0)}
-    </div>
+    <div class="fresh" data-about-status>${aboutStatusHtml(status)}</div>
+
+    <section class="about-block">
+      <div class="about-figures">
+        ${figure(launches.length, launches.length === 1 ? "Upcoming launch" : "Upcoming launches")}
+        ${figure(providers, providers === 1 ? "Provider" : "Providers")}
+        ${figure(countries, countries === 1 ? "Country" : "Countries")}
+        ${figure(rockets.size, rockets.size === 1 ? "Rocket" : "Rockets")}
+      </div>
+      ${state.truncated ? `<p class="about-note">Only the next ${launches.length} launches loaded. Later ones are missing.</p>` : ""}
+    </section>
+
+    ${dateScaleHtml(launches)}
 
     <div class="about-cols">
       <section class="about-block">
         <h3 class="about-subhead">Sources</h3>
-        <dl class="fact-list">
-          ${fact("Launch data", "Launch Library 2, by The Space Devs")}
-          ${fact("Weather", "Open-Meteo")}
-          ${fact("Launch-pad maps", "OpenStreetMap")}
-        </dl>
+        <ul class="source-list">
+          ${SOURCES.map(([name, what, url]) => `
+            <li>
+              <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">
+                <span class="source-name">${name}</span>
+                <span class="source-what">${what}</span>
+              </a>
+            </li>`).join("")}
+        </ul>
       </section>
       <section class="about-block">
-        <h3 class="about-subhead">This copy</h3>
-        <dl class="fact-list">
-          ${fact("Last refresh", refreshed)}
-          ${fact("Status", source)}
-          ${fact("Coverage", coverage)}
-        </dl>
+        <h3 class="about-subhead">Launch Library requests</h3>
+        ${budgetMeterHtml()}
       </section>
     </div>
 
     <section class="about-block">
-      <h3 class="about-subhead">Scheduled API usage</h3>
-      ${budgetMeterHtml(spend, perHour, budget, runs, mine)}
+      <h3 class="about-subhead">Good to know</h3>
+      <ul class="about-notes">
+        ${COUNTING_NOTES.map((note) => `<li>${escapeHtml(note)}</li>`).join("")}
+      </ul>
     </section>
-
-    <section class="about-block">
-      <h3 class="about-subhead">Providers</h3>
-      <p class="about-note">
-        Every provider Launch Library lists is here, under its own colour and its
-        home country. NASA is an agency rather than a launch company, so a NASA
-        mission also counts under whoever flies it. Some countries, China above
-        all, announce most launches only days ahead, so their upcoming lists look
-        shorter than they are.
-      </p>
-    </section>
-
-    <p class="about-foot">
-      Schedules, statuses and webcast links change often. This is not an
-      official launch forecast.
-    </p>
   `;
 }
 
-// A single ratio against a limit, which is a meter rather than a chart. The
-// track is a dim step of the fill's own colour so the state reads across the
-// whole bar, and the figure above it carries the same fact in words, so the
-// colour is never the only thing saying "close to the cap".
-function budgetMeterHtml(spend, perHour, budget, runs, mine) {
-  const browserLine =
-    mine.requests === 0
-      ? "Your browser reads a static file instead of calling the API, so it spends none of this."
-      : `Your browser has spent ${mine.requests} request${mine.requests === 1 ? "" : "s"}: ` +
-        `${Object.entries(mine.byHost).map(([k, v]) => `${k} ${v}`).join(", ")}.`;
+// Where the data stands right now. js/main.js owns the schedule and passes it in,
+// and rewrites only this part while the panel is open.
+export function aboutStatusHtml({ tone = "ok", facts = [], progress = null } = {}) {
+  return `
+    <span class="fresh-dot is-${tone}" aria-hidden="true"></span>
+    <dl class="fresh-facts">
+      ${facts.map(([label, value]) => `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`).join("")}
+    </dl>
+    ${progress === null ? "" : `<span class="fresh-line" aria-hidden="true"><span style="transform: scaleX(${progress.toFixed(3)})"></span></span>`}
+  `;
+}
 
-  if (perHour === null) {
-    return `<p class="budget-note">${escapeHtml(browserLine)}</p>`;
-  }
-
-  const ratio = budget > 0 ? perHour / budget : 0;
-  const pct = Math.max(0, Math.min(100, Math.round(ratio * 1000) / 10));
-  const level = ratio >= 0.95 ? "is-over" : ratio >= 0.75 ? "is-tight" : "is-clear";
-
-  const byFeed = spend && spend.byFeed
-    ? Object.entries(spend.byFeed).map(([feed, n]) => `${feed} ${n}`).join(", ")
-    : "";
-  const runLine =
-    `Each run spends ${spend.requests} request${spend.requests === 1 ? "" : "s"}` +
-    (byFeed ? `: ${byFeed}` : "") +
-    (spend.retries ? `, ${spend.retries} of them retries` : "") +
-    ".";
-  const WORDS = ["no", "One", "Two", "Three", "Four", "Five", "Six"];
-  const cadenceLine =
-    runs === 1
-      ? "One scheduled run an hour keeps the dashboard current."
-      : `${WORDS[runs] || runs} scheduled runs an hour keep the dashboard current.`;
+// The counts are written out under the bar, so the shades are never the only way
+// to read it.
+function dateScaleHtml(launches) {
+  if (!launches.length) return "";
+  const kinds = launches.map(netPrecisionKind);
+  const groups = DATE_GROUPS.map(([label, members], i) => ({
+    label,
+    step: i + 1,
+    count: kinds.filter((kind) => members.includes(kind)).length
+  }));
+  const exact = groups[0].count;
 
   return `
-    <div class="budget ${level}">
-      <p class="budget-figure">
-        <strong>${escapeHtml(String(perHour))}</strong>
-        <span>of ${escapeHtml(String(budget))} requests an hour</span>
-      </p>
-      <div
-        class="budget-track"
-        role="img"
-        aria-label="About ${escapeHtml(String(perHour))} of ${escapeHtml(String(budget))} hourly requests used"
-      >
-        <span class="budget-fill" style="width: ${pct}%"></span>
+    <section class="about-block">
+      <h3 class="about-subhead">How exact the dates are</h3>
+      <div class="date-scale" aria-hidden="true">
+        ${groups.filter((g) => g.count).map((g) =>
+          `<span class="step-${g.step}" style="flex-grow: ${g.count}" title="${g.label}: ${g.count}"></span>`).join("")}
       </div>
-      <p class="budget-note">
-        ${escapeHtml(runLine)} ${escapeHtml(cadenceLine)} ${escapeHtml(browserLine)}
+      <ul class="date-key">
+        ${groups.map((g) => `
+          <li>
+            <span class="date-swatch step-${g.step}" aria-hidden="true"></span>
+            <strong>${g.count}</strong>
+            <span>${g.label}</span>
+          </li>`).join("")}
+      </ul>
+      <p class="about-note">
+        ${exact} of ${plural(launches.length, "launch", "launches")} ${exact === 1 ? "has" : "have"} an exact time. Only those get a live countdown.
       </p>
+    </section>`;
+}
+
+// What the data costs. The scheduled update publishes what it spent, and this
+// browser counts its own, which is normally none.
+function budgetMeterHtml() {
+  const spend = state.apiUsage;
+  const mine = apiUsageThisSession();
+  const browserLine = mine.requests === 0
+    ? "Your browser has sent none."
+    : `Your browser has sent ${Object.entries(mine.byHost).map(([host, n]) => `${n} to the ${host}`).join(" and ")}.`;
+  if (!spend) return `<p class="about-note">${escapeHtml(browserLine)}</p>`;
+
+  const runs = spend.runsPerHour || 2;
+  const budget = spend.hourlyBudget || 15;
+  const perHour = spend.requests * runs;
+  // Every planned run fits the limit, so this only changes color when retries
+  // push a run past its plan.
+  const level = perHour > budget ? " is-over" : perHour === budget ? " is-tight" : "";
+  const feeds = Object.entries(spend.byFeed || {}).filter(([, n]) => n).map(([feed, n]) => `${n} ${FEED_LABELS[feed] || feed}`);
+  const runLine = `${plural(spend.requests, "request")} every ${Math.round(60 / runs)} minutes` +
+    (feeds.length ? `: ${feeds.join(", ")}` : "") +
+    (spend.retries ? `, with ${plural(spend.retries, "retry", "retries")}` : "") + ".";
+
+  return `
+    <div class="budget${level}">
+      <p class="budget-figure">
+        <strong>${perHour}</strong>
+        <span>of ${budget} allowed an hour</span>
+      </p>
+      <div class="budget-track" aria-hidden="true">
+        <span class="budget-fill" style="width: ${Math.min(100, Math.round((perHour / budget) * 100))}%"></span>
+      </div>
+      <p class="about-note">${escapeHtml(runLine)} ${escapeHtml(browserLine)}</p>
     </div>`;
 }
 
@@ -1450,10 +1436,10 @@ function weatherRow(label, value) {
 export function buildWeatherHtml(result, { compact = false, recorded = false } = {}) {
   const heading = recorded
     ? `<h4 class="weather-heading">Weather recorded at launch</h4>`
-    : `<h4 class="weather-heading">Local weather outlook</h4>`;
+    : `<h4 class="weather-heading">Weather at the pad</h4>`;
   const note = recorded
-    ? `<p class="weather-note">Conditions recorded at the pad for the launch hour, from Open-Meteo.</p>`
-    : `<p class="weather-note">Weather data from Open-Meteo. Not an official launch forecast.</p>`;
+    ? `<p class="weather-note">Recorded at the pad for the launch hour. Data from Open-Meteo.</p>`
+    : `<p class="weather-note">Data from Open-Meteo. Not an official launch forecast.</p>`;
   const wrap = (inner, extraNote = false) => `${heading}${inner}${extraNote ? note : ""}`;
 
   if (!result || result.status === "loading") {
@@ -1462,19 +1448,19 @@ export function buildWeatherHtml(result, { compact = false, recorded = false } =
     );
   }
   if (result.status === "beyond-horizon") {
-    return wrap(`<p class="weather-msg">Weather outlook available closer to launch.</p>`);
+    return wrap(`<p class="weather-msg">Available closer to launch.</p>`);
   }
   if (result.status === "unscheduled") {
-    return wrap(`<p class="weather-msg">A weather outlook will appear once a launch time is set.</p>`);
+    return wrap(`<p class="weather-msg">Available once a launch time is set.</p>`);
   }
   if (result.status === "beyond-archive") {
-    return wrap(`<p class="weather-msg">No recorded weather is available this far back.</p>`);
+    return wrap(`<p class="weather-msg">No recorded weather is available for this date.</p>`);
   }
   if (result.status === "already-flown") {
-    return wrap(`<p class="weather-note">This launch has already flown. Conditions recorded at the pad are shown in Previous launches.</p>`);
+    return wrap(`<p class="weather-note">This launch has flown. Its recorded weather is in Previous launches.</p>`);
   }
   if (result.status === "unavailable-coords") {
-    return wrap(`<p class="weather-msg">Local weather unavailable for this pad.</p>`);
+    return wrap(`<p class="weather-msg">Not available for this pad.</p>`);
   }
   if (result.status === "ok" && result.data) {
     const d = result.data;
@@ -1511,7 +1497,7 @@ export function buildWeatherHtml(result, { compact = false, recorded = false } =
   }
 
   return wrap(
-    `<p class="weather-msg">${recorded ? "Recorded conditions are unavailable for this launch." : "Weather outlook temporarily unavailable."}</p>`
+    `<p class="weather-msg">${recorded ? "Not available for this launch." : "Not available right now."}</p>`
   );
 }
 
@@ -1531,8 +1517,8 @@ export function renderWeatherInto(container, result, options = {}) {
 // seconds. Same work, reordered into read, write, one flush, write, so a tick
 // forces layout once instead of once per cell.
 //
-// ANIM-29 — the segmented display rolls only the digits whose value actually
-// changed, so the seconds roll every tick but the days sit still.
+// ANIM-29. Each digit that changed rolls on its own, the old one out and the new
+// one in, so the seconds move every tick and the days sit still.
 export function updateCountdownNodes() {
   const pending = [];
 
@@ -1555,12 +1541,12 @@ export function updateCountdownNodes() {
     // screen the old form issued about 900 selector lookups a second.
     // A NET that passes while the page is open used to write zeros into every
     // digit and stop, so the display read 00:00:00:00 next to a screen-reader
-    // copy that correctly said "Live / passed". Swap the whole box for the flat
+    // copy that correctly said "Launch time passed". Swap the whole box for the flat
     // label instead, which is what a fresh render would have produced.
     if (parts.passed) {
       if (box.dataset && box.dataset.passed !== "1") {
         if (box.dataset) box.dataset.passed = "1";
-        pending.push({ el: box, text: "Live / passed", replay: null, flatten: true });
+        pending.push({ el: box, text: "Launch time passed", replay: null, flatten: true });
       }
       continue;
     }
@@ -1569,7 +1555,17 @@ export function updateCountdownNodes() {
       if (!CD_KEYS.has(key)) continue;
       const next = key === "days" ? String(parts.days) : pad2(parts[key]);
       if (cell.textContent === next) continue;
-      pending.push({ el: cell, text: next, replay: "is-rolling" });
+      const digits = cell.children;
+      if (!digits?.length) {
+        pending.push({ el: cell, text: next, replay: "is-rolling" });
+      } else if (digits.length !== next.length) {
+        pending.push({ el: cell, html: digitsHtml(next) }); // 10 days became 9
+      } else {
+        [...next].forEach((text, i) => {
+          const el = digits[i];
+          if (el.textContent !== text) pending.push({ el, text, was: el.textContent, replay: "is-rolling" });
+        });
+      }
     }
   }
 
@@ -1589,7 +1585,10 @@ export function updateCountdownNodes() {
 
   // Pass 4: writes only. No read follows, so the browser batches this normally.
   for (const change of pending) {
-    change.el.textContent = change.text;
+    if (change.html) change.el.innerHTML = change.html;
+    else change.el.textContent = change.text;
+    // The old digit is drawn from this attribute while it rolls out of view.
+    if (change.was !== undefined) change.el.dataset.was = change.was;
     if (change.flatten) change.el.classList.add("countdown-flat");
     if (change.replay) change.el.classList.add(change.replay);
   }
@@ -1597,8 +1596,7 @@ export function updateCountdownNodes() {
 
 // Built once and reused. Constructing an Intl formatter resolves the locale
 // every time, and this runs on every countdown tick.
-// Keyed by time mode, because the footer prints the mode right next to the
-// clock and was showing "Time mode: UTC" beside a local-time reading.
+// Keyed by time mode, because the footer names the one it is showing.
 const clockFormats = new Map();
 function clockFormatter(mode) {
   if (!clockFormats.has(mode)) {
@@ -1612,30 +1610,12 @@ function clockFormatter(mode) {
 export function refreshFooterMeta() {
   const pieces = [];
   pieces.push(dataSourceLabel());
-  pieces.push(`Time mode: ${state.dateMode.toUpperCase()}`);
-  pieces.push(`Clock: ${clockFormatter(state.dateMode).format(new Date())}`);
+  const mode = state.dateMode === "utc" ? "utc" : "local";
+  pieces.push(`${mode === "utc" ? "UTC" : "Your time"} ${clockFormatter(mode).format(new Date())}`);
   els.footerMeta.textContent = pieces.join(" • ");
 }
 
-// Launch Library publishes probability for very few launches and currently for
-// none of the 224 upcoming ones, so "Highest launch probability" silently
-// reordered nothing and gave the reader no clue the data was absent. Offer it
-// only when something can actually be sorted by it.
-export function syncSortOptions() {
-  const select = els.sortMode;
-  const option = select?.querySelector?.('option[value="probability"]');
-  if (!option) return;
-  const usable = state.launches.some((l) => typeof l.probability === "number" && l.probability >= 0);
-  option.hidden = !usable;
-  option.disabled = !usable;
-  if (!usable && state.sortMode === "probability") {
-    state.sortMode = "soonest";
-    if (select) select.value = "soonest";
-  }
-}
-
 export function renderAll({ resultsEntrance = "none" } = {}) {
-  syncSortOptions();
   renderHeroMeta();
   renderHero();
   renderOverview();
@@ -1669,7 +1649,7 @@ export function buildPreviousContent(
       ${retry ? `<button class="btn" type="button" data-previous-retry>Try again</button>` : ""}`;
   }
   if (!Array.isArray(launches) || launches.length === 0) {
-    return `${head}<p class="previous-note">No recent launches were returned.</p>`;
+    return `${head}<p class="previous-note">No recent launches.</p>`;
   }
 
   const rows = launches
@@ -1682,7 +1662,7 @@ export function buildPreviousContent(
         outcome === "failure" || outcome === "partial"
           ? `<p class="previous-cause">
                <strong>What went wrong:</strong>
-               ${escapeHtml(launch.failReason || "No official cause has been published.")}
+               ${escapeHtml(launch.failReason || "No cause has been published.")}
              </p>`
           : "";
 
@@ -1740,7 +1720,7 @@ export function buildPreviousDetail(launch, { weather } = {}) {
     outcome === "failure" || outcome === "partial"
       ? `<p class="previous-cause">
            <strong>What went wrong:</strong>
-           ${escapeHtml(launch.failReason || "No official cause has been published.")}
+           ${escapeHtml(launch.failReason || "No cause has been published.")}
          </p>`
       : "";
 
@@ -1777,7 +1757,7 @@ export function buildPreviousDetail(launch, { weather } = {}) {
     </dl>
 
     <p class="details-description">
-      ${escapeHtml(launch.details || "No mission description has been provided yet.")}
+      ${escapeHtml(launch.details || "No description available.")}
     </p>
 
     <section class="weather-block" data-previous-weather aria-live="polite">

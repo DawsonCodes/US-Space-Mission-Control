@@ -1,126 +1,127 @@
-// Lightweight typewriter search-hint for the mission search field. Animates the
-// placeholder (a small blinking caret + rotating example prompts) only while the
-// field is empty AND unfocused. Stops on focus / typing, pauses while the tab is
-// hidden, and falls back to a static placeholder for reduced-motion users. The
-// accessible name stays a static aria-label on the input (set in index.html);
-// the animated placeholder is purely decorative. No dependencies; timers are
-// always cleaned up.
+// The typewriter in the search field. "Search" stays put and the example after it
+// is typed, held and deleted, at an uneven pace so it reads as typing rather than
+// as a ticker. It is drawn over the field instead of inside the placeholder,
+// which is what lets the caret blink smoothly. Decorative only: the field keeps a
+// fixed accessible name and a plain placeholder for everyone else.
 
-// Kept deliberately short so the hint always fits the field at every width
-// (long prompts were being truncated to an unreadable "Search NASA, Dragon, Flo…").
-const PROMPTS = [
-  "Search Starship…",
-  "Search Electron…",
-  "Search NASA…",
-  "Search New Glenn…",
-  "Search Vulcan…",
-  "Search Firefly…"
+import { prefersReducedMotion } from "./motion.js";
+
+// Anything you can search for: rockets, missions, companies, countries and sites.
+// Each one is checked against the schedule before it is typed, so the field never
+// suggests a search that finds nothing.
+export const TERMS = [
+  "Starship", "Artemis", "Falcon Heavy", "New Glenn", "Electron", "Vulcan", "Ariane 6", "Neutron", "Vega", "H3",
+  "Long March", "Soyuz", "Atlas V", "Spectrum", "Nova", "Alpha", "Terran R", "Miura 5", "Gaganyaan", "Starliner",
+  "NASA", "SpaceX", "Blue Origin", "Rocket Lab", "ISRO", "JAXA", "Arianespace", "Firefly", "Isar Aerospace", "ULA",
+  "Japan", "India", "China", "France", "Germany", "South Korea", "Norway", "Brazil",
+  "Cape Canaveral", "Vandenberg", "Kennedy", "Tanegashima", "Guiana Space Centre", "Mahia",
+  "Moon", "Mars", "Venus", "asteroid", "telescope", "space station", "crew", "cargo", "lander", "rover",
+  "GPS", "Galileo", "weather satellite", "radar", "Amazon Leo", "Dragonfly", "Cygnus", "Dream Chaser"
 ];
-const STATIC_PLACEHOLDER = "Search missions…";
 
-const TYPE_MS = 65;
-const ERASE_MS = 35;
-const HOLD_FULL_MS = 1500;
-const HOLD_EMPTY_MS = 450;
-const CARET_MS = 530;
+const PLACEHOLDER = "Search missions…";
+const START_MS = 700;
+const HOLD_MS = 1900;
+const GAP_MS = 380;
 
-function prefersReducedMotion() {
-  return Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+// Uneven on purpose: a beat after a space, quicker in the middle of a word.
+const typeDelay = (char) => (char === " " ? 150 : 58) + Math.random() * 62;
+const eraseDelay = (left) => (left > 4 ? 26 : 42);
+
+export function shuffled(list, random = Math.random) {
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
 }
 
-export function setupSearchHint(input) {
+// `hint` is the overlay, holding a [data-term] and a [data-caret]. `finds(term)`
+// says whether searching for it would show anything.
+export function setupSearchHint(input, hint, { finds = () => true } = {}) {
+  const term = hint?.querySelector?.("[data-term]");
   if (!input) return () => {};
+  input.placeholder = PLACEHOLDER;
+  if (!term || prefersReducedMotion()) return () => {};
 
-  // Reduced-motion: a calm static placeholder, no animation at all.
-  if (prefersReducedMotion()) {
-    input.placeholder = STATIC_PLACEHOLDER;
-    return () => {};
-  }
-
-  let promptIdx = 0;
-  let charIdx = 0;
+  let queue = [];
+  let word = "";
+  let length = 0;
   let erasing = false;
-  let caretOn = true;
-  let typeTimer = null;
-  let caretTimer = null;
+  let timer = null;
 
   const canRun = () =>
-    input.value === "" &&
-    document.activeElement !== input &&
-    (typeof document.visibilityState !== "string" || document.visibilityState !== "hidden");
+    input.value === "" && document.activeElement !== input && document.visibilityState !== "hidden";
 
-  const paint = () => {
-    const text = PROMPTS[promptIdx].slice(0, charIdx);
-    input.placeholder = `${text}${caretOn ? "|" : " "}`;
-  };
-
-  const clearTimers = () => {
-    if (typeTimer) { clearTimeout(typeTimer); typeTimer = null; }
-    if (caretTimer) { clearInterval(caretTimer); caretTimer = null; }
-  };
-
-  const step = () => {
-    if (!canRun()) { stop(); return; }
-    const full = PROMPTS[promptIdx];
-    let delay;
-    if (!erasing) {
-      if (charIdx < full.length) {
-        charIdx += 1;
-        delay = TYPE_MS;
-      } else {
-        erasing = true;
-        delay = HOLD_FULL_MS;
-      }
-    } else if (charIdx > 0) {
-      charIdx -= 1;
-      delay = ERASE_MS;
-    } else {
-      erasing = false;
-      promptIdx = (promptIdx + 1) % PROMPTS.length;
-      delay = HOLD_EMPTY_MS;
+  // Every term once in a random order before any comes round again.
+  function nextWord() {
+    for (let tries = 0; tries < TERMS.length; tries += 1) {
+      if (!queue.length) queue = shuffled(TERMS);
+      const candidate = queue.pop();
+      if (candidate !== word && finds(candidate)) return candidate;
     }
-    paint();
-    typeTimer = window.setTimeout(step, delay);
-  };
+    return "";
+  }
+
+  function paint(typing) {
+    term.textContent = word.slice(0, length);
+    // A caret holds still while typing and blinks while it waits.
+    hint.classList.toggle("is-typing", typing);
+  }
+
+  function step() {
+    timer = null;
+    if (!canRun()) return stop();
+    let delay;
+    if (erasing && length > 0) {
+      length -= 1;
+      delay = length ? eraseDelay(length) : GAP_MS;
+    } else if (!erasing && word && length < word.length) {
+      length += 1;
+      delay = length === word.length ? HOLD_MS : typeDelay(word[length]);
+      erasing = length === word.length;
+    } else {
+      word = nextWord();
+      length = 0;
+      erasing = false;
+      if (!word) return stop();
+      delay = typeDelay("");
+    }
+    paint(delay < GAP_MS);
+    timer = window.setTimeout(step, delay);
+  }
 
   function start() {
-    if (typeTimer || caretTimer) return; // already running
-    if (!canRun()) { input.placeholder = STATIC_PLACEHOLDER; return; }
-    caretTimer = window.setInterval(() => {
-      caretOn = !caretOn;
-      if (canRun()) paint();
-    }, CARET_MS);
-    paint();
-    typeTimer = window.setTimeout(step, HOLD_EMPTY_MS);
+    if (timer || !canRun()) return;
+    word = "";
+    length = 0;
+    erasing = false;
+    input.placeholder = "";
+    hint.hidden = false;
+    paint(false);
+    timer = window.setTimeout(step, START_MS);
   }
 
   function stop() {
-    clearTimers();
-    // Keep a clean static placeholder so the field never looks unfinished.
-    input.placeholder = STATIC_PLACEHOLDER;
+    if (timer) window.clearTimeout(timer);
+    timer = null;
+    hint.hidden = true;
+    input.placeholder = PLACEHOLDER;
   }
 
-  const onFocus = () => stop();
-  const onBlur = () => { if (input.value === "") start(); };
-  const onInput = () => { if (input.value === "") start(); else stop(); };
-  const onVisibility = () => {
-    if (document.visibilityState === "hidden") clearTimers();
-    else if (input.value === "" && document.activeElement !== input) start();
-  };
+  const sync = () => (canRun() ? start() : stop());
+  input.addEventListener("focus", stop);
+  input.addEventListener("blur", sync);
+  input.addEventListener("input", sync);
+  document.addEventListener("visibilitychange", sync);
+  sync();
 
-  input.addEventListener("focus", onFocus);
-  input.addEventListener("blur", onBlur);
-  input.addEventListener("input", onInput);
-  document.addEventListener("visibilitychange", onVisibility);
-
-  start();
-
-  // Returned disposer (used by tests) tears everything down.
   return () => {
-    clearTimers();
-    input.removeEventListener("focus", onFocus);
-    input.removeEventListener("blur", onBlur);
-    input.removeEventListener("input", onInput);
-    document.removeEventListener("visibilitychange", onVisibility);
+    stop();
+    input.removeEventListener("focus", stop);
+    input.removeEventListener("blur", sync);
+    input.removeEventListener("input", sync);
+    document.removeEventListener("visibilitychange", sync);
   };
 }

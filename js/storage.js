@@ -16,11 +16,17 @@ import { state } from "./state.js";
 // out to mean nothing.
 const ORG_KEY = /^[a-z0-9-]{1,40}$/;
 const GROUP_VALUES = new Set(["provider", "country"]);
-const FLIGHT_VALUES = new Set(["all", "orbital", "suborbital"]);
 const DATE_MODE_VALUES = new Set(["local", "utc", "site"]);
-const DATE_RANGE_VALUES = new Set(["all", "24h", "7d", "30d", "year"]);
-const LAUNCH_SITE_VALUES = new Set(["all", "cape-canaveral", "kennedy", "vandenberg", "wallops", "rocketlab-lc1", "other"]);
-const ORBIT_VALUES = new Set(["all", "leo", "sso", "gto", "geo", "meo", "polar", "lunar", "interplanetary", "suborbital", "unknown"]);
+const DATE_RANGE_VALUES = new Set([
+  "all", "24h", "7d", "30d", "90d", "year", "year1", "year2", "later", "timed", "undated"
+]);
+const ORBIT_VALUES = new Set([
+  "all", "orbital", "leo", "sso", "gto", "geo", "meo", "polar", "lunar", "interplanetary", "suborbital", "other", "unknown"
+]);
+const STATUS_VALUES = new Set(["all", "go", "tbc", "tbd", "hold", "inflight"]);
+const SORT_VALUES = new Set(["soonest", "latest", "name", "provider", "probability", "updated"]);
+// Rockets, sites and mission types depend on the launches, like providers do.
+const MENU_KEY = /^[a-z0-9-]{1,60}$/;
 
 // One-time migration from the old spacex-mission-control-* keys to the renamed
 // us-space-mission-control-* keys. Runs before load; only copies forward when
@@ -64,15 +70,18 @@ export function loadPreferences() {
     if (!parsed || typeof parsed !== "object") return;
 
     if (DATE_MODE_VALUES.has(parsed.dateMode)) state.dateMode = parsed.dateMode;
-    state.missionType = typeof parsed.missionType === "string" ? parsed.missionType : state.missionType;
-    state.sortMode = typeof parsed.sortMode === "string" ? parsed.sortMode : state.sortMode;
+    for (const key of ["missionType", "rocket", "launchSite"]) {
+      if (typeof parsed[key] === "string" && MENU_KEY.test(parsed[key])) state[key] = parsed[key];
+    }
+    if (SORT_VALUES.has(parsed.sortMode)) state.sortMode = parsed.sortMode;
     state.keyword = typeof parsed.keyword === "string" ? parsed.keyword : state.keyword;
     if (ORG_KEY.test(parsed.activeOrg || "")) state.activeOrg = parsed.activeOrg;
     if (GROUP_VALUES.has(parsed.groupBy)) state.groupBy = parsed.groupBy;
-    if (FLIGHT_VALUES.has(parsed.flightType)) state.flightType = parsed.flightType;
     if (DATE_RANGE_VALUES.has(parsed.dateRange)) state.dateRange = parsed.dateRange;
-    if (LAUNCH_SITE_VALUES.has(parsed.launchSite)) state.launchSite = parsed.launchSite;
     if (ORBIT_VALUES.has(parsed.orbit)) state.orbit = parsed.orbit;
+    // Orbital and suborbital had a menu of their own before v4.0.0.
+    if (state.orbit === "all" && ["orbital", "suborbital"].includes(parsed.flightType)) state.orbit = parsed.flightType;
+    if (STATUS_VALUES.has(parsed.status)) state.status = parsed.status;
     if (typeof parsed.insightsOpen === "boolean") state.insightsOpen = parsed.insightsOpen;
   } catch {
     // ignore bad local storage
@@ -87,10 +96,11 @@ export function savePreferences() {
     keyword: state.keyword,
     activeOrg: state.activeOrg,
     groupBy: state.groupBy,
-    flightType: state.flightType,
+    rocket: state.rocket,
     dateRange: state.dateRange,
     launchSite: state.launchSite,
     orbit: state.orbit,
+    status: state.status,
     insightsOpen: state.insightsOpen
   };
 

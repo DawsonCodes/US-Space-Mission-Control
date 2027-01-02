@@ -274,8 +274,8 @@ check("the footer clock follows the time mode printed beside it", () => {
 });
 
 check("a dead sort option is not offered", () => {
-  const src = readFileSync("js/render.js", "utf8");
-  assert.match(src, /syncSortOptions/, "the probability sort is offered whether or not it can sort");
+  const src = readFileSync("js/filter-options.js", "utf8");
+  assert.match(src, /usable \? SORTS : SORTS\.filter\(\(s\) => s\.value !== "probability"\)/, "the probability sort is offered whether or not it can sort");
 });
 
 check("nothing documents an API fallback that no longer exists", () => {

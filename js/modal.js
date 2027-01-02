@@ -4,6 +4,7 @@
 // Pure DOM utility: imports nothing app-specific beyond the focus helper.
 
 import { focusKey } from "./focus.js";
+import { replay } from "./motion.js";
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]),' +
@@ -54,6 +55,7 @@ export function openOverlay(root, { onClose, returnFocusTo } = {}) {
   const backdrop = root.querySelector("[data-overlay-backdrop]");
 
   root.classList.add("is-open");
+  replay(root, "is-opening", 900); // ANIM-33
   root.setAttribute("aria-hidden", "false");
   document.body.classList.add("overlay-open");
 
@@ -74,10 +76,11 @@ export function openOverlay(root, { onClose, returnFocusTo } = {}) {
 
   active = { root, panel, backdrop, onClose, opener, onKey, onBackdrop };
 
-  // Defer focus until the element is visible/transitioned in.
+  // The panel is still travelling in, and scrolling to what has focus would drag
+  // the page along with it.
   requestAnimationFrame(() => {
     const nodes = focusableNodes(panel);
-    (nodes[0] || panel).focus();
+    (nodes[0] || panel).focus({ preventScroll: true });
   });
 }
 

@@ -44,6 +44,15 @@ jobs:
       - name: Launch history (one file per year, nothing lost)
         run: node tests/history.test.mjs
 
+      - name: Filter menus (options, counts, remembered choices)
+        run: node tests/filter-menus.test.mjs
+
+      - name: Motion helpers (works with and without movement)
+        run: node tests/motion.test.mjs
+
+      - name: About this data panel
+        run: node tests/about.test.mjs
+
       - name: Calendar (.ics) tests
         run: node tests/calendar.test.mjs
 

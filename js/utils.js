@@ -138,7 +138,7 @@ export function getCountdownText(dateString) {
   if (Number.isNaN(target.getTime())) return "Unknown";
 
   let diff = target.getTime() - Date.now();
-  if (diff <= 0) return "Live / passed";
+  if (diff <= 0) return "Launch time passed";
 
   const dayMs = 1000 * 60 * 60 * 24;
   const hourMs = 1000 * 60 * 60;

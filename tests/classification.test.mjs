@@ -25,11 +25,11 @@ const cases = [
   ["NASA science", { name: "Falcon Heavy | NASA Planetary Probe", missionType: "Planetary Science", agencies: [NASA], rocket: "Falcon Heavy", orbitName: "Heliocentric" }, "science", "orbital"],
   ["NASA cargo (not science)", { name: "Falcon 9 | NASA CRS Cargo Dragon", missionType: "Resupply", agencies: [NASA], rocket: "Falcon 9", orbitName: "Low Earth Orbit" }, "cargo", "orbital"],
   ["Starship test flight", { name: "Starship | Integrated Flight Test", missionType: "Test Flight", rocket: "Starship", orbitName: "" }, "test-flight", "orbital"],
-  ["New Glenn (orbital)", { name: "New Glenn | Comsat", missionType: "Communications", rocket: "New Glenn", providerName: "Blue Origin", providerId: 141, orbitName: "Low Earth Orbit" }, "commercial", "orbital"],
-  ["New Shepard (suborbital)", { name: "New Shepard | NS-30", missionType: "Tourism", rocket: "New Shepard", providerName: "Blue Origin", providerId: 141, orbitName: "Suborbital", orbitAbbrev: "Sub" }, "commercial", "suborbital"],
+  ["New Glenn (orbital)", { name: "New Glenn | Comsat", missionType: "Communications", rocket: "New Glenn", providerName: "Blue Origin", providerId: 141, orbitName: "Low Earth Orbit" }, "communications", "orbital"],
+  ["New Shepard (suborbital)", { name: "New Shepard | NS-30", missionType: "Tourism", rocket: "New Shepard", providerName: "Blue Origin", providerId: 141, orbitName: "Suborbital", orbitAbbrev: "Sub" }, "tourism", "suborbital"],
   ["Electron (orbital)", { name: "Electron | Smallsat Rideshare", missionType: "Dedicated Rideshare", rocket: "Electron", providerName: "Rocket Lab", providerId: 147, orbitName: "Sun-Synchronous Orbit" }, "rideshare", "orbital"],
   ["Electron fallback (no orbit data => orbital)", { name: "Electron | Mystery Payload", missionType: "", rocket: "Electron", providerName: "Rocket Lab", providerId: 147, orbitName: "" }, "other", "orbital"],
-  ["Vulcan (ULA, orbital)", { name: "Vulcan VC4 | Comsat", missionType: "Communications", rocket: "Vulcan VC4", providerName: "United Launch Alliance", providerId: 124, orbitName: "Geostationary Transfer Orbit" }, "commercial", "orbital"],
+  ["Vulcan (ULA, orbital)", { name: "Vulcan VC4 | Comsat", missionType: "Communications", rocket: "Vulcan VC4", providerName: "United Launch Alliance", providerId: 124, orbitName: "Geostationary Transfer Orbit" }, "communications", "orbital"],
   ["Atlas V national security", { name: "Atlas V 551 | NROL", missionType: "Government/Top Secret", rocket: "Atlas V 551", providerName: "United Launch Alliance", providerId: 124, orbitName: "" }, "national-security", "orbital"],
   ["Alpha (Firefly, orbital)", { name: "Alpha | Smallsat", missionType: "Commercial", rocket: "Alpha", providerName: "Firefly Aerospace", providerId: 265, orbitName: "Low Earth Orbit" }, "commercial", "orbital"]
 ];
@@ -149,7 +149,7 @@ try {
   assert.equal(launchSiteCategory({ location: "Vandenberg SFB, CA, USA" }), "vandenberg");
   assert.equal(launchSiteCategory({ location: "Wallops Island, Virginia, USA" }), "wallops");
   assert.equal(launchSiteCategory({ location: "Mahia Peninsula, New Zealand" }), "rocketlab-lc1");
-  assert.equal(launchSiteCategory({ location: "Baikonur Cosmodrome" }), "other");
+  assert.equal(launchSiteCategory({ location: "Baikonur Cosmodrome" }), "loc-baikonur-cosmodrome");
   assert.equal(launchSiteCategory({ padName: "", location: "" }), "other");
   console.log("ok  - launch-site categorization");
 } catch (err) {

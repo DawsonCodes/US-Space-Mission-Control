@@ -21,6 +21,8 @@
 //   * Skippable (click / key) and self-cleaning via a finish() that is safe to
 //     call repeatedly, plus a failsafe timer.
 
+import { prefersReducedMotion } from "./motion.js";
+
 const BOOT_FLAG = "us-space-mission-control-booted"; // sessionStorage: once per tab
 
 const TITLE_IN_MS = 420;       // title fade/rise
@@ -67,14 +69,6 @@ function announceRevealed() {
     } catch {
       /* a listener must never break the boot sequence */
     }
-  }
-}
-
-function prefersReducedMotion() {
-  try {
-    return Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-  } catch {
-    return false;
   }
 }
 

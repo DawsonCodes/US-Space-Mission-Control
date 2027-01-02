@@ -1,95 +1,87 @@
-# Animation catalog
+# Animations
 
-Every animation in Space Mission Control is numbered `ANIM-nn`, tagged in
-the source with the same id, and listed here.
+Every animation has a number. The same number is in a comment beside the code
+that runs it, so searching for `ANIM-10` finds both.
 
-**Ground rules for all of them**
+## Rules
 
-- Only `transform` and `opacity` animate (compositor-friendly, no layout thrash).
-- Timings come from the motion tokens in `styles/base.css`
-  (`--motion-fast` 140ms · `--motion-normal` 220ms · `--motion-slow` 360ms ·
-  `--motion-emphasis` 520ms) with the shared easings
-  (`--ease-standard`, `--ease-out`, `--ease-spring`).
-- Staggers are **capped** so a long list never feels slow.
-- Everything is neutralised by the global `prefers-reduced-motion: reduce` rule,
-  and decorative layers (sheens, spinners, overlays) are removed outright.
-- Nothing blocks clicks, keyboard input, or screen-reader output.
+- Movement uses `transform` and `opacity`. The exceptions are panels that open and
+  close, which animate their height.
+- Durations and easings come from the tokens in `styles/base.css`:
+  `--motion-fast` 140ms, `--motion-normal` 220ms, `--motion-slow` 360ms and
+  `--motion-emphasis` 520ms.
+- Delays between items in a list are capped, so a long list is not slower than a
+  short one.
+- Nothing waits for an animation. Buttons and keys work while things are moving.
+- `prefers-reduced-motion` turns all of it off. State still changes, at once.
 
-| # | Name | Where | Trigger | Duration / easing | Reduced motion |
-|---|------|-------|---------|-------------------|----------------|
-| **ANIM-01** | Boot: shimmer → Loading → Loaded → hand-off | `js/boot.js`, `.boot` | First load in a tab | 420ms in · ≥3s shimmer+loading · 700ms Loaded · 620ms FLIP | Skipped entirely |
-| **ANIM-02** | Section reveal stagger | `.is-booted .shell > *` | After the boot hand-off | `--motion-slow`, 70ms steps (capped 280ms) | No animation |
-| **ANIM-03** | Launch-card entrance | `.motion-card-enter` | Fresh load & newly paginated cards | `--motion-normal`, `--stagger-step` (capped at 8) | No animation |
-| **ANIM-04** | Card hover lift | `.launch-card:hover` | Pointer hover | `--motion-fast` | Instant state change |
-| **ANIM-05** | Card media zoom | `.launch-card-media img` | Pointer hover | `--motion-slow` scale to 1.045 | No zoom |
-| **ANIM-06** | Card press | `.launch-card:active` | Press / tap | `--motion-fast` | Instant |
-| **ANIM-07** | Featured-mission transition | `.motion-spotlight-enter` | Spotlight mission changes | `--motion-slow` rise | No animation |
-| **ANIM-08** | Legacy countdown pulse | `.details-countdown strong.is-ticking` | Plain-text countdown changes (passed/unknown launches) | `--motion-normal`, spring | No pulse |
-| **ANIM-09** | Final-hour countdown glow | `.countdown-ring.is-final-hour` | < 1h to launch | 2.6s gentle loop | No glow |
-| **ANIM-10** | Org pill active indicator | `.org-tab.is-active::after` | Organization selected | `--motion-normal` | Static indicator |
-| **ANIM-11** | Overview tile hover bloom | `.overview-tile.is-org::after` | Pointer hover | `--motion-normal` | Layer removed |
-| **ANIM-12** | Count roll-up + bump | `js/render.js`, `.is-bumped` | Tile counts change | 320ms roll + `--motion-normal` bump | Final value set instantly |
-| **ANIM-13** | Insights chip cascade | `.insights-body.is-revealing` | Section **opened** (not re-render) | `--motion-normal`, 30ms steps (capped 150ms) | No animation |
-| **ANIM-14** | Button sheen sweep | `.btn::after` and friends | Pointer hover | `--motion-emphasis` | Layer removed |
-| **ANIM-15** | Button press | `.btn:active` | Press / tap | `--motion-fast` | Instant |
-| **ANIM-16** | Save confetti | `.confetti-bit`, `js/main.js` | Mission saved | 640ms burst, 10 particles | Skipped entirely |
-| **ANIM-17** | Saved-card collapse | `.saved-card.is-removing` | Removed from the drawer | `--motion-normal` | Removed immediately |
-| **ANIM-18** | Notification lifecycle | `.status`, `js/status-timer.js` | A notification is shown | 4 to 10s by length, held while hovered or focused | Timer kept, motion dropped |
-| **ANIM-19** | Random-mission flash | `.launch-card.is-flash` | Random mission picked | `--motion-emphasis` ×2 | No flash |
-| **ANIM-20** | Modal open | `.modal-panel`, backdrop | Details / About / Legend / Colors | 280ms scale + fade | Instant |
-| **ANIM-21** | Drawer slide | `.drawer-panel` | Saved drawer opened | 280ms | Instant |
-| **ANIM-22** | Skeleton shimmer | `.placeholder-*` | Uncached load | 1.6s loop | Static blocks |
-| **ANIM-24** | Starfield + shooting stars | `js/starfield.js` | Always (background) | Per-frame drift; streaks ~rare | Twinkle frozen, no streaks |
-| **ANIM-25** | Typewriter search hint | `js/search-hint.js` | Search empty + unfocused | 65ms/char, 530ms caret | Static placeholder |
-| **ANIM-26** | Select arrow rotate | `.select-wrap.is-open::after` | Dropdown open | 200ms | Instant |
-| **ANIM-27** | Active-filter summary | `.active-filters` | A filter becomes active | `--motion-fast` rise | Instant |
-| **ANIM-28** | Results fade | `.motion-fade-in` | Filter/organization change | `--motion-normal` | Instant |
-| **ANIM-29** | Segmented countdown roll | `.cd-value.is-rolling` | Each changed D/H/M/S digit — hero, cards, details modal and saved drawer | `--motion-fast` roll-up | Digits update, no roll |
-| **ANIM-30** | Refresh-window pulse | `.refresh-window[data-state="checking"] .refresh-window-dot` | An automatic data check is in flight | 1.4s opacity loop | No pulse, dot stays solid |
-| **ANIM-31** | Debug toggle busy | `.debug-toggle.is-busy` | Debug data pressed, mirror not yet answered | 1.1s opacity loop | No pulse, label still changes |
-| **ANIM-32** | Notification entrance | `.status` | A notification appears or leaves | 180ms rise and fade in, 140ms fade out | Appears and leaves instantly |
+Movement between two renders, such as a card sliding to a new place in the list,
+is in `js/motion.js`. Everything else is in `styles/components.css`.
 
-## Notes on the two most involved ones
+## Catalog
 
-### ANIM-01 — startup sequence
+| # | What moves | When |
+|---|---|---|
+| ANIM-01 | Startup screen: a light crosses the title, then the title moves to its place in the header | First load in a tab |
+| ANIM-02 | Sections of the page rise in, one after another | The startup screen ends |
+| ANIM-03 | Launch cards rise in, and cards further down wait until they are scrolled to | First load, Load more, Show all |
+| ANIM-04 | Card lifts | Hover |
+| ANIM-05 | Card photo zooms slightly | Hover |
+| ANIM-06 | Card settles | Press |
+| ANIM-07 | Featured mission content steps in, and the frame stays still | The featured mission changes |
+| ANIM-08 | Countdown written as text beats once | It changes |
+| ANIM-09 | Countdown frame glows | Less than an hour to launch |
+| ANIM-10 | Tab highlight slides from the old tab to the new one | A tab is chosen |
+| ANIM-11 | Overview tile lifts with a light wash of its color | Hover |
+| ANIM-12 | Numbers count to their new value, and bars grow or shrink to their new length | The view changes, or About this data opens |
+| ANIM-13 | Insight figures follow one another in | Mission insights opens |
+| ANIM-14 | A band of light crosses the button | Hover |
+| ANIM-15 | Button settles | Press |
+| ANIM-16 | Star pops, a ring opens around it and confetti flies out | A mission is saved |
+| ANIM-17 | Saved card slides out, then the rest close the gap | A saved mission is removed |
+| ANIM-18 | Notification timer, which pauses while the notification is hovered or focused | A notification is showing |
+| ANIM-19 | Card flashes twice | Random mission picks it |
+| ANIM-20 | Dialog scales and fades in, and leaves faster | A dialog opens or closes |
+| ANIM-21 | Drawer slides in from the edge and back out | The saved drawer opens or closes |
+| ANIM-22 | Placeholder blocks shimmer | The first load has nothing saved to show |
+| ANIM-24 | Star background with an occasional shooting star | Always |
+| ANIM-25 | Search suggestions type and delete themselves | The search box is empty and not in use |
+| ANIM-26 | Filter menu opens from its button, or up from the bottom on a phone | A menu opens or closes |
+| ANIM-27 | New value slides up into its filter button | A filter changes |
+| ANIM-28 | Cards still in the list slide to their new place, and new ones fade in | A filter, tab or sort changes |
+| ANIM-29 | Countdown digits roll, and only the digits that changed | Every second |
+| ANIM-30 | Dot beside the update time pulses | A check is running |
+| ANIM-31 | Debug data button pulses | Debug data is loading |
+| ANIM-32 | Notification rises in and fades out | A notification appears or leaves |
+| ANIM-33 | Dialog content follows the dialog in, a step behind | A dialog opens |
+| ANIM-34 | Highlight slides between Providers and Countries | The switch is used |
+| ANIM-35 | Color choices unfold under a provider | A provider is opened in Provider colors |
+| ANIM-36 | Filter count pops | The count changes |
+| ANIM-37 | Photo fades in | It finishes loading |
+| ANIM-38 | View steps forward into a launch, and back out to the list | Previous launches |
 
-1. A full-screen charcoal overlay presents the product title.
-2. A bright band sweeps across the glyphs (`background-clip: text` on a **tiled**
-   moving gradient). The gradient tiles deliberately: with `no-repeat` the parts
-   of the text outside the gradient box get no paint and vanish, which is exactly
-   the "text disappears" bug this replaced. The letters stay readable in a dimmed
-   tone and only the highlight moves.
-3. A **Loading** row (spinner + label) fades in beneath the title.
-4. The overlay holds until **both** ≥3s has elapsed **and** the app has called
-   `signalBootReady()` (fired on first paint, and on load failure so a dead API
-   can't trap anyone). A 9s cap bounds the wait.
-5. The row confirms with a check and **Loaded**, holds ~700ms, then fades.
-6. The title **FLIPs** home: the hero's computed
-   font-size/width/alignment are copied onto the boot title first, so the glyph
-   geometry matches and it lands pixel-accurately by pure translation — no
-   width-ratio scaling, which distorted when the two wrapped differently.
-7. `.is-booted` triggers the section reveal (ANIM-02).
+ANIM-23 is no longer used.
 
-The overlay draws no background slab of its own — only a soft vignette — so the
-page's real gradient and the live starfield show straight through.
+## Startup screen
 
-A small **gate script in `<head>`** applies the pre-boot state synchronously,
-before the body paints. Without it the dashboard rendered for a frame and the
-overlay visibly "popped" over it. The gate mirrors the same skip rules, and
-carries its own failsafe release so a module that never loads can't leave the
-page blank.
+1. A script in the `<head>` hides the page before the first paint, so the page does
+   not flash before the startup screen.
+2. The title appears and a light crosses it while the data loads. The letters are
+   always painted, and only the highlight moves.
+3. The screen stays for at least three seconds and until the data is ready. It
+   never waits longer than nine seconds.
+4. The title moves to its place in the header and the page comes in behind it.
 
-It is skipped for reduced motion, for `?mission=` deep links, and after the
-first play in a tab (`sessionStorage`). It is click/key skippable, has a hard
-failsafe timer, and the "hidden while booting" state is added by JS only — so
-no-JS visitors and the test harness always see the dashboard.
+It plays once per tab. It is skipped for reduced motion and for shared mission
+links, and a click or a key press ends it.
 
-### ANIM-29 — segmented countdown
+## Countdown
 
-Used by the featured mission, every launch card, the details modal and the saved
-drawer (cards and the drawer get a `.is-compact` variant). Renders days / hours /
-minutes / seconds as separate cells.
-Each tick only rewrites and rolls the cells whose value actually changed, so the
-seconds animate every second while the days sit still. The visible digits are
-`aria-hidden`; an `.sr-only` text copy carries the value **without** an
-`aria-live` region, so screen readers are never spammed once per second.
+Each digit is its own cell. A tick rewrites only the digits that changed, and all of
+them share one layout pass, so a page with every launch open still keeps time.
+Screen readers get a single text copy that is not announced every second.
+
+## Long lists
+
+Only cards on or near the screen are animated when the list changes. With 495
+launches showing, that is about a dozen cards.

@@ -24,7 +24,10 @@ import {
   clearLaunchCache,
   cacheAgeLabel
 } from "./storage.js";
-import { applyFilters, withoutFlown } from "./filters.js";
+import { applyFilters, dropDeadFilters, matchesKeyword, resetFilterState, withoutFlown } from "./filters.js";
+import { menuFor } from "./filter-options.js";
+import { setupMenus } from "./menu.js";
+import { prefersReducedMotion, replay, rollNumber, slideToggle } from "./motion.js";
 import {
   loadLaunches as loadLaunchData,
   fetchPreviousLaunches,
@@ -55,7 +58,6 @@ import {
   releaseStatusCountdown,
   setupStatusBanner,
   updateInputsFromState,
-  updateResetState,
   syncSearchClear,
   syncGridFavorite,
   setLoadingState,
@@ -67,7 +69,9 @@ import {
   renderDrawer,
   renderSavedCount,
   buildDetailsContent,
+  aboutStatusHtml,
   buildAboutContent,
+  dataSourceLabel,
   buildPreviousContent,
   buildPreviousDetail,
   buildWeatherHtml,
@@ -142,21 +146,12 @@ function syncModalFavorite(id) {
   btn.innerHTML = favoriteButtonInner(fav);
 }
 
-// Shared reduced-motion probe for the JS-driven animation hooks.
-function prefersReducedMotionUI() {
-  try {
-    return Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-  } catch {
-    return false;
-  }
-}
-
-// ANIM-16 — confetti burst from the star on every button bound to this mission.
-// The button itself no longer jumps; the celebration is the particles.
-const CONFETTI_BITS = 10;
+// ANIM-16. The star pops, a ring opens around it and confetti flies out. The
+// button itself stays still.
+const CONFETTI_BITS = 14;
 
 function burstConfetti(id) {
-  if (prefersReducedMotionUI()) return;
+  if (prefersReducedMotion()) return;
   try {
     document.querySelectorAll(`[data-favorite-id=${JSON.stringify(id)}]`).forEach((btn) => {
       const star = btn.querySelector?.(".fav-star");
@@ -164,15 +159,20 @@ function burstConfetti(id) {
 
       // The button clips its hover sheen, so open it up for the burst only.
       btn.classList?.add("is-bursting");
+      const ring = document.createElement("i");
+      ring.className = "confetti-ring";
+      star.appendChild(ring);
 
       for (let i = 0; i < CONFETTI_BITS; i += 1) {
         const bit = document.createElement("i");
         bit.className = "confetti-bit";
         // Even spread with a little jitter so it never looks mechanical.
         const angle = (i / CONFETTI_BITS) * Math.PI * 2 + Math.random() * 0.5;
-        const distance = 16 + Math.random() * 14;
+        const distance = 18 + Math.random() * 20;
         bit.style.setProperty("--dx", `${Math.cos(angle) * distance}px`);
         bit.style.setProperty("--dy", `${Math.sin(angle) * distance}px`);
+        // Thrown up and out, then pulled down a little before it goes.
+        bit.style.setProperty("--fall", `${Math.sin(angle) * distance + 12}px`);
         bit.style.setProperty("--spin", `${Math.round(Math.random() * 240 - 120)}deg`);
         bit.style.setProperty("--delay", `${Math.round(Math.random() * 60)}ms`);
         bit.dataset.tone = String(i % 4); // gold / green / white / gold-dim
@@ -181,8 +181,8 @@ function burstConfetti(id) {
 
       window.setTimeout(() => {
         btn.classList?.remove("is-bursting");
-        star.querySelectorAll?.(".confetti-bit").forEach((b) => b.remove());
-      }, 760);
+        star.querySelectorAll?.(".confetti-bit, .confetti-ring").forEach((b) => b.remove());
+      }, 900);
     });
   } catch {
     /* decorative only — never break saving */
@@ -255,12 +255,12 @@ function clearFavorites() {
 function renderLoadError() {
   els.results.innerHTML = `
     <div class="empty-state">
-      <strong>Couldn't load live launches</strong>
-      <span>The launch data didn't load. It will retry automatically.</span>
+      <strong>Launch data didn't load</strong>
+      <span>It will retry automatically.</span>
       <button class="btn btn-primary" data-retry type="button">Retry</button>
     </div>
   `;
-  els.resultsMeta.textContent = "Live data unavailable.";
+  els.resultsMeta.textContent = "No launches loaded.";
   els.btnLoadMore.hidden = true;
   els.btnShowAll.hidden = true;
 }
@@ -332,6 +332,7 @@ function renderManifest(launches, truncated, source, dataTime, { preservePaginat
   // A remembered provider nobody has heard of any more would filter out everything.
   state.launches.forEach(providerOf);
   if (!orgName(state.activeOrg)) state.activeOrg = ORG.ALL;
+  dropDeadFilters();
   state.truncated = Boolean(truncated);
   state.usingDemo = source === "demo";
   state.dataSource = source;
@@ -429,6 +430,7 @@ function minutesLabel(ms) {
 // The rolling window, in words. This replaced the Refresh button: there is
 // nothing to press, so the UI's job is to show where the cycle stands.
 function setRefreshWindow({ checking = false } = {}) {
+  syncAboutStatus();
   const el = els.refreshWindowText;
   if (!el) return;
 
@@ -614,8 +616,8 @@ async function refreshData({ background = false, auto = false, attempt = 0, allo
       }
       setStatus(
         error?.rateLimited
-          ? `Showing cached launch data from ${cacheAgeLabel(cache.ageMs)}. ${rateLimitMessage(error)}`
-          : `Showing cached launch data from ${cacheAgeLabel(cache.ageMs)} because the live refresh failed.`,
+          ? `Showing saved launch data from ${cacheAgeLabel(cache.ageMs)}. ${rateLimitMessage(error)}`
+          : `Showing saved launch data from ${cacheAgeLabel(cache.ageMs)} because the update failed.`,
         "warning"
       );
     } else if (error?.rateLimited) {
@@ -625,14 +627,14 @@ async function refreshData({ background = false, auto = false, attempt = 0, allo
       signalBootReady();
     } else if (!background && attempt === 0) {
       // No usable cache on first load: retry exactly once after a short delay.
-      setStatus("Launch data didn't load. Retrying shortly…", "loading");
+      setStatus("Launch data didn't load. Retrying…", "loading");
       window.setTimeout(() => {
         if (!state.usingDemo && state.launches.length === 0) {
           refreshData({ background: false, attempt: 1 });
         }
       }, STARTUP_RETRY_DELAY_MS);
     } else {
-      setStatus("Couldn't load launch data. It will try again automatically.", "error");
+      setStatus("Launch data didn't load. It will retry automatically.", "error");
       if (state.launches.length === 0) renderLoadError();
       signalBootReady();
     }
@@ -666,9 +668,9 @@ function toggleDebugData() {
   if (state.usingDemo) {
     if (realManifest) {
       renderManifest(realManifest.launches, realManifest.truncated, realManifest.source, realManifest.dataTime, {
-        entrance: "fade"
+        entrance: "move"
       });
-      setStatus("Debug data off. Showing real launch data again.", "debug");
+      setStatus("Debug data off.", "debug");
     } else {
       // Nothing was loaded before debug was switched on, so there is nothing to
       // restore; go through the normal path, which prefers the saved data.
@@ -734,13 +736,13 @@ async function useDebugData() {
     const result = await fetchDevLaunches({});
     renderManifest(result.launches, result.truncated, "demo", result.generatedAt, { entrance: "stagger" });
     setStatus(
-      `Debug data: ${result.launches.length} launches from the development mirror. That dataset can be out of date.`,
+      `Debug data: ${result.launches.length} launches from the development mirror. It can be out of date.`,
       "debug"
     );
   } catch {
     renderManifest(getDemoLaunches(), false, "demo", Date.now(), { entrance: "stagger" });
     setStatus(
-      `Debug data: the development mirror is unreachable, so ${state.launches.length} bundled sample missions are shown.`,
+      `Debug data: ${state.launches.length} sample missions. The development mirror is unreachable.`,
       "debug"
     );
   } finally {
@@ -765,9 +767,8 @@ function setActiveOrg(org) {
   applyFilters();
   renderOverview();
   renderOrgControls();
-  renderResults({ entrance: "fade" });
+  renderResults({ entrance: "move" });
   updateHeroSpotlight();
-  updateResetState();
   savePreferences();
 }
 
@@ -789,25 +790,35 @@ function toggleOrg(org) {
 function onFilterChange() {
   state.visibleCount = DEFAULT_VISIBLE; // reset reveal whenever the result set changes
   applyFilters();
-  renderResults({ entrance: "fade" }); // quick container fade, no per-card replay
+  renderResults({ entrance: "move" });
   renderOverview();
   renderOrgControls();
   updateHeroSpotlight();
-  updateResetState(); // don't rewrite inputs (keeps the search caret in place)
+  // The search box is left alone, which keeps its caret where it is.
+}
+
+// One choice from one of the menus.
+function setFilter(key, value) {
+  if (state[key] === value) return;
+  state[key] = value;
+  if (key !== "dateMode") {
+    onFilterChange();
+    return;
+  }
+  // How times are written changes nothing about which launches are shown, so the
+  // cards already revealed stay revealed.
+  savePreferences();
+  renderAll();
+  paintHeroWeather();
+  const open = state.selectedLaunchId && findLaunch(state.selectedLaunchId);
+  if (open) paintDetails(open);
 }
 
 function resetFilters() {
-  state.keyword = "";
-  state.activeOrg = "all";
-  state.missionType = "all";
-  state.flightType = "all";
-  state.dateRange = "all";
-  state.launchSite = "all";
-  state.orbit = "all";
-  state.sortMode = "soonest";
+  resetFilterState();
   state.visibleCount = DEFAULT_VISIBLE;
   applyFilters();
-  renderResults({ entrance: "fade" });
+  renderResults({ entrance: "move" });
   renderOverview();
   renderOrgControls();
   updateHeroSpotlight();
@@ -826,9 +837,9 @@ function randomMission() {
   const pool = state.filteredLaunches;
   if (pool.length === 0) {
     if (state.launches.length === 0) {
-      setStatus("Load some launches first so I have something to pick.", "warning");
+      setStatus("No launches have loaded yet.", "warning");
     } else {
-      setStatus("No matching missions available. Try changing or resetting your filters.", "warning");
+      setStatus("No missions match your filters.", "warning");
     }
     return;
   }
@@ -837,19 +848,41 @@ function randomMission() {
 
   const card = document.querySelector(`[data-launch-id=${JSON.stringify(pick.id)}]`);
   if (card) {
-    card.classList.remove("is-flash");
-    // Reflow so the animation can retrigger on repeated picks.
-    void card.offsetWidth;
-    card.classList.add("is-flash");
+    replay(card, "is-flash");
   }
 
   openDetails(pick.id, els.btnRandom);
 }
 
 function openAbout(opener) {
-  els.aboutContent.innerHTML = buildAboutContent();
+  els.aboutContent.innerHTML = buildAboutContent(aboutStatus());
   els.aboutModal.setAttribute("aria-labelledby", "aboutTitle");
   openOverlay(els.aboutModal, { returnFocusTo: opener || els.btnAbout });
+  els.aboutContent.querySelectorAll(".about-figure strong").forEach((el) => rollNumber(el, 0, Number(el.textContent), 700));
+}
+
+// Where the data stands: when it last changed, which copy this is, and when it is
+// next checked.
+function aboutStatus() {
+  const source = ["Loaded from", dataSourceLabel()];
+  if (inDebugMode()) return { tone: "debug", facts: [source, ["Automatic updates", "Paused"]] };
+  const published = publishedAt();
+  const until = msUntilNextScheduledCheck();
+  return {
+    tone: state.dataSource === "snapshot" || state.dataSource === "live" ? "ok" : "saved",
+    facts: [
+      ["Last change", published ? cacheAgeLabel(Math.max(0, Date.now() - published)) : "Not loaded yet"],
+      source,
+      ["Next check", `in ${minutesLabel(until)}`]
+    ],
+    progress: 1 - until / AUTO_REFRESH_MS
+  };
+}
+
+function syncAboutStatus() {
+  if (!els.aboutModal?.classList.contains("is-open")) return;
+  const strip = els.aboutContent.querySelector("[data-about-status]");
+  if (strip) strip.innerHTML = aboutStatusHtml(aboutStatus());
 }
 
 function openLegend(opener) {
@@ -941,8 +974,10 @@ function showPreviousDetail(id) {
   const launch = previousLaunches.find((l) => l.id === id);
   const panel = previousPanel();
   if (panel && !previousShownId) previousListScroll = panel.scrollTop;
+  const fromList = Boolean(els.previousContent.querySelector?.("[data-previous-id]"));
   previousShownId = id;
   els.previousContent.innerHTML = buildPreviousDetail(launch, { weather: launch?.weather });
+  if (fromList) replay(els.previousContent, "is-forward", 500); // ANIM-38
   if (panel) panel.scrollTop = 0;
   els.previousContent.querySelector?.("[data-previous-back]")?.focus?.({ preventScroll: true });
   if (launch) loadRecordedWeather(launch);
@@ -955,6 +990,7 @@ function showPreviousList() {
     previousWeatherRequest = null;
   }
   els.previousContent.innerHTML = buildPreviousContent(previousLaunches);
+  replay(els.previousContent, "is-back", 500);
   const from = previousShownId;
   previousShownId = null;
   const panel = previousPanel();
@@ -1061,7 +1097,7 @@ function downloadCalendar(id) {
   if (!launch) return;
   const ics = isApproximateNet(launch) ? null : buildICS(launch);
   if (!ics) {
-    setStatus("This launch has no confirmed date yet, so it can't be added to a calendar.", "warning");
+    setStatus("This launch has no confirmed date, so it can't be added to a calendar.", "warning");
     return;
   }
   try {
@@ -1077,7 +1113,7 @@ function downloadCalendar(id) {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     setStatus(`Calendar event downloaded for ${shortName(launch)}`, "success");
   } catch {
-    setStatus("Couldn't generate the calendar file in this browser.", "error");
+    setStatus("Couldn't create the calendar file.", "error");
   }
 }
 
@@ -1111,7 +1147,7 @@ async function copyMissionLink(id) {
     }
   }
   if (copied) setStatus("Mission link copied", "success");
-  else setStatus(`This browser can't copy for you. The link is ${url}`, "info");
+  else setStatus(`Couldn't copy the link: ${url}`, "info");
 }
 
 // ----- Mission deep links (?mission=<id>) ---------------------------------
@@ -1139,9 +1175,9 @@ async function openMissionFromUrl() {
   history.replaceState({}, "", stripMissionParam(window.location.href));
   if (previousLaunches.some((launch) => launch.id === id)) {
     openPrevious(null, { showId: id });
-    setStatus("That mission has already flown. Here is how it went.", "info");
+    setStatus("This mission has already flown.", "info");
   } else {
-    setStatus("That shared mission is no longer listed by Launch Library.", "warning");
+    setStatus("This mission is no longer listed.", "warning");
   }
 }
 
@@ -1277,45 +1313,6 @@ function setupImageFallback() {
   );
 }
 
-// Native-select arrow state. Focus alone must NOT rotate the arrow (the CSS
-// :focus-within rotation was removed); only an explicitly-open popup does, via
-// the .is-open class. Because browsers don't expose a reliable "popup closed"
-// event, we reset on change/blur/Escape/Alt+ArrowUp and on any outside click.
-const selectWraps = [];
-
-function closeAllSelectArrows(except) {
-  selectWraps.forEach((wrap) => {
-    if (wrap !== except) wrap.classList.remove("is-open");
-  });
-}
-
-function setupSelectArrows() {
-  document.querySelectorAll(".select-wrap").forEach((wrap) => {
-    const select = wrap.querySelector("select");
-    if (!select) return;
-    selectWraps.push(wrap);
-    const close = () => wrap.classList.remove("is-open");
-
-    select.addEventListener("pointerdown", () => {
-      const willOpen = !wrap.classList.contains("is-open");
-      closeAllSelectArrows(wrap);
-      wrap.classList.toggle("is-open", willOpen);
-    });
-    select.addEventListener("keydown", (event) => {
-      if (event.key === "Escape" || event.key === "Tab") close();
-      else if (event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) close();
-      else if ([" ", "Enter", "ArrowDown", "ArrowUp"].includes(event.key)) wrap.classList.add("is-open");
-    });
-    select.addEventListener("change", close); // a choice closes the popup
-    select.addEventListener("blur", close);
-  });
-
-  // Any click outside an open select resets the arrow.
-  document.addEventListener("pointerdown", (event) => {
-    if (!event.target.closest(".select-wrap")) closeAllSelectArrows(null);
-  });
-}
-
 // Organization tabs: roving-tabindex keyboard navigation.
 function setupOrgTabs() {
   if (!els.orgTabs) return;
@@ -1374,20 +1371,16 @@ function setupMoreMenu() {
 function setupInsights() {
   if (!els.insightsToggle || !els.insightsBody) return;
 
-  let revealTimer = null;
   const setOpen = (open, { animate = false } = {}) => {
     els.insightsToggle.setAttribute("aria-expanded", String(open));
-    els.insightsBody.hidden = !open;
-    // ANIM-13: only cascade the chips when the section is actually opened —
-    // NOT on every re-render (renderOverview rebuilds this markup on each
-    // keystroke, which previously replayed the stagger constantly).
-    if (revealTimer) window.clearTimeout(revealTimer);
-    els.insightsBody.classList?.remove("is-revealing");
-    if (open && animate) {
-      void els.insightsBody.offsetWidth;
-      els.insightsBody.classList?.add("is-revealing");
-      revealTimer = window.setTimeout(() => els.insightsBody.classList?.remove("is-revealing"), 600);
+    if (!animate) {
+      els.insightsBody.hidden = !open;
+      return;
     }
+    // ANIM-13. The chips cascade only when the section is opened, not each time
+    // they are rebuilt with new numbers.
+    slideToggle(els.insightsBody, open);
+    if (open) replay(els.insightsBody, "is-revealing", 700);
   };
 
   // A remembered choice wins over the screen-size default, so collapsing the
@@ -1450,57 +1443,13 @@ function attachEventListeners() {
       state.keyword = "";
       state.visibleCount = DEFAULT_VISIBLE;
       applyFilters();
-      renderResults({ entrance: "fade" });
+      renderResults({ entrance: "move" });
       renderOverview();
       updateHeroSpotlight();
       updateInputsFromState();
       els.keyword.focus();
     });
   }
-  els.missionType.addEventListener("change", (e) => {
-    state.missionType = e.target.value;
-    onFilterChange();
-  });
-  if (els.flightType) {
-    els.flightType.addEventListener("change", (e) => {
-      state.flightType = e.target.value;
-      onFilterChange();
-    });
-  }
-  if (els.dateRange) {
-    els.dateRange.addEventListener("change", (e) => {
-      state.dateRange = e.target.value;
-      onFilterChange();
-    });
-  }
-  if (els.launchSite) {
-    els.launchSite.addEventListener("change", (e) => {
-      state.launchSite = e.target.value;
-      onFilterChange();
-    });
-  }
-  if (els.orbit) {
-    els.orbit.addEventListener("change", (e) => {
-      state.orbit = e.target.value;
-      onFilterChange();
-    });
-  }
-  els.sortMode.addEventListener("change", (e) => {
-    state.sortMode = e.target.value;
-    onFilterChange();
-  });
-  els.dateMode.addEventListener("change", (e) => {
-    state.dateMode = e.target.value;
-    savePreferences();
-    // Time-mode change must NOT reset pagination — only reformat dates.
-    renderAll();
-    paintHeroWeather();
-    if (state.selectedLaunchId) {
-      const launch = findLaunch(state.selectedLaunchId);
-      if (launch) paintDetails(launch);
-    }
-  });
-
   // Delegated clicks for dynamically rendered controls.
   document.addEventListener("click", (event) => {
     if (event.target.closest("[data-status-action]")) {
@@ -1542,10 +1491,17 @@ function attachEventListeners() {
       return;
     }
 
-    // "Clear all" affordance inside the active-filter summary.
-    const clearFiltersBtn = event.target.closest("[data-clear-filters]");
-    if (clearFiltersBtn) {
+    if (event.target.closest("[data-clear-filters]")) {
       resetFilters();
+      return;
+    }
+
+    // The × on one filter. It hides itself, so focus goes to the filter's button.
+    const clearFilter = event.target.closest("[data-clear-filter]");
+    if (clearFilter) {
+      const key = clearFilter.getAttribute("data-clear-filter");
+      setFilter(key, "all");
+      document.querySelector(`[data-menu="${key}"]`)?.focus({ preventScroll: true });
       return;
     }
 
@@ -1590,12 +1546,12 @@ function attachEventListeners() {
       const launch = findLaunch(id);
       if (!launch) return;
       if (isFavorite(id)) {
-        // ANIM-17: if the click came from the saved drawer, let the card collapse
-        // before the list re-renders; elsewhere remove immediately.
+        // ANIM-17. In the saved drawer the card slides out first, then the ones
+        // below it move up. Anywhere else there is no card to take away.
         const savedCard = favBtn.closest?.(".saved-card");
-        if (savedCard && !prefersReducedMotionUI()) {
+        if (savedCard && !prefersReducedMotion()) {
           savedCard.classList.add("is-removing");
-          window.setTimeout(() => removeFavorite(id), 200);
+          window.setTimeout(() => removeFavorite(id), 180);
         } else {
           removeFavorite(id);
         }
@@ -1633,12 +1589,14 @@ function init() {
   attachEventListeners();
   setupStatusBanner();
   setupImageFallback();
-  setupSelectArrows();
+  setupMenus(els.menu, els.menuScrim, { menuFor, onSelect: setFilter });
   setupOrgTabs();
   setupProviders();
   setupMoreMenu();
   setupInsights();
-  setupSearchHint(els.keyword);
+  setupSearchHint(els.keyword, els.searchHint, {
+    finds: (term) => state.launches.length === 0 || state.launches.some((launch) => matchesKeyword(launch, term))
+  });
   window.addEventListener("popstate", onPopState);
   startCountdownTicker();
   setupStarfield();
