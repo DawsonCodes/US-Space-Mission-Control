@@ -3,7 +3,8 @@
 
 import { AUTO_REFRESH_MS, SNAPSHOT_LAUNCHES } from "./config.js";
 import { escapeHtml } from "./utils.js";
-import { prefersReducedMotion, replay } from "./motion.js";
+import { glide, prefersReducedMotion, replay, rollNumber } from "./motion.js";
+import { changeCard, dropPanel, glideHeight, glideWidth, rollText, slideDetails, stepIn, swapText, trade } from "./earth-motion.js";
 import { hasLaunchTime } from "./net-precision.js";
 import { launchKey } from "./history-data.js";
 import { applyOrgColors } from "./org-theme.js";
@@ -18,16 +19,16 @@ import { clearSky, SKY_HEIGHT, SKY_WIDTH } from "./clouds.js";
 import { download, downloadJson } from "./download.js";
 import { flightAt, flightLine, flightPlan, flightStage, FLIGHT_SECONDS, ORBIT_AT } from "./launch-path.js";
 import { askStatus, canDraw, isFlyingNow, launchNow, launchSites, launchState, nextLaunches, recentLaunches, WATCH_MS } from "./launch-watch.js";
-import { groupRows, launchCard, launchColor, launchRows, launchWhen, miles, missionClock, mph, popularRow, satelliteCard, searchRows, shortName, shortTime } from "./earth-panels.js";
+import { groupRows, launchCard, launchColor, launchPlaceholders, launchRows, launchWhen, miles, missionClock, mph, popularPlaceholders, popularRow, satelliteCard, searchRows, shortName, shortTime } from "./earth-panels.js";
 
 const $ = (id) => document.getElementById(id);
 const els = {
   stage: $("earth"), canvas: $("globe"), marks: $("globeMarks"), tip: $("globeTip"), message: $("earthMessage"),
   messageTitle: $("messageTitle"), messageText: $("messageText"), retry: $("btnRetry"),
   sheet: $("earthSheet"), satellites: $("satellitePanel"), launches: $("launchPanel"), card: $("pickCard"),
-  count: $("satelliteCount"), search: $("satelliteSearch"), clearSearch: $("btnClearSatellite"), results: $("satelliteResults"),
+  shown: $("satellitesShown"), all: $("satellitesAll"), search: $("satelliteSearch"), clearSearch: $("btnClearSatellite"), results: $("satelliteResults"),
   browse: $("satelliteBrowse"), popular: $("satellitePopular"), groups: $("satelliteGroups"), groupHead: $("groupHead"), allGroups: $("btnAllGroups"),
-  layers: $("earthLayers"), updated: $("satelliteUpdated"), cloudNote: $("cloudNote"),
+  layers: $("earthLayers"), about: $("earthAbout"), aboutText: $("aboutText"), updated: $("satelliteUpdated"), cloudNote: $("cloudNote"),
   launchSwitch: $("launchSwitch"), launchList: $("launchList"),
   live: $("btnLive"), liveText: $("liveText"), clock: $("earthClock"), slider: $("timeSlider"), speeds: $("speedSwitch"),
   zoomIn: $("btnZoomIn"), zoomOut: $("btnZoomOut"), home: $("btnHome")
@@ -73,9 +74,21 @@ function save() {
 // `live` follows the real time. Otherwise the clock left `from` at `since` and runs
 // `speed` times as fast.
 const clock = { live: true, speed: 1, from: 0, since: 0 };
-const moment = () => (clock.live ? Date.now() : clock.from + (Date.now() - clock.since) * clock.speed);
+// ANIM-49. Going back to now runs through the time in between. { from, start, ms }
+let sweep = null;
+const LONGEST_SWEEP = 12.1 * HOUR;
 
-function setClock(time, speed = 1) {
+function moment() {
+  if (!clock.live) return clock.from + (Date.now() - clock.since) * clock.speed;
+  if (!sweep) return Date.now();
+  const t = (performance.now() - sweep.start) / sweep.ms;
+  if (t < 1) return mix(sweep.from, Date.now(), t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2);
+  sweep = null;
+  return Date.now();
+}
+
+function setClock(time, speed = 1, through = null) {
+  sweep = through;
   clock.live = time === null;
   clock.speed = clock.live ? 1 : speed;
   clock.from = time ?? 0;
@@ -91,6 +104,7 @@ const yearFormat = new Intl.DateTimeFormat("en-US", { month: "short", day: "nume
 // All a phone has room for next to the speeds.
 const dateFormat = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
 let clockText = "";
+let clockTime = 0;
 
 function drawTime(changed = false) {
   const time = moment();
@@ -100,12 +114,19 @@ function drawTime(changed = false) {
   const text = format.format(time);
   if (text !== clockText) {
     clockText = text;
-    els.clock.textContent = text;
+    // Only a clock that ticks rolls its digits. One that runs is easier to read without.
+    rollText(els.clock, text, !sweep && clock.speed === 1 && Math.abs(time - clockTime) < 1500);
   }
-  if (document.activeElement !== els.slider || changed) els.slider.value = String(clamp(Math.round((time - Date.now()) / MINUTE), -720, 720));
+  clockTime = time;
+  if (document.activeElement !== els.slider || changed || sweep) els.slider.value = String(clamp(Math.round((time - Date.now()) / MINUTE), -720, 720));
   if (!changed) return;
-  els.live.classList.toggle("is-live", clock.live);
-  els.liveText.textContent = clock.live || narrow() ? "Live" : "Back to live";
+  const label = clock.live || narrow() ? "Live" : "Back to live";
+  const relabel = () => {
+    els.live.classList.toggle("is-live", clock.live);
+    swapText(els.liveText, label);
+  };
+  if (els.liveText.textContent === label) relabel();
+  else glideWidth(els.live, relabel);
   els.live.setAttribute("aria-label", clock.live ? "Live" : "Back to live");
   for (const button of els.speeds.querySelectorAll("button")) button.setAttribute("aria-pressed", String(Number(button.dataset.speed) === clock.speed));
 }
@@ -292,13 +313,17 @@ function selectedAt(time) {
 // just behind the satellite.
 const RING = 256;
 const ring = new Float32Array((RING + 1) * 4);
-function drawOrbit(time) {
+// ANIM-52. The ring draws itself, starting at the satellite, and fades when it is done with.
+const ORBIT_MS = 1100;
+let orbitSince = 0;
+let orbitLeft = null;
+function drawOrbit(time, drawn) {
   const period = orbitMinutes(selectedOrbit) * MINUTE;
   const angle = earthAngle(time);
   for (let i = 0; i <= RING; i += 1) {
     const p = toEarthFixed(positionAt(selectedOrbit, time - period * (1 - i / RING)), angle);
     ring.set(toRadii(p), i * 4);
-    const s = 0.2 + 0.8 * (i / RING) ** 4;
+    const s = (0.2 + 0.8 * (i / RING) ** 4) * clamp((i / RING - 1 + drawn) * 14, 0.0001, 1);
     ring[i * 4 + 3] = i ? s : -s;
   }
   lines.orbit.set(ring);
@@ -338,24 +363,51 @@ function drawFlights(time) {
 let marks = [];
 const NAMED = [25544, 48274, 20580];
 
-function markElement(tag, className, html) {
-  const el = document.createElement(tag);
-  el.className = className;
-  el.innerHTML = html;
-  els.marks.append(el);
+// The elements stay from one drawing to the next, so that a mark can change its size or
+// leave instead of being swapped for another. ANIM-51 is them coming and going.
+const drawn = new Map();
+const used = new Set();
+let fresh = 0;
+
+function markElement(key, tag, className, html) {
+  let mark = drawn.get(key);
+  if (!mark) {
+    mark = { el: document.createElement(tag), html: "", since: performance.now() };
+    mark.el.style.setProperty("--i", String(Math.min(fresh, 10)));
+    fresh += 1;
+    drawn.set(key, mark);
+    els.marks.append(mark.el);
+  }
+  const { el } = mark;
+  if (mark.html !== html) el.innerHTML = mark.html = html;
+  el.className = className + (performance.now() - mark.since < 1000 ? " is-new" : "");
+  used.add(key);
   return el;
 }
 
+function removeMarks() {
+  for (const [key, { el }] of drawn) {
+    if (used.has(key)) continue;
+    drawn.delete(key);
+    if (still) el.remove();
+    else {
+      el.classList.add("is-gone");
+      setTimeout(() => el.remove(), 240);
+    }
+  }
+}
+
 function drawMarks() {
-  els.marks.replaceChildren();
   marks = [];
+  fresh = 0;
+  used.clear();
   const now = Date.now();
   if (!layersOff.has("sites")) {
     const soonest = nextLaunches(launches, now, 1)[0];
     for (const site of launchSites(launches, now)) {
       const launch = site.launches[0];
       const isNext = soonest && site.launches.includes(soonest);
-      const el = markElement("button", `site-mark${isNext ? " is-next" : ""}`, `<i aria-hidden="true"></i><span>${escapeHtml(site.name)} <b></b></span><em class="sr-only">${site.launches.length} planned ${site.launches.length === 1 ? "launch" : "launches"}</em>`);
+      const el = markElement(`site ${site.key}`, "button", `site-mark${isNext ? " is-next" : ""}`, `<i aria-hidden="true"></i><span>${escapeHtml(site.name)} <b></b></span><em class="sr-only">${site.launches.length} planned ${site.launches.length === 1 ? "launch" : "launches"}</em>`);
       el.type = "button";
       el.dataset.site = launch.id;
       if (selected?.launch && site.launches.some((l) => l.id === selected.launch.id)) el.classList.add("is-picked");
@@ -365,17 +417,18 @@ function drawMarks() {
   const named = NAMED.map((id) => byId.get(id)).filter((s) => s && !hiddenGroups.has(s.group));
   if (selected?.satellite && !named.includes(selected.satellite)) named.push(selected.satellite);
   for (const s of named) {
-    const el = markElement("div", `sat-mark${s === selected?.satellite ? " is-picked" : ""}`, `<span class="sat-name">${escapeHtml(shortName(s))}</span>`);
+    const el = markElement(`satellite ${s.id}`, "div", `sat-mark${s === selected?.satellite ? " is-picked" : ""}`, `<span class="sat-name">${escapeHtml(shortName(s))}</span>`);
     el.setAttribute("aria-hidden", "true");
     const orbit = orbitOf(s);
     marks.push({ el, satellite: s, move: (time, angle) => toRadii(toEarthFixed(positionAt(orbit, time), angle)) });
   }
   for (const launch of flights) {
     const plan = planOf(launch);
-    const el = markElement("div", "sat-mark is-flight", `<span class="sat-name">${escapeHtml(rocketName(launch) || "Rocket")}</span>`);
+    const el = markElement(`flight ${launch.id}`, "div", "sat-mark is-flight", `<span class="sat-name">${escapeHtml(rocketName(launch) || "Rocket")}</span>`);
     el.setAttribute("aria-hidden", "true");
     marks.push({ el, move: (time) => flightAt(plan, clamp((time - Date.parse(launch.net)) / 1000, 0, plan.seconds)).point });
   }
+  removeMarks();
   drawCounts();
   if (view) placeMarks(moment());
 }
@@ -413,7 +466,7 @@ function drawCounts() {
   for (const el of els.launchList.querySelectorAll("[data-when]")) {
     const launch = findLaunch(el.dataset.when);
     if (!launch) continue;
-    el.textContent = launchWhen(launch, now);
+    rollText(el, launchWhen(launch, now));
     el.classList.toggle("is-live", isFlyingNow(launch, now));
   }
 }
@@ -475,17 +528,24 @@ function frame(now) {
   scene.glows = [];
   scene.skip = -1;
   if (selected?.satellite && !old) {
-    drawOrbit(time);
+    const t = still ? 1 : clamp((now - orbitSince) / ORBIT_MS, 0, 1);
+    const drawn = 1 - (1 - t) ** 3;
+    drawOrbit(time, drawn * 1.08);
     const { point } = selectedAt(time);
     const { color } = SATELLITE_GROUPS[GROUP_INDEX[selected.satellite.group]];
     scene.lines.push({ line: lines.orbit, color, width: 2, strength: 0.95 });
-    scene.glows.push({ at: point, color, size: 44, core: 0.16, strength: 1 });
+    scene.glows.push({ at: point, color, size: 44 * mix(0.3, 1, Math.min(1, drawn * 1.6)), core: 0.16, strength: 1 });
     scene.skip = selected.index;
+  } else if (orbitLeft) {
+    const strength = 0.95 * (1 - (now - orbitLeft.since) / 320);
+    if (strength > 0 && !old) scene.lines.push({ line: lines.orbit, color: orbitLeft.color, width: 2, strength });
+    else orbitLeft = null;
   }
   drawFlights(time);
   globe.draw(scene);
   placeMarks(time);
 
+  if (sweep) drawTime();
   if (now - lastFacts > 200) {
     lastFacts = now;
     drawFacts(time);
@@ -526,29 +586,47 @@ function address() {
   window.history.replaceState(window.history.state, "", url);
 }
 
+// ANIM-42. The card and the launch list under it move together.
+let changing = false;
+function moveCard(change) {
+  if (changing) return change();
+  changing = true;
+  try {
+    return changeCard(els.card, els.launches, change, { wide: !narrow() });
+  } finally {
+    changing = false;
+  }
+}
+
 function openCard(kind, html) {
-  els.card.innerHTML = html;
-  els.card.dataset.kind = kind;
-  els.card.classList.remove("is-flying");
-  els.card.hidden = false;
-  els.card.scrollTop = 0;
-  replay(els.card, "is-entering", 400);
-  if (narrow()) openSheet("card");
-  else fitSide();
+  moveCard(() => {
+    els.card.innerHTML = html;
+    els.card.dataset.kind = kind;
+    els.card.classList.remove("is-flying");
+    els.card.hidden = false;
+    els.card.scrollTop = 0;
+    drawFacts(moment());
+    if (narrow()) openSheet("card");
+    else fitSide();
+  });
+  stepIn(els.card.children, { y: 7, each: 32 });
 }
 
 function unselect({ refocus = false } = {}) {
   const had = selected;
+  if (had?.satellite) orbitLeft = { color: SATELLITE_GROUPS[GROUP_INDEX[had.satellite.group]].color, since: performance.now() };
   selected = null;
   selectedOrbit = null;
   if (following) {
     stopFollowing();
     level();
   }
-  els.card.hidden = true;
-  els.card.innerHTML = "";
-  fitSide();
   if (els.sheet.dataset.open === "card") openSheet("");
+  moveCard(() => {
+    els.card.hidden = true;
+    els.card.innerHTML = "";
+    fitSide();
+  });
   for (const row of els.launchList.querySelectorAll("[aria-current]")) row.removeAttribute("aria-current");
   address();
   drawMarks();
@@ -564,11 +642,11 @@ function pickSatellite(id, { fly = false } = {}) {
   drifting = false;
   selected = { satellite, index: satellites.indexOf(satellite) };
   selectedOrbit = orbitOf(satellite);
+  orbitSince = performance.now();
   openCard("satellite", satelliteCard(satellite));
-  drawFacts(moment());
   address();
   drawMarks();
-  wake(900);
+  wake(ORBIT_MS + 100);
   if (fly) followSatellite();
   else if (cam.lean > 5) level();
 }
@@ -593,17 +671,18 @@ function followSatellite() {
 
 // The numbers in the open card.
 function drawFacts(time) {
-  const set = (name, text) => {
+  const set = (name, text, write = (el) => { el.textContent = text; }) => {
     const el = els.card.querySelector(name);
-    if (el && el.textContent !== text) el.textContent = text;
+    if (el && el.textContent !== text) write(el, text);
   };
+  const ticking = (el, text) => rollText(el, text, clock.live || clock.speed === 1);
   if (selected?.satellite) {
     const p = positionAt(selectedOrbit, time);
     const at = toPlace(toEarthFixed(p, earthAngle(time)));
     set('[data-live="height"]', miles(at.height));
     set('[data-live="speed"]', mph(Math.hypot(p.vx, p.vy, p.vz)));
     const name = countries ? placeName(countries, at.lat, at.lon) : "";
-    set('[data-live="over"]', name.slice(0, 1).toUpperCase() + name.slice(1));
+    set('[data-live="over"]', name.slice(0, 1).toUpperCase() + name.slice(1), swapText);
     set('[data-live="at"]', coordinates(at.lat, at.lon));
   } else if (selected?.launch) {
     const { launch } = selected;
@@ -612,24 +691,26 @@ function drawFacts(time) {
     const flying = flights.includes(launch);
     const t = (time - net) / 1000;
     const box = els.card.querySelector("[data-flight]");
-    if (box && box.hidden === flying) {
-      box.hidden = !flying;
-      els.card.classList.toggle("is-flying", flying);
-      placeView();
+    if (box && els.card.classList.contains("is-flying") !== flying) {
+      moveCard(() => {
+        box.hidden = !flying;
+        els.card.classList.toggle("is-flying", flying);
+        placeView();
+      });
     }
     if (flying) {
       const at = flightAt(planOf(launch), Math.min(t, planOf(launch).seconds));
       set("[data-height]", miles(at.height));
       set("[data-speed-now]", mph(at.speed));
-      set("[data-stage]", flightStage(planOf(launch), t));
-      set("[data-count]", missionClock(time - net));
+      set("[data-stage]", flightStage(planOf(launch), t), swapText);
+      set("[data-count]", missionClock(time - net), ticking);
       const isNow = clock.live;
       set("[data-state]", isNow ? "Live. The path and numbers are estimates." : `${net > now ? "Preview" : "Replay"}. The path and numbers are estimates.`);
     } else if (following?.kind === "flight" && following.launch === launch && t < 0) {
-      set("[data-count]", missionClock(time - net));
-      set("[data-state]", "On the pad");
+      set("[data-count]", missionClock(time - net), ticking);
+      set("[data-state]", "On the pad", swapText);
     } else {
-      set("[data-count]", hasLaunchTime(launch) && net > now ? shortTime(net - now) : "");
+      set("[data-count]", hasLaunchTime(launch) && net > now ? shortTime(net - now) : "", ticking);
       set("[data-state]", hasLaunchTime(launch) && net > now ? "until launch" : launchState(launch, now));
     }
   }
@@ -640,6 +721,8 @@ function drawFacts(time) {
 let launches = [];
 let recent = [];
 let launchKind = "next";
+// Whether each list has come: false, true or "failed".
+const arrived = { next: false, recent: false };
 // A launch from long ago that a link asked for.
 let extra = null;
 
@@ -649,10 +732,17 @@ const findLaunch = (id) => allLaunches().find((l) => l.id === id || launchKey(l)
 function drawLaunches() {
   const now = Date.now();
   const list = launchKind === "next" ? nextLaunches(launches, now) : recentLaunches(recent, now);
-  els.launchList.innerHTML = launchRows(list, launchKind, now);
+  const focus = els.launchList.contains?.(document.activeElement) && document.activeElement.dataset.launch;
+  els.launchList.innerHTML = list.length || arrived[launchKind] === true
+    ? launchRows(list, launchKind, now)
+    : arrived[launchKind] ? `<p class="panel-meta">The launches didn't load. Reload the page to try again.</p>` : launchPlaceholders();
+  if (focus) [...els.launchList.querySelectorAll("[data-launch]")].find((row) => row.dataset.launch === focus)?.focus({ preventScroll: true });
   els.sheet.querySelector('[data-panel="launches"]')?.classList.toggle("is-live", launches.some((l) => isFlyingNow(l, now)));
   markCurrent();
 }
+
+// ANIM-45. New launches step in, and the ones that were there slide to their place.
+const updateLaunches = () => glideHeight(els.launches, () => glide(els.launchList, "[data-launch]", "data-launch", drawLaunches));
 
 function markCurrent() {
   for (const row of els.launchList.querySelectorAll("[data-launch]")) {
@@ -675,7 +765,6 @@ function pickLaunch(launch, { fly = true, year = "" } = {}) {
   address();
   drawMarks();
   markCurrent();
-  drawFacts(moment());
   if (fly) flyTo({ lat: clamp(launch.padLat - 6, -80, 80), lon: launch.padLon, range: Math.min(wholeRange(), 1.25), lean: 18 });
 }
 
@@ -695,7 +784,13 @@ function playLaunch(launch) {
 }
 
 function toLive() {
-  setClock(null);
+  const from = moment();
+  const gap = Math.abs(from - Date.now());
+  // Staying with a satellite, the camera would race around the Earth with it.
+  const longest = following?.kind === "satellite" ? 10 * MINUTE : LONGEST_SWEEP;
+  const through = !still && gap > 20000 && gap < longest ? { from, start: performance.now(), ms: clamp(500 + gap / 50000, 500, 1300) } : null;
+  setClock(null, 1, through);
+  if (through) wake(through.ms + 200);
   if (following?.kind === "flight") {
     stopFollowing();
     level();
@@ -715,7 +810,7 @@ async function watchLaunch() {
     const news = await askStatus(launch.id, { signal: AbortSignal.timeout?.(15000) });
     const changed = news.statusId !== launch.statusId;
     Object.assign(launch, news);
-    drawLaunches();
+    updateLaunches();
     drawMarks();
     if (changed && selected?.launch === launch) pickLaunch(launch, { fly: false });
     wake();
@@ -726,17 +821,46 @@ async function watchLaunch() {
 
 // ---- The panels ------------------------------------------------------------------------------
 
+let satellitesLoading = true;
+const numberFormat = new Intl.NumberFormat("en-US");
+
+// ANIM-46. Counts from the number on show to the new one.
+function countTo(el, to) {
+  const from = Number(el.textContent.replace(/\D/g, ""));
+  if (from === to) return;
+  el.textContent = numberFormat.format(to);
+  rollNumber(el, from, to, 620);
+}
+
 function drawGroups() {
   const counts = {};
   for (const s of satellites) counts[s.group] = (counts[s.group] || 0) + 1;
-  const focus = document.activeElement?.dataset?.group;
-  els.groups.innerHTML = groupRows(counts, hiddenGroups);
-  if (focus) els.groups.querySelector(`[data-group="${focus}"]`)?.focus();
+  const wanted = SATELLITE_GROUPS.filter((g) => counts[g.key] || satellitesLoading);
+  const rows = [...els.groups.querySelectorAll("[data-group]")];
+  if (rows.length === wanted.length && rows.every((row, i) => row.dataset.group === wanted[i].key)) {
+    for (const row of rows) {
+      const { group } = row.dataset;
+      row.setAttribute("aria-pressed", String(!hiddenGroups.has(group)));
+      const number = row.querySelector("b");
+      if (!counts[group]) continue;
+      number.classList.remove("is-loading");
+      number.removeAttribute("aria-hidden");
+      countTo(number, counts[group]);
+    }
+  } else {
+    const focus = document.activeElement?.dataset?.group;
+    els.groups.innerHTML = groupRows(counts, hiddenGroups, { loading: satellitesLoading });
+    if (focus) els.groups.querySelector(`[data-group="${focus}"]`)?.focus();
+  }
+  els.groupHead.hidden = !wanted.length;
+  swapText(els.allGroups, hiddenGroups.size ? "Show all" : "Hide all");
+  if (!satellites.length) return;
   const shown = SATELLITE_GROUPS.reduce((sum, g) => sum + (hiddenGroups.has(g.key) ? 0 : counts[g.key] || 0), 0);
-  const format = new Intl.NumberFormat("en-US");
-  els.count.textContent = satellites.length ? (shown === satellites.length ? format.format(shown) : `${format.format(shown)} of ${format.format(satellites.length)}`) : "";
-  els.groupHead.hidden = !satellites.length;
-  els.allGroups.textContent = hiddenGroups.size ? "Show all" : "Hide all";
+  countTo(els.shown, shown);
+  const all = shown === satellites.length ? "" : ` of ${numberFormat.format(satellites.length)}`;
+  const isNew = all && !els.all.textContent;
+  els.all.textContent = all;
+  if (isNew) stepIn([els.all], { x: 8, y: 0 });
 }
 
 function drawLayers() {
@@ -747,13 +871,28 @@ function drawLayers() {
 
 function drawSearch() {
   const query = els.search.value.trim();
+  const was = !els.results.hidden;
   els.clearSearch.hidden = !els.search.value;
-  els.results.hidden = !query;
-  els.browse.hidden = Boolean(query);
-  if (query) els.results.innerHTML = searchRows(searchSatellites(satellites, query));
+  if (!query && !was) return;
+  const change = () => {
+    els.results.hidden = !query;
+    els.browse.hidden = Boolean(query);
+    if (query) els.results.innerHTML = searchRows(searchSatellites(satellites, query), { loading: satellitesLoading });
+  };
+  // ANIM-47. The results take the place of the groups, and move up as the search narrows.
+  if (query && was) {
+    glideHeight(els.satellites, () => glide(els.results, "[data-satellite]", "data-satellite", change, { duration: 280 }), { duration: 280 });
+    return;
+  }
+  trade(els.satellites.querySelector(".earth-scroll"), change, { rows: () => (query ? els.results : els.browse).children });
 }
 
+const PANELS = { satellites: els.satellites, launches: els.launches, card: els.card };
+
+// ANIM-50. On a phone the open panel drops away while the next one comes up.
 function openSheet(name) {
+  const last = els.sheet.dataset.open;
+  if (last && last !== name && narrow()) dropPanel(PANELS[last]);
   els.sheet.dataset.open = name;
   for (const tab of els.sheet.querySelectorAll("[data-panel]")) tab.setAttribute("aria-expanded", String(tab.dataset.panel === name));
   placeView();
@@ -775,6 +914,7 @@ function setupPanels() {
     else SATELLITE_GROUPS.forEach((g) => hiddenGroups.add(g.key));
     if (selected?.satellite && hiddenGroups.size) unselect();
     save();
+    replay(els.groups, "is-sweeping", 700);
     drawGroups();
     drawMarks();
     wake();
@@ -813,8 +953,10 @@ function setupPanels() {
     if (!kind || kind === launchKind) return;
     launchKind = kind;
     for (const button of els.launchSwitch.children) button.setAttribute("aria-pressed", String(button.dataset.launches === kind));
-    drawLaunches();
+    // ANIM-43. Recent is on the right of Next, so it comes in from there.
+    trade(els.launchList, drawLaunches, { direction: kind === "recent" ? 1 : -1 });
   });
+  slideDetails(els.about, els.aboutText);
   els.marks.addEventListener("click", (event) => {
     const launch = findLaunch(event.target.closest("[data-site]")?.dataset.site || "");
     if (launch) pickLaunch(launch);
@@ -991,16 +1133,22 @@ async function loadClouds() {
   const ago = Math.max(1, Math.round((Date.now() - taken) / HOUR));
   els.cloudNote.hidden = false;
   els.cloudNote.innerHTML = `Clouds are as weather satellites saw them about ${ago} ${ago === 1 ? "hour" : "hours"} ago. Contains modified EUMETSAT data, by way of <a href="https://github.com/matteason/live-cloud-maps" target="_blank" rel="noopener">Live Cloud Maps</a>.`;
-  drawLayers();
+  glideHeight(els.satellites, () => glide(els.layers, "[data-layer]", "data-layer", drawLayers));
   wake(1500);
 }
 
+let popularHtml = "";
 function addSatellites(file) {
   satellites = [...satellites, ...unpackSatellites(file)];
   byId = new Map(satellites.map((s) => [s.id, s]));
   globe.setSatellites(satellites.map((s) => ({ orbit: orbitOf(s), group: GROUP_INDEX[s.group] })));
   if (selected?.satellite) selected.index = satellites.indexOf(selected.satellite);
-  els.popular.innerHTML = popularRow(POPULAR.map((id) => byId.get(id)).filter(Boolean));
+  const popular = popularRow(POPULAR.map((id) => byId.get(id)).filter(Boolean));
+  if (popular !== popularHtml) {
+    popularHtml = popular;
+    glideHeight(els.satellites, () => { els.popular.innerHTML = popular; });
+    stepIn(els.popular.children);
+  }
   const updated = Math.min(Date.now(), Date.parse(file.updated));
   els.updated.textContent = `Every satellite listed as active is shown. The orbits were last collected on ${new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric" }).format(updated)}.`;
   drawGroups();
@@ -1011,8 +1159,9 @@ function addSatellites(file) {
 
 async function loadLaunches() {
   launches = (await json(SNAPSHOT_LAUNCHES)).launches || [];
+  arrived.next = true;
   if (selected?.launch) selected.launch = findLaunch(selected.launch.id) || selected.launch;
-  drawLaunches();
+  updateLaunches();
   drawMarks();
   wake();
 }
@@ -1024,7 +1173,8 @@ async function loadRecent() {
   const year = new Date().getUTCFullYear();
   const files = await Promise.allSettled([year, year - 1].filter((y) => years[y]).map(yearFile));
   recent = recentLaunches(files.flatMap((f) => f.value || []), Date.now(), 24);
-  drawLaunches();
+  arrived.recent = true;
+  updateLaunches();
   wake();
 }
 
@@ -1059,6 +1209,13 @@ function fail(title, text, canRetry = true) {
   els.messageText.textContent = text;
   els.retry.hidden = !canRetry;
   els.message.hidden = false;
+  els.stage.classList.add("is-off");
+}
+
+function gaveUp(kind) {
+  if (arrived[kind]) return;
+  arrived[kind] = "failed";
+  updateLaunches();
 }
 
 async function load() {
@@ -1086,9 +1243,17 @@ async function load() {
   const files = {
     main,
     networks: main.then(() => quietly(json("data/satellites/networks.json").then(addSatellites))),
-    launches: quietly(loadLaunches()),
-    recent: quietly(loadRecent())
+    launches: quietly(loadLaunches()).then(() => gaveUp("next")),
+    recent: quietly(loadRecent()).then(() => gaveUp("recent"))
   };
+  files.networks.then(() => {
+    satellitesLoading = false;
+    glideHeight(els.satellites, () => {
+      drawGroups();
+      if (!satellites.length) els.popular.innerHTML = `<p class="panel-meta">The satellites didn't load. Reload the page to try again.</p>`;
+    });
+    drawSearch();
+  });
   details.push(quietly(json("assets/earth/countries.json").then((file) => { countries = unpackCountries(file); })));
   const link = quietly(openLink(files));
   const live = Promise.all([files.launches, link]).then(watchLaunch).then(() => {
@@ -1098,16 +1263,18 @@ async function load() {
   });
   files.networks.then(loadClouds).catch(() => {});
   await Promise.all([...details, ...Object.values(files), link, live]);
-  if (!satellites.length) els.popular.innerHTML = `<p class="panel-meta">The satellites didn't load. Reload the page to try again.</p>`;
-  if (!launches.length) els.launchList.innerHTML = `<p class="panel-meta">The launches didn't load. Reload the page to try again.</p>`;
   els.stage.dataset.ready = "true";
 }
 
 function init() {
   applyOrgColors();
   drawLayers();
+  drawGroups();
+  els.popular.innerHTML = popularPlaceholders();
   drawLaunches();
   drawTime(true);
+  // ANIM-44 has been and gone by then.
+  setTimeout(() => els.stage.classList.remove("is-opening"), 1600);
   els.retry.addEventListener("click", () => window.location.reload());
   globe = createGlobe(els.canvas);
   if (!globe) {

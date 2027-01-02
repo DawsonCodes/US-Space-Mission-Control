@@ -4,7 +4,7 @@
 // Everything does nothing under prefers-reduced-motion and where the browser, or
 // a test, has no Web Animations.
 
-const EASE_OUT = "cubic-bezier(0.16, 1, 0.3, 1)";
+export const EASE_OUT = "cubic-bezier(0.16, 1, 0.3, 1)";
 
 export function prefersReducedMotion() {
   try {
@@ -117,13 +117,19 @@ export function slideToggle(el, open) {
 }
 
 // Count from the last number shown to the new one. The final value is already in
-// the markup, so anything reading the page straight away gets the right number.
+// the markup, so anything reading the page straight away gets the right number. A
+// second change on the way takes over from the first.
+const counting = new WeakMap();
+
 export function rollNumber(el, from, to, duration = 480) {
   if (!el || from === to || !Number.isFinite(from) || !Number.isFinite(to) || prefersReducedMotion()) return;
   if (typeof window.requestAnimationFrame !== "function") return;
   const now = () => (typeof performance === "undefined" ? Date.now() : performance.now());
   const start = now();
+  const turn = {};
+  counting.set(el, turn);
   const step = () => {
+    if (counting.get(el) !== turn) return;
     const t = Math.min(1, (now() - start) / duration);
     el.textContent = Math.round(from + (to - from) * (1 - Math.pow(1 - t, 4))).toLocaleString("en-US");
     if (t < 1) window.requestAnimationFrame(step);

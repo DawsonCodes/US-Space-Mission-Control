@@ -110,6 +110,7 @@ button {
   color: inherit;
 }
 
+/* ANIM-24. js/starfield.js draws it. */
 #starfield {
   position: fixed;
   inset: 0;
@@ -135,6 +136,7 @@ body.overlay-open {
   overflow: hidden;
 }
 
+/* ANIM-22 */
 @keyframes shimmer {
   from { background-position: 200% 0; }
   to { background-position: -20% 0; }

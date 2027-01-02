@@ -5,8 +5,9 @@ that runs it, so searching for `ANIM-10` finds both.
 
 ## Rules
 
-- Movement uses `transform` and `opacity`. The exceptions are panels that open and
-  close, which animate their height.
+- Movement uses `transform`, `translate` and `opacity`. The exceptions are panels that
+  open, close or change what is in them, which animate their height, and the Live button
+  on the Earth page, which animates its width.
 - Durations and easings come from the tokens in `styles/base.css`:
   `--motion-fast` 140ms, `--motion-normal` 220ms, `--motion-slow` 360ms and
   `--motion-emphasis` 520ms.
@@ -16,9 +17,10 @@ that runs it, so searching for `ANIM-10` finds both.
 - `prefers-reduced-motion` turns all of it off. State still changes, at once.
 
 Movement between two renders, such as a card sliding to a new place in the list,
-is in `js/motion.js`, and the charts on the stats page are in `js/charts.js`.
-Everything else is in `styles/components.css`, or in `styles/history.css` for the
-history page.
+is in `js/motion.js`. The Earth page has more of them in `js/earth-motion.js`, and the
+charts on the stats page are in `js/charts.js`. Everything else is in
+`styles/components.css`, or in `styles/history.css` and `styles/earth.css` for those
+pages.
 
 ## Catalog
 
@@ -45,7 +47,7 @@ history page.
 | ANIM-19 | Card flashes twice | Random mission picks it |
 | ANIM-20 | Dialog scales and fades in, and leaves faster | A dialog opens or closes |
 | ANIM-21 | Drawer slides in from the edge and back out | The saved drawer opens or closes |
-| ANIM-22 | Placeholder blocks shimmer | The first load has nothing saved to show |
+| ANIM-22 | Placeholder blocks shimmer | The first load has nothing saved to show, or the Earth page is waiting for its lists |
 | ANIM-24 | Star background with an occasional shooting star | Always |
 | ANIM-25 | Search suggestions type and delete themselves | The search box is empty and not in use |
 | ANIM-26 | Filter menu opens from its button, or up from the bottom on a phone | A menu opens or closes |
@@ -55,14 +57,28 @@ history page.
 | ANIM-31 | Debug data button pulses | Debug data is loading |
 | ANIM-32 | Notification rises in and fades out | A notification appears or leaves |
 | ANIM-33 | Dialog content follows the dialog in, a step behind | A dialog opens |
-| ANIM-34 | Highlight slides between Providers and Countries | The switch is used |
+| ANIM-34 | Highlight slides to the chosen half | Providers and Countries, Next and Recent, or the speeds on the Earth page are switched |
 | ANIM-35 | Color choices unfold under a provider | A provider is opened in Provider colors |
 | ANIM-36 | Filter count pops | The count changes |
 | ANIM-37 | Photo fades in | It finishes loading |
 | ANIM-39 | Year bars grow and shrink to their new height | The history page loads, or a filter changes |
 | ANIM-40 | Columns and the line move to their new values, one year after another | The stats page loads, or a filter or split changes |
 | ANIM-41 | A ring leaves the next launch site | The globe is showing |
-| ANIM-42 | The card comes in | A satellite or launch is picked on the globe |
+| ANIM-42 | The card opens by its height, what is in it steps in, and the launch list moves to make room | A satellite or launch is picked on the globe, closed or replaced, or the flight numbers appear |
+| ANIM-43 | One list leaves to the side and the other comes in from the other side, a row at a time | Next or Recent is chosen |
+| ANIM-44 | Panels, time bar and zoom buttons come in from their own edge | The Earth page opens |
+| ANIM-45 | Launches step in, or slide to their new place | They arrive or are updated |
+| ANIM-46 | The dot of a group fills or empties, and the counts run to their new value. Hide all and Show all go down the list | Satellites arrive, or a group is shown or hidden |
+| ANIM-47 | Search results take the place of the groups, and move up as the search narrows | A satellite is searched for |
+| ANIM-48 | Digits roll, and only the ones that changed | The clock and the countdowns on the Earth page tick |
+| ANIM-49 | The clock, the slider, the satellites and the daylight run through the time in between, and the button takes its new width | Back to live |
+| ANIM-50 | The open panel drops away, the next one comes up, and one highlight slides between the tabs | A panel is opened on a phone |
+| ANIM-51 | Marks grow into their place and shrink away again. Zoomed far out they all fade, except the one that is picked | Launch sites and names appear on the globe or leave it |
+| ANIM-52 | A ring closes in on the satellite and its orbit draws itself. The orbit fades when the card is closed | A satellite is picked |
+| ANIM-53 | The name fades in and out | The pointer is over a satellite |
+| ANIM-54 | The text opens by its height and the arrow turns | About this page is opened or closed |
+| ANIM-55 | Buttons, groups and launches give a little | Press |
+| ANIM-56 | A ring leaves the green dot | The clock is live |
 
 ANIM-23, ANIM-30 and ANIM-38 are no longer used.
 

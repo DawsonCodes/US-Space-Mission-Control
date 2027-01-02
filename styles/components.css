@@ -75,6 +75,7 @@
   }
 }
 
+/* ANIM-15 */
 .btn:active {
   transform: translateY(1px) scale(0.99);
   background-color: var(--btn-bg-active);
@@ -965,7 +966,7 @@ input:focus-visible {
    shared mission shout next to its neighbours, which is not what the edge is
    for. The two colours are the difference; the emphasis should not be. */
 
-/* Hover lift only on pointer-capable devices (never on touch). */
+/* ANIM-04. Hover lift only on pointer-capable devices (never on touch). */
 @media (hover: hover) {
   .launch-card:hover {
     transform: translateY(-4px);
@@ -1118,7 +1119,7 @@ input:focus-visible {
   margin-top: 2px;
 }
 
-/* Brief highlight when Random mission lands on a card. */
+/* ANIM-19. Brief highlight when Random mission lands on a card. */
 @keyframes cardFlash {
   0%   { box-shadow: 0 0 0 0 rgba(235, 238, 245, 0.45); }
   100% { box-shadow: 0 0 0 10px rgba(235, 238, 245, 0); }
@@ -1951,7 +1952,7 @@ input:focus-visible {
   transition: transform var(--motion-slow) var(--ease-out);
 }
 
-.segmented:has([data-group-by="country"][aria-pressed="true"])::before { transform: translateX(100%); }
+.segmented:has(:nth-child(2)[aria-pressed="true"])::before { transform: translateX(100%); }
 
 .segmented button {
   cursor: pointer;
@@ -3129,7 +3130,7 @@ button.directory-country { cursor: pointer; }
 }
 
 /* Featured-mission emphasis ---------------------------------------------- */
-/* Restrained final-hour countdown emphasis (gentle pulse, not a strobe). */
+/* ANIM-09. Restrained final-hour countdown emphasis (gentle pulse, not a strobe). */
 @keyframes finalHourPulse {
   0%, 100% { box-shadow: 0 0 0 0 rgba(255, 209, 102, 0); }
   50% { box-shadow: 0 0 0 4px rgba(255, 209, 102, 0.18); }

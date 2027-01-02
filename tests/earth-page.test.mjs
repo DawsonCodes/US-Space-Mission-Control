@@ -8,13 +8,16 @@ globalThis.window = { matchMedia: () => ({ matches: false }) };
 
 const { flightAt, flightLine, flightPlan, flightStage, FLIGHT_SECONDS, launchHeading, ORBIT_AT, orbitTilt } = await import("../js/launch-path.js");
 const { canDraw, isFlyingNow, launchNow, launchSites, launchState, nextLaunches, recentLaunches, siteName, WATCH_MS } = await import("../js/launch-watch.js");
-const { groupRows, launchCard, launchRows, launchWhen, miles, missionClock, mph, satelliteCard, searchRows, shortTime } = await import("../js/earth-panels.js");
+const { groupRows, launchCard, launchPlaceholders, launchRows, launchWhen, miles, missionClock, mph, satelliteCard, searchRows, shortTime } = await import("../js/earth-panels.js");
+const { SATELLITE_GROUPS } = await import("../js/satellite-data.js");
 const { coordinates, placeName, seaName, unpackCountries } = await import("../js/places.js");
 const { placeOf } = await import("../js/globe-camera.js");
 const { unpackBorders } = await import("../js/globe.js");
 const { clearSky, coldness, SKY_HEIGHT, SKY_WIDTH } = await import("../js/clouds.js");
 const { globeLinkHtml } = await import("../js/launch-view.js");
+const { changeCard, glideHeight, rollText, stepIn, swapText, trade } = await import("../js/earth-motion.js");
 const html = readFileSync("earth.html", "utf8");
+const css = readFileSync("styles/earth.css", "utf8");
 const page = readFileSync("js/earth-page.js", "utf8");
 const json = (path) => JSON.parse(readFileSync(path, "utf8"));
 
@@ -236,6 +239,71 @@ check("nothing moves by itself when motion is turned down", () => {
   assert.match(page, /let drifting = !still;/);
   assert.match(page, /if \(still\) \{\s*cam = camera\(to\);/);
   assert.match(readFileSync("styles/earth.css", "utf8"), /prefers-reduced-motion: reduce[\s\S]*animation: none/);
+});
+
+check("with motion turned down every change is still made, and made at once", () => {
+  const had = globalThis.window;
+  globalThis.window = { matchMedia: () => ({ matches: true }) };
+  try {
+    const plain = (text = "") => ({ textContent: text, animate() { assert.fail("something moved"); }, getClientRects: () => [1], getBoundingClientRect: () => ({ height: 10, width: 10 }) });
+    let made = 0;
+    const change = () => { made += 1; return made; };
+    assert.equal(glideHeight(plain(), change), 1);
+    assert.equal(trade({ ...plain(), parentElement: plain() }, change, { direction: 1 }), 2);
+    assert.equal(changeCard(plain(), plain(), change), 3);
+    stepIn([plain(), plain()]);
+    const clock = plain("12:15:04 PM");
+    rollText(clock, "12:15:05 PM");
+    assert.equal(clock.textContent, "12:15:05 PM");
+    swapText(clock, "Live");
+    assert.equal(clock.textContent, "Live");
+  } finally {
+    globalThis.window = had;
+  }
+});
+
+check("only the digits that changed roll, and the time is right while they do", () => {
+  const had = globalThis.document;
+  globalThis.document = { createElement: () => ({ dataset: {}, className: "", textContent: "" }) };
+  try {
+    const parts = [];
+    const clock = {
+      text: "Jan 2, 12:09:59 PM", animate() {},
+      get textContent() { return this.text; },
+      set textContent(value) { this.text = value; parts.length = 0; },
+      replaceChildren(...list) { parts.splice(0, parts.length, ...list); this.text = list.map((p) => p.textContent ?? p).join(""); }
+    };
+    rollText(clock, "Jan 2, 12:10:00 PM");
+    assert.equal(clock.textContent, "Jan 2, 12:10:00 PM");
+    assert.deepEqual(parts.filter((p) => p.dataset).map((p) => p.dataset.was + p.textContent), ["01", "90", "50", "90"]);
+    rollText(clock, "Jan 2, 12:10:01 PM", false);
+    assert.equal(parts.length, 0, "a clock that runs fast rolls");
+    rollText(clock, "Live");
+    assert.equal(clock.textContent, "Live");
+    assert.equal(parts.length, 0, "different words roll");
+  } finally {
+    globalThis.document = had;
+  }
+});
+
+check("nothing on the page claims to be empty while it is still loading", () => {
+  const rows = groupRows({}, new Set(), { loading: true });
+  assert.equal(rows.match(/is-loading/g).length, SATELLITE_GROUPS.length);
+  assert.equal(groupRows({}, new Set()), "");
+  assert.match(launchPlaceholders(), /Loading/);
+  assert.doesNotMatch(launchPlaceholders(), /No launch/);
+  assert.match(searchRows([], { loading: true }), /still loading/);
+  assert.match(page, /arrived\[launchKind\] === true\s*\? launchRows/);
+});
+
+check("zoomed far out the names leave, except the one that was picked", () => {
+  assert.match(css, /\.globe-marks\.is-far > :not\(\.is-picked\) \{\s*opacity: 0;\s*visibility: hidden;/);
+  assert.match(page, /toggle\("is-far", cam\.range > \d+\)/);
+});
+
+check("every movement of its own is turned off with the rest", () => {
+  const quiet = css.slice(css.lastIndexOf("@media (prefers-reduced-motion: reduce)"));
+  for (const part of ["is-next::before", "is-new i", "is-picked::before", "live i::after", "roll-digit", "earth-time", "earth-tabs"]) assert.ok(quiet.includes(part), part);
 });
 
 check("live paths are called estimates wherever they are shown", () => {
