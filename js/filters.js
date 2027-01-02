@@ -10,10 +10,13 @@ import {
   normalizeStatus,
   orbitCategory,
   launchSiteCategory,
-  rocketKey
+  rocketKey,
+  rocketName,
+  stateName
 } from "./organizations.js";
 import { countryName, providerOf } from "./providers.js";
 import { savePreferences } from "./storage.js";
+import { plainText, searchMatcher } from "./utils.js";
 
 const DAY_MS = 1000 * 60 * 60 * 24;
 
@@ -99,30 +102,46 @@ const RULES = {
 };
 export const FILTER_KEYS = Object.keys(RULES);
 
-export function matchesKeyword(launch, keyword) {
-  const query = keyword.trim().toLowerCase();
-  if (!query) return true;
+// The words can be in any order, so "spacex florida" finds what it says. In the
+// description they have to be together, as a long one mentions almost anything.
+// The texts are put together once for each launch, not for every letter typed.
+const searchable = new WeakMap();
 
-  const provider = providerOf(launch);
-  const haystack = [
-    provider?.name,
-    countryName(provider?.country),
-    launch.name,
-    launch.missionName,
-    launch.details,
-    launch.location,
-    launch.padName,
-    launch.rocket,
-    launch.statusName,
-    launch.providerName,
-    (launch.agencies || []).map((a) => a?.name).join(" ")
-  ]
-    .filter(Boolean)
-    .join(" ")
-    .toLowerCase();
-
-  return haystack.includes(query);
+function searchableText(launch) {
+  if (!searchable.has(launch)) {
+    const provider = providerOf(launch);
+    searchable.set(launch, {
+      facts: plainText([
+        provider?.name,
+        countryName(provider?.country),
+        launch.name,
+        launch.missionName,
+        launch.location,
+        stateName(launch.location),
+        launch.padName,
+        launch.rocket,
+        rocketName(launch),
+        launch.statusName,
+        launch.providerName,
+        ...(launch.agencies || []).map((a) => a?.name)
+      ].filter(Boolean).join(" ")),
+      details: plainText(launch.details || "")
+    });
+  }
+  return searchable.get(launch);
 }
+
+function keywordMatcher(keyword) {
+  const query = plainText(keyword).trim().replace(/\s+/g, " ");
+  if (!query) return () => true;
+  const matches = searchMatcher(query);
+  return (launch) => {
+    const { facts, details } = searchableText(launch);
+    return matches(facts) || details.includes(query);
+  };
+}
+
+export const matchesKeyword = (launch, keyword) => keywordMatcher(keyword)(launch);
 
 export function compareLaunches(a, b) {
   switch (state.sortMode) {

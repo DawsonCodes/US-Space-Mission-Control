@@ -76,7 +76,7 @@ pages.
 | ANIM-51 | Marks grow into their place and shrink away again. Zoomed far out they all fade, except the one that is picked | Launch sites and names appear on the globe or leave it |
 | ANIM-52 | A ring closes in on the satellite and its orbit draws itself. The orbit fades when the card is closed | A satellite is picked |
 | ANIM-53 | The name fades in and out | The pointer is over a satellite |
-| ANIM-54 | The text opens by its height and the arrow turns | About this page is opened or closed |
+| ANIM-54 | The text opens by its height and the arrow turns | About this page on the Earth page or the year table on the stats page is opened or closed |
 | ANIM-55 | Buttons, groups and launches give a little | Press |
 | ANIM-56 | A ring leaves the green dot | The clock is live |
 

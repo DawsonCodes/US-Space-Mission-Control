@@ -9,6 +9,7 @@
 
 import { NASA_AGENCY_ID } from "./config.js";
 import { countryFromKey, providerOf } from "./providers.js";
+import { plainText } from "./utils.js";
 
 export const ORG = { ALL: "all", NASA: "nasa" };
 
@@ -203,17 +204,24 @@ const ROCKETS = [
   [/^h3\b/i, "H3"],
   [/soyuz/i, "Soyuz"],
   [/nuri/i, "Nuri"],
-  [/^kii-based/i, "KAIROS"]
+  [/^kii-based|^kairos/i, "KAIROS"]
 ];
 
-const plain = (text) => String(text).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-const slug = (text) => plain(text).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50);
+const slug = (text) => plainText(text).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50);
 
 export const knownRocket = (name) => ROCKETS.find(([pattern]) => pattern.test(name))?.[1] || "";
 
-export function rocketName(launch) {
+// The exact version, such as "Falcon 9 Block 5", or "" when none is given. One is
+// listed under the words its name stands for, which nobody would recognize.
+export function rocketVersion(launch) {
   const name = String(launch?.rocket || "").trim();
-  if (!name || /^unknown/i.test(name)) return "";
+  if (/^unknown/i.test(name)) return "";
+  return /^kii-based/i.test(name) ? "KAIROS" : name;
+}
+
+export function rocketName(launch) {
+  const name = rocketVersion(launch);
+  if (!name) return "";
   const known = knownRocket(name);
   if (known) return known;
   const longMarch = /^long march (\d+)/i.exec(name);
@@ -331,6 +339,10 @@ export function launchSiteCategory(launch) {
   const place = slug(String(launch?.location || "").split(",")[0]);
   return place ? `loc-${place}` : "other";
 }
+
+// Launch Library writes "FL, USA". People search for Florida.
+const STATES = { AK: "Alaska", CA: "California", FL: "Florida", NM: "New Mexico", TX: "Texas", VA: "Virginia" };
+export const stateName = (location) => STATES[/, ([A-Z]{2}), USA$/.exec(location || "")?.[1]] || "";
 
 export function launchSiteName(launch) {
   const known = LAUNCH_SITE_LABELS[launchSiteCategory(launch)];

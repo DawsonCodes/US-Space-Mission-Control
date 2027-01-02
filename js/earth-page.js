@@ -706,7 +706,7 @@ function drawFacts(time) {
       set("[data-count]", missionClock(time - net), ticking);
       const isNow = clock.live;
       set("[data-state]", isNow ? "Live. The path and numbers are estimates." : `${net > now ? "Preview" : "Replay"}. The path and numbers are estimates.`);
-    } else if (following?.kind === "flight" && following.launch === launch && t < 0) {
+    } else if (following?.kind === "flight" && following.launch.id === launch.id && t < 0) {
       set("[data-count]", missionClock(time - net), ticking);
       set("[data-state]", "On the pad", swapText);
     } else {
@@ -751,8 +751,9 @@ function markCurrent() {
   }
 }
 
+// A launch that has just left is on the home page until the history has it.
 const detailsLink = (launch) =>
-  Date.parse(launch.net) > Date.now() ? `./?mission=${encodeURIComponent(launch.id)}` : `history.html?launch=${encodeURIComponent(launchKey(launch))}`;
+  launches.includes(launch) ? `./?mission=${encodeURIComponent(launch.id)}` : `history.html?launch=${encodeURIComponent(launchKey(launch))}`;
 
 function pickLaunch(launch, { fly = true, year = "" } = {}) {
   const now = Date.now();

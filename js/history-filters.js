@@ -3,7 +3,8 @@
 
 import { OUTCOME_LABELS } from "./organizations.js";
 import { orgColor } from "./providers.js";
-import { historyCountry, plainText, RESULTS } from "./history-data.js";
+import { historyCountry, RESULTS } from "./history-data.js";
+import { searchMatcher } from "./utils.js";
 
 // How a launch matches the value picked in each menu.
 const RULES = {
@@ -24,17 +25,12 @@ export const emptyChoices = () => ({
   ...Object.fromEntries(HISTORY_FILTERS.map((key) => [key, "all"]))
 });
 
-// Every word has to be somewhere in the launch, in any order.
-function matchesSearch(launch, words) {
-  return words.every((word) => launch.text.includes(word));
-}
-
 // The launches every choice leaves, oldest first. `except` ignores one menu, which
 // is how that menu's own options are counted.
 export function filterHistory(launches, choices, except = "") {
-  const words = plainText(choices.search).split(/\s+/).filter(Boolean);
+  const matches = searchMatcher(choices.search);
   const active = HISTORY_FILTERS.filter((key) => key !== except && choices[key] !== "all");
-  return launches.filter((l) => active.every((key) => RULES[key](l, choices[key])) && matchesSearch(l, words));
+  return launches.filter((l) => active.every((key) => RULES[key](l, choices[key])) && matches(l.text));
 }
 
 export const historyFilterCount = (choices) =>

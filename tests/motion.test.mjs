@@ -103,6 +103,24 @@ check("a matchMedia that throws counts as no preference", () => {
   globalThis.window.matchMedia = matchMedia;
 });
 
+check("an animation played again runs its full length", () => {
+  const { setTimeout: set, clearTimeout: clear } = globalThis;
+  const timers = new Map();
+  globalThis.setTimeout = (fn) => { timers.set(timers.size + 1, fn); return timers.size; };
+  globalThis.clearTimeout = (id) => timers.delete(id);
+  try {
+    const classes = new Set();
+    const button = { classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c) }, offsetWidth: 0 };
+    m.replay(button, "is-saving", 900);
+    m.replay(button, "is-saving", 900);
+    assert.equal(timers.size, 1, "the first timer would cut the second run short");
+    [...timers.values()][0]();
+    assert.equal(classes.size, 0);
+  } finally {
+    Object.assign(globalThis, { setTimeout: set, clearTimeout: clear });
+  }
+});
+
 // ---------- the stylesheet ---------------------------------------------------
 check("every keyframe is used and every animation has keyframes", () => {
   const defined = new Set([...css.matchAll(/@keyframes (\w+)/g)].map((x) => x[1]));

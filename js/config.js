@@ -29,9 +29,10 @@ export const NASA_AGENCY_ID = 44;
 
 // ---- Snapshot (the normal source of data) --------------------------------
 // A scheduled workflow calls LL2 and commits the result to the repository as
-// plain JSON. The dashboard loads that file from its own origin, so a visitor makes no Launch Library request, cannot be rate limited, and
-// sees the same complete list as everybody else. Relative paths keep this
-// working under the GitHub Pages project subpath.
+// plain JSON. The dashboard loads that file from its own origin, so a visitor
+// makes no Launch Library request, cannot be rate limited, and sees the same
+// complete list as everybody else. Relative paths keep this working under the
+// GitHub Pages project subpath.
 export const SNAPSHOT_LAUNCHES = "data/launches.json";
 
 // Bump when the snapshot shape changes so an old committed file is ignored.

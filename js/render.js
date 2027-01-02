@@ -30,6 +30,7 @@ import { WEATHER_FORECAST_DAYS } from "./config.js";
 import {
   orgTags,
   rocketKey,
+  rocketVersion,
   classifyMissionType,
   flightType,
   normalizeStatus,
@@ -334,13 +335,13 @@ const SAVE_BUTTON_INNER =
   `<g class="fav-rays">${RAYS}</g><g class="fav-turn"><path class="fav-line" d="${STAR}" /><path class="fav-fill" d="${STAR}" /></g>` +
   `</svg></span><span class="fav-label"><span>Save</span><span>Saved</span></span>`;
 
+// Starts with the word on the button, so that saying the word presses it.
+const saveButtonName = (name, saved) => `${saved ? "Saved" : "Save"} ${name}`;
+
 function favoriteButtonHtml(launch, { variant = "grid" } = {}) {
   const active = isFavorite(launch.id);
   const cls = variant === "hero" ? "favorite-btn" : "favorite-btn btn-small";
-  // One fixed name, with aria-pressed carrying the state. Changing the name as
-  // well said it twice, and the two drifted apart once the button was pressed.
-  const aria = `Save ${launch.name}`;
-  return `<button class="${cls} ${active ? "is-active" : ""}" data-favorite-id="${escapeHtml(launch.id)}" type="button" aria-pressed="${active}" aria-label="${escapeHtml(aria)}">${SAVE_BUTTON_INNER}</button>`;
+  return `<button class="${cls} ${active ? "is-active" : ""}" data-favorite-id="${escapeHtml(launch.id)}" data-mission="${escapeHtml(launch.name)}" type="button" aria-pressed="${active}" aria-label="${escapeHtml(saveButtonName(launch.name, active))}">${SAVE_BUTTON_INNER}</button>`;
 }
 
 // ----- Reset / inputs -----------------------------------------------------
@@ -394,6 +395,7 @@ export function syncSaveButtons(id) {
   saveButtons(id).forEach((button) => {
     button.classList.toggle("is-active", saved);
     button.setAttribute("aria-pressed", String(saved));
+    button.setAttribute("aria-label", saveButtonName(button.dataset.mission, saved));
   });
 }
 
@@ -649,7 +651,7 @@ function paintHero() {
           <span class="badge ${statusBadgeClass(launch)}${isGo ? " status-go-emphasis" : ""}">${escapeHtml(status.label)}</span>
         </div>
         <dl class="spotlight-facts">
-          <div><dt>Rocket</dt><dd>${escapeHtml(launch.rocket || "Unknown rocket")}</dd></div>
+          <div><dt>Rocket</dt><dd>${escapeHtml(rocketVersion(launch) || "Not announced yet")}</dd></div>
           <div><dt>Pad &amp; location</dt><dd>${escapeHtml(locationLabel || "TBA")}</dd></div>
           <div><dt>${hasLaunchTime(launch) ? "Launch time" : "Launch date"}</dt><dd>${escapeHtml(formatNet(launch))}</dd></div>
         </dl>
@@ -869,7 +871,7 @@ function buildLaunchCard(launch, index, { enter = false } = {}) {
         </div>
 
         <dl class="card-facts">
-          <div><dt>Rocket</dt><dd>${escapeHtml(launch.rocket || "Unknown rocket")}</dd></div>
+          <div><dt>Rocket</dt><dd>${escapeHtml(rocketVersion(launch) || "Not announced yet")}</dd></div>
           <div><dt>Location</dt><dd>${escapeHtml(concise(launch))}</dd></div>
         </dl>
 
@@ -1111,7 +1113,7 @@ export function buildDetailsContent(launch) {
 
     <dl class="details-grid">
       ${dateRows}
-      <div><dt>Rocket</dt><dd>${escapeHtml(launch.rocket || "Unknown rocket")}</dd></div>
+      <div><dt>Rocket</dt><dd>${escapeHtml(rocketVersion(launch) || "Not announced yet")}</dd></div>
       <div><dt>Pad &amp; location</dt><dd>${escapeHtml(locationLabel || "TBA")}</dd></div>
       ${providerRow}
       ${agencyRow}

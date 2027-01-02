@@ -139,15 +139,17 @@
           <dl class="records" id="recordsList"></dl>
         </section>
 
-        <details class="panel stats-panel year-table">
+        <details class="panel stats-panel year-table fold" id="yearsFold">
           <summary>Every year in numbers</summary>
-          <div class="table-scroll" tabindex="0" role="region" aria-label="Every year in numbers">
-            <table>
-              <thead>
-                <tr><th scope="col">Year</th><th scope="col">Launches</th><th scope="col">Successful</th><th scope="col">Partial</th><th scope="col">Failed</th><th scope="col">Success</th></tr>
-              </thead>
-              <tbody id="yearsTable"></tbody>
-            </table>
+          <div class="fold-body">
+            <div class="table-scroll" tabindex="0" role="region" aria-label="Every year in numbers">
+              <table>
+                <thead>
+                  <tr><th scope="col">Year</th><th scope="col">Launches</th><th scope="col">Successful</th><th scope="col">Partial</th><th scope="col">Failed</th><th scope="col">Success</th></tr>
+                </thead>
+                <tbody id="yearsTable"></tbody>
+              </table>
+            </div>
           </div>
         </details>
       </main>
@@ -171,7 +173,7 @@
             <span aria-hidden="true">•</span>
             <a href="CONTRIBUTING.md" target="_blank" rel="noopener">Contributing</a>
           </nav>
-          <span class="footer-copy">© 2026 DawsonCodes</span>
+          <span class="footer-copy">© DawsonCodes</span>
         </div>
         <span class="footer-meta">Dates are in UTC. Suborbital launches are included.</span>
       </footer>

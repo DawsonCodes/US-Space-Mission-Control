@@ -2,9 +2,9 @@
 // provider, keyed by Launch Library's own id.
 //
 // The list below covers everyone flying now and the biggest of the past. A
-// provider that is not on it, a new company or one that stopped decades ago, still gets a name and a country from
-// its launch record and a colour worked out from its id, so nothing has to be
-// added here before it appears on the dashboard.
+// provider that is not on it, a new company or one that stopped decades ago,
+// still gets a name and a country from its launch record and a colour worked out
+// from its id, so nothing has to be added here before it appears on the site.
 
 // id, key, short name, home country, colour, and the full name where it differs.
 // The colours are spaced apart in OKLab, widest for whoever flies most.

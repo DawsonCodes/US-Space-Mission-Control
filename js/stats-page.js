@@ -4,6 +4,7 @@
 import { escapeHtml } from "./utils.js";
 import { applyOrgColors } from "./org-theme.js";
 import { glide, stretch } from "./motion.js";
+import { slideDetails } from "./earth-motion.js";
 import { setupMenus } from "./menu.js";
 import { setupStarfield } from "./starfield.js";
 import { launchCount, monthFormat, number, successRate } from "./history-data.js";
@@ -30,6 +31,7 @@ const els = {
   records: $("recordsList"),
   recordsPanel: $("recordsPanel"),
   table: $("yearsTable"),
+  tableFold: $("yearsFold"),
   error: $("statsError")
 };
 
@@ -259,6 +261,7 @@ function setup() {
     els.results.querySelector(`[data-pick="${pick}"][data-value="${CSS.escape(value)}"]`)?.focus({ preventScroll: true });
   });
   els.error.addEventListener("click", (event) => event.target.closest("[data-retry]") && load());
+  slideDetails(els.tableFold, els.tableFold.querySelector(".fold-body"));
 }
 
 // ---- Loading -----------------------------------------------------------------

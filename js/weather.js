@@ -25,28 +25,28 @@ const WEATHER_CODES = {
   2: "Partly cloudy",
   3: "Overcast",
   45: "Fog",
-  48: "Depositing rime fog",
+  48: "Freezing fog",
   51: "Light drizzle",
   53: "Moderate drizzle",
   55: "Dense drizzle",
   56: "Light freezing drizzle",
   57: "Dense freezing drizzle",
-  61: "Slight rain",
+  61: "Light rain",
   63: "Moderate rain",
   65: "Heavy rain",
   66: "Light freezing rain",
   67: "Heavy freezing rain",
-  71: "Slight snow",
+  71: "Light snow",
   73: "Moderate snow",
   75: "Heavy snow",
   77: "Snow grains",
-  80: "Slight rain showers",
+  80: "Light rain showers",
   81: "Moderate rain showers",
-  82: "Violent rain showers",
-  85: "Slight snow showers",
+  82: "Heavy rain showers",
+  85: "Light snow showers",
   86: "Heavy snow showers",
   95: "Thunderstorm",
-  96: "Thunderstorm with slight hail",
+  96: "Thunderstorm with light hail",
   99: "Thunderstorm with heavy hail"
 };
 
@@ -67,9 +67,8 @@ export function formatTemperature(celsius) {
   return { c: roundedC, f: roundedF, text: `${roundedF}°F / ${roundedC}°C` };
 }
 
-// Speed, American first then metric, matching how temperature is shown. This is
-// a U.S. spaceflight dashboard reading km/h next to °F, which was inconsistent.
-// Open-Meteo returns km/h unless asked otherwise.
+// Speed, American first then metric, matching how temperature is shown. Open-Meteo
+// returns km/h unless asked otherwise.
 export function formatSpeed(kmh) {
   if (kmh === null || kmh === undefined) return null;
   const k = Number(kmh);
@@ -140,7 +139,7 @@ function pickNearestHour(hourly, launchMs) {
   const times = hourly?.time;
   if (!Array.isArray(times) || times.length === 0) return -1;
   const targetSec = Math.round(launchMs / 1000);
-  let bestIdx = 0;
+  let bestIdx = -1;
   let bestDiff = Infinity;
   for (let i = 0; i < times.length; i += 1) {
     const diff = Math.abs(Number(times[i]) - targetSec);
@@ -178,6 +177,9 @@ async function requestHourly(params, launchMs, signal, key) {
   const hourly = json?.hourly;
   const idx = pickNearestHour(hourly, launchMs);
   if (idx < 0) return { status: "error" };
+  // The days on offer are whole ones at the pad, so the last of them can end hours
+  // before a launch sixteen days out. Its closing hour is not that launch's weather.
+  if (Math.abs(Number(hourly.time[idx]) * 1000 - launchMs) > HOUR_MS) return { status: "beyond-horizon" };
 
   const at = (arr) => (Array.isArray(arr) ? arr[idx] : null);
   const data = {

@@ -7,8 +7,10 @@
 import { isPublicMissionUrl } from "./utils.js";
 
 // Coerce a Launch Library latitude/longitude (often a numeric string) into a
-// finite number, or null when missing/invalid.
+// finite number, or null when missing/invalid. Checked before converting: null and
+// "" both become 0, which is a place in the sea off Ghana.
 function toCoord(value) {
+  if (value === null || value === undefined || String(value).trim() === "") return null;
   const num = Number(value);
   return Number.isFinite(num) ? num : null;
 }

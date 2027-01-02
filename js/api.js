@@ -7,8 +7,8 @@
 // list everybody else does.
 //
 // Calling LL2 directly is still here as a fallback, for when the snapshot is
-// missing or unreadable (a fresh fork, a local checkout). That path keeps its rate-limit handling, since it is
-// the only one that can be refused.
+// missing or unreadable (a fresh fork, a local checkout). That path keeps its
+// rate-limit handling, since it is the only one that can be refused.
 
 import {
   API_UPCOMING,

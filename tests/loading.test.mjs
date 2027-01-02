@@ -78,6 +78,12 @@ await check("closing the launch stops the request", async () => {
   assert.equal(stopped.result.name, "AbortError");
 });
 
+await check("the last hour of a forecast is not shown for a launch hours after it", async () => {
+  const ending = (hours) => ({ ok: true, status: 200, json: async () => ({ hourly: { time: [hour - hours * 3600], temperature_2m: [18], weather_code: [0] } }) });
+  assert.equal((await ask([ending(0.5)])).result.status, "ok");
+  assert.equal((await ask([ending(6)])).result.status, "beyond-horizon");
+});
+
 // ---------- reading the page aloud --------------------------------------------
 await check("headings go down one level at a time", () => {
   const map = padMapSectionHtml({ padLat: 28.5, padLon: -80.5, padName: "Pad 40" });

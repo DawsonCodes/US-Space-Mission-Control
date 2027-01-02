@@ -5,8 +5,8 @@
 import { countryName } from "./providers.js";
 import { keepFocus } from "./focus.js";
 import { slideToggle } from "./motion.js";
-import { filterByText, searchText } from "./provider-view.js";
-import { escapeHtml } from "./utils.js";
+import { filterByText } from "./provider-view.js";
+import { escapeHtml, plainText } from "./utils.js";
 import {
   CURATED_SWATCHES,
   currentOrgColor,
@@ -46,7 +46,7 @@ export function buildColorRowsHtml(providers, open = "") {
       const changed = current !== defaultOrgColor(p.key);
       const country = countryName(p.country);
       return `
-    <div class="customize-row" data-search="${escapeHtml(searchText(`${p.name} ${p.full} ${country}`))}">
+    <div class="customize-row" data-search="${escapeHtml(plainText(`${p.name} ${p.full} ${country}`))}">
       <div class="customize-row-head">
         <button type="button" class="customize-toggle" data-edit-color="${escapeHtml(p.key)}" aria-expanded="${isOpen}">
           <span class="customize-dot" style="--swatch:${current}" aria-hidden="true"></span>
@@ -63,10 +63,10 @@ export function buildColorRowsHtml(providers, open = "") {
 
 export function buildColorCustomizerContent(providers) {
   return `
-    <header class="dialog-head">
+    <div class="dialog-head">
       <h2 id="orgColorsTitle" class="dialog-title">Provider colors</h2>
       <p class="dialog-sub">Choose a provider to change its color. Saved on this device.</p>
-    </header>
+    </div>
     <label class="directory-search">
       <span class="sr-only">Search providers</span>
       <input type="search" id="colorSearch" placeholder="Search providers or countries" autocomplete="off" spellcheck="false" />
