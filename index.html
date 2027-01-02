@@ -78,10 +78,20 @@
     <div id="status" class="status" role="status" aria-live="polite" hidden></div>
 
     <div class="shell">
-      <nav class="site-nav" aria-label="Pages">
-        <a href="./" aria-current="page">Upcoming</a>
-        <a href="history.html">History</a>
-      </nav>
+      <div class="site-bar">
+        <nav class="site-nav" aria-label="Pages">
+          <a href="./" aria-current="page">Upcoming</a>
+          <a href="history.html">History</a>
+        </nav>
+        <details class="more-menu" id="moreMenu">
+          <summary>More</summary>
+          <div class="more-menu-list" role="menu">
+            <button id="btnAbout" class="more-menu-item" type="button" role="menuitem">About this data</button>
+            <a class="more-menu-item" href="history.html" role="menuitem">Launch history</a>
+            <button id="btnLegend" class="more-menu-item" type="button" role="menuitem">Mission status legend</button>
+          </div>
+        </details>
+      </div>
 
       <header class="hero panel">
         <div class="hero-copy">
@@ -110,32 +120,6 @@
               <button id="btnProviders" class="org-tab is-picker" type="button" aria-haspopup="dialog">All providers</button>
             </div>
           </div>
-          <div class="hero-meta">
-            <span class="pill-indicator" id="dataSource">Not loaded</span>
-            <span class="pill-indicator" id="lastUpdated">Loading</span>
-          </div>
-
-          <div class="hero-actions">
-            <!-- Updating is automatic on a rolling 30-minute window, so there is
-                 no refresh button; this reports where that window stands. -->
-            <!-- Not a live region. A 30-second interval rewrites this text for as long
-                 as the tab is open, so a polite region here announced itself about
-                 twice a minute forever. It is a passive readout; the #status banner
-                 is what actually announces. -->
-            <div class="refresh-window" id="refreshWindow">
-              <span class="refresh-window-dot" aria-hidden="true"></span>
-              <span class="refresh-window-text" id="refreshWindowText">Loading launch data…</span>
-            </div>
-            <details class="more-menu" id="moreMenu">
-              <summary class="btn btn-ghost">More</summary>
-              <div class="more-menu-list" role="menu">
-                <button id="btnAbout" class="more-menu-item" type="button" role="menuitem">About this data</button>
-                <button id="btnPrevious" class="more-menu-item" type="button" role="menuitem">Previous launches</button>
-                <button id="btnLegend" class="more-menu-item" type="button" role="menuitem">Mission status legend</button>
-              </div>
-            </details>
-          </div>
-
           <section class="up-next" id="upNext" aria-label="Coming up" hidden></section>
         </div>
 
@@ -404,22 +388,6 @@
       <div class="overlay-panel modal-panel is-medium" data-overlay-panel tabindex="-1">
         <button class="icon-btn modal-close" data-overlay-close type="button" aria-label="Close provider colors">✕</button>
         <div id="orgColorsContent" class="details-content"></div>
-      </div>
-    </div>
-
-    <!-- Previous launches modal (lazy-loaded) -->
-    <div
-      id="previousModal"
-      class="overlay modal-overlay"
-      aria-hidden="true"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="previousTitle"
-    >
-      <div class="overlay-backdrop" data-overlay-backdrop></div>
-      <div class="overlay-panel modal-panel" data-overlay-panel tabindex="-1">
-        <button class="icon-btn modal-close" data-overlay-close type="button" aria-label="Close previous launches">✕</button>
-        <div id="previousContent" class="details-content"></div>
       </div>
     </div>
 

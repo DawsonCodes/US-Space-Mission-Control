@@ -38,7 +38,7 @@ is in `js/motion.js`. Everything else is in `styles/components.css`, or in
 | ANIM-13 | Insight figures follow one another in | Mission insights opens |
 | ANIM-14 | A band of light crosses the button | Hover |
 | ANIM-15 | Button settles | Press |
-| ANIM-16 | Star pops, a ring opens around it and confetti flies out | A mission is saved |
+| ANIM-16 | Star turns a notch and fills with gold, short rays leave it, green spreads across the button and Save rolls over to Saved. Removing plays it backwards without the rays | A mission is saved or removed |
 | ANIM-17 | Saved card slides out, then the rest close the gap | A saved mission is removed |
 | ANIM-18 | Notification timer, which pauses while the notification is hovered or focused | A notification is showing |
 | ANIM-19 | Card flashes twice | Random mission picks it |
@@ -51,7 +51,6 @@ is in `js/motion.js`. Everything else is in `styles/components.css`, or in
 | ANIM-27 | New value slides up into its filter button | A filter changes |
 | ANIM-28 | Cards still in the list slide to their new place, and new ones fade in | A filter, tab or sort changes |
 | ANIM-29 | Countdown digits roll, and only the digits that changed | Every second |
-| ANIM-30 | Dot beside the update time pulses | A check is running |
 | ANIM-31 | Debug data button pulses | Debug data is loading |
 | ANIM-32 | Notification rises in and fades out | A notification appears or leaves |
 | ANIM-33 | Dialog content follows the dialog in, a step behind | A dialog opens |
@@ -59,10 +58,9 @@ is in `js/motion.js`. Everything else is in `styles/components.css`, or in
 | ANIM-35 | Color choices unfold under a provider | A provider is opened in Provider colors |
 | ANIM-36 | Filter count pops | The count changes |
 | ANIM-37 | Photo fades in | It finishes loading |
-| ANIM-38 | View steps forward into a launch, and back out to the list | Previous launches |
 | ANIM-39 | Year bars grow and shrink to their new height | The history page loads, or a filter changes |
 
-ANIM-23 is no longer used.
+ANIM-23, ANIM-30 and ANIM-38 are no longer used.
 
 ## Startup screen
 

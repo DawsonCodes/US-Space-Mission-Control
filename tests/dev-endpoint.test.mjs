@@ -24,7 +24,7 @@ globalThis.localStorage = {
 };
 globalThis.sessionStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 
-const { fetchDevLaunches, fetchDevPreviousLaunches, loadLaunches } = await import("../js/api.js");
+const { fetchDevLaunches, loadLaunches } = await import("../js/api.js");
 const {
   LL2_BASE,
   LL2_DEV_BASE,
@@ -105,13 +105,6 @@ await check("mirror data is never written to the launch cache", async () => {
   reset();
   await fetchDevLaunches({});
   assert.equal(mem.has(STORAGE_KEYS.manifest), false, "dated mirror data leaked into the cache");
-});
-
-await check("completed launches can also come from the mirror", async () => {
-  reset();
-  const launches = await fetchDevPreviousLaunches({});
-  assert.equal(launches[0].id, "dev-1");
-  assert.ok(calls.every((c) => c.includes("lldev.")));
 });
 
 await check("a mirror that returns nothing is an error, not an empty dashboard", async () => {

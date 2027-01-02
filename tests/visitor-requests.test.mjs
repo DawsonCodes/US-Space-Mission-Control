@@ -82,9 +82,6 @@ const fetchOptions = new Map();
 globalThis.fetch = async (url, options = {}) => {
   requests.push(String(url));
   fetchOptions.set(String(url), options);
-  if (String(url).includes("previous.json")) {
-    return { ok: true, json: async () => ({ schema: 1, generatedAt: new Date().toISOString(), launches: [] }) };
-  }
   return {
     ok: true,
     json: async () => ({

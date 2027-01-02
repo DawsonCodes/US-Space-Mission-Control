@@ -53,3 +53,36 @@ export function launchImageAlt(launch) {
   const provider = launch?.providerName || launch?.provider || "";
   return provider ? `${name} — ${provider}` : name;
 }
+
+// A picture that did not load is replaced by the same neutral panel as no picture.
+// Call once; errors do not bubble, so it listens on the way down.
+export function setupImageFallback() {
+  document.addEventListener(
+    "error",
+    (event) => {
+      const img = event.target;
+      if (!(img instanceof HTMLImageElement)) return;
+      // The detail views caption their picture, so the whole figure goes: a
+      // caption crediting an image that never loaded is worse than none.
+      const figure = img.closest(".details-media");
+      if (figure) {
+        const empty = document.createElement("div");
+        empty.className = "details-media is-empty";
+        empty.setAttribute("aria-hidden", "true");
+        empty.textContent = "No mission image available";
+        figure.replaceWith(empty);
+        return;
+      }
+      const media = img.closest(".launch-card-media");
+      if (!media) return;
+      media.querySelector("img")?.remove();
+      if (!media.querySelector(".media-fallback")) {
+        const fallback = document.createElement("div");
+        fallback.className = "media-fallback";
+        fallback.textContent = "No mission image available";
+        media.prepend(fallback);
+      }
+    },
+    true
+  );
+}

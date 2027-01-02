@@ -12,9 +12,7 @@
 
 import {
   API_UPCOMING,
-  API_PREVIOUS,
   SNAPSHOT_LAUNCHES,
-  SNAPSHOT_PREVIOUS,
   SNAPSHOT_SCHEMA,
   FEED_MAX_PAGES,
   NETWORK_TIMEOUT_MS,
@@ -24,11 +22,6 @@ import {
   toDevEndpoint
 } from "./config.js";
 import { saveLaunchCache } from "./storage.js";
-import {
-  readPreviousStore,
-  writePreviousStore,
-  mergePreviousLaunches
-} from "./previous-store.js";
 import { simplifyLaunch, dedupeLaunches } from "./normalize.js";
 
 export { simplifyLaunch, dedupeLaunches } from "./normalize.js";
@@ -240,11 +233,6 @@ export async function fetchDevLaunches({ signal } = {}) {
   }
 }
 
-export async function fetchDevPreviousLaunches({ signal } = {}) {
-  const { results } = await fetchFeed(toDevEndpoint(API_PREVIOUS), signal);
-  return results.map(simplifyLaunch);
-}
-
 // ---- Upcoming launches: snapshot first, LL2 as a fallback -----------------
 // Returns { launches, truncated, source, generatedAt }.
 // `source` is "snapshot" normally, or "live" when LL2 answered.
@@ -302,78 +290,4 @@ export async function loadLaunches({ signal, allowApi = true } = {}) {
   // only when the Debug data button is pressed.
   const live = await fetchLiveLaunches({ signal });
   return { ...live, source: "live", generatedAt: Date.now() };
-}
-
-// ---- Previous launches (lazy) --------------------------------------------
-// Fetched only when the user opens the Previous launches panel, then kept in a
-// fixed-size rolling store so reopening it costs no extra LL2 request and any
-// recorded weather already fetched is reused instead of refetched.
-
-export async function fetchPreviousLaunches({ signal, force = false, allowApi = true } = {}) {
-  const stored = readPreviousStore();
-
-  // The published file is read first and unconditionally. It is a static
-  // same-origin request, so a fresh local store is no reason to skip it, and
-  // reading it is what keeps the panel current without anyone opening it.
-  try {
-    const snapshot = await fetchSnapshot(SNAPSHOT_PREVIOUS, { signal });
-    if (snapshot.launches.length > 0) {
-      // Deliberately NOT gated on snapshot age. The workflow leaves this file
-      // byte-identical when nothing has changed, so its generatedAt is the last
-      // time anyone actually flew, which is routinely days old.
-      // Treating that as stale sent the panel to the API on open, which is
-      // precisely what publishing the file exists to avoid. Completed launches
-      // do not go out of date; that is what makes them completed.
-      const merged = mergePreviousLaunches(stored.launches, snapshot.launches);
-      writePreviousStore(merged);
-      return merged;
-    }
-  } catch (error) {
-    if (signal?.aborted) throw error; // the panel was closed, not a slow file
-    // Nothing published: fall through to the store, then to LL2.
-  }
-
-  if (!force && stored.fresh && stored.launches.length > 0) return stored.launches;
-
-  // Same budget rule as the upcoming feed: the background sync that runs on the
-  // 30-minute cycle reads the published file and stops there. Only opening the
-  // panel is allowed to spend a request, and only when nothing is stored.
-  if (!allowApi) {
-    if (stored.launches.length > 0) return stored.launches;
-    const error = new Error("No published previous launches, and the API was not permitted");
-    error.name = "NoSnapshotError";
-    error.noSnapshot = true;
-    throw error;
-  }
-
-  // Cooling off: a stored window is far better than an error the user can do
-  // nothing about, so show what we have and only complain when we have nothing.
-  const until = rateLimitedUntil();
-  if (until) {
-    if (stored.launches.length > 0) return stored.launches;
-    throw rateLimitError(until);
-  }
-
-  const controller = new AbortController();
-  const timeout = setTimeout(() => {
-    controller.abort(new DOMException("Network timeout", "AbortError"));
-  }, NETWORK_TIMEOUT_MS);
-  if (signal) {
-    if (signal.aborted) controller.abort();
-    else signal.addEventListener("abort", () => controller.abort(), { once: true });
-  }
-
-  try {
-    const { results } = await fetchFeed(API_PREVIOUS, controller.signal);
-    const merged = mergePreviousLaunches(stored.launches, results.map(simplifyLaunch));
-    writePreviousStore(merged);
-    return merged;
-  } catch (error) {
-    // A failed refresh should not empty a window the user can still read. The
-    // development mirror is deliberately not consulted here either.
-    if (stored.launches.length > 0) return stored.launches;
-    throw error;
-  } finally {
-    clearTimeout(timeout);
-  }
 }

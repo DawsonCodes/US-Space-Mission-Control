@@ -92,8 +92,8 @@ check("a hostile URL injects no event handler into the details view", () => {
   }
 });
 
-check("every URL sink in render.js is escaped", () => {
-  const src = readFileSync("js/render.js", "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+check("every URL sink in the markup builders is escaped", () => {
+  const src = ["js/render.js", "js/launch-view.js", "js/history-page.js"].map((f) => readFileSync(f, "utf8")).join("\n").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
   const sinks = src.match(/(?:href|src)="\$\{[^}]*\}"/g) || [];
   for (const sink of sinks) {
     assert.ok(/escapeHtml\(/.test(sink), `unescaped URL sink: ${sink}`);
@@ -241,11 +241,6 @@ check("a past launch is not given today's weather as its outlook", async () => {
 });
 
 // ---------- the rest of the sweep -------------------------------------------
-check("the refresh-window strip is not an aria-live region", () => {
-  const tag = /<div class="refresh-window"[^>]*>/.exec(html);
-  assert.ok(tag, "#refreshWindow not found");
-  assert.ok(!/aria-live/.test(tag[0]), "it announces itself every 30 seconds again");
-});
 
 check("the starfield stops moving under prefers-reduced-motion", () => {
   // Parallax was the one thing not gated, so the whole sky still slid under the

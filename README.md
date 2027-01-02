@@ -12,16 +12,16 @@ Live site: <https://dawsoncodes.github.io/Space-Mission-Control/>
 - Every upcoming launch in Launch Library, by provider or by country
 - Live countdowns, mission details and launch pad weather
 - Search, and filters for mission type, rocket, date, launch site, orbit and status
-- The 20 most recent launches with their results and videos
-- Launch history since 1957, by year, country, provider, rocket and result
+- Launch history since 1957 with results, causes of failures and videos
+- History by year, country, provider, rocket and result
 - Saved missions, calendar files and links to a mission
 - Works on phones, tablets and desktops
 
 ## Data
 
 Launches come from [Launch Library 2](https://thespacedevs.com/llapi). A workflow
-checks for changes twice an hour and saves them in `data/`, and the site reads those
-files. Weather comes from [Open-Meteo](https://open-meteo.com/) and maps from
+updates the files in `data/` several times a day, and the site reads those. Weather
+comes from [Open-Meteo](https://open-meteo.com/) and maps from
 [OpenStreetMap](https://www.openstreetmap.org/copyright).
 
 A country is the home of the provider, not the place it launches from. NASA missions

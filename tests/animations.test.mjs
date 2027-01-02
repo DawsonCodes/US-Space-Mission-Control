@@ -141,7 +141,7 @@ check("every animation in the catalog is documented in ANIMATIONS.md", () => {
 check("key animation hooks exist in CSS", () => {
   for (const sel of [
     "bootShimmer", "bootTitleIn", "sheenSweep", "countdownRoll",
-    "confettiFly", "starPop", "savedCardOut", "countdownTick", "menuIn", "sheetIn", "cardIn", "valueIn"
+    "saveRay", "savedCardOut", "countdownTick", "menuIn", "sheetIn", "cardIn", "valueIn"
   ]) {
     assert.ok(css.includes(sel), `${sel} keyframes/rule missing`);
   }
@@ -255,13 +255,29 @@ check("the boot overlay lets the real space background through", () => {
   assert.match(block[0], /transparent/, "vignette lets the starfield show");
 });
 
-check("save button uses a separate star element that turns gold when saved", () => {
-  assert.match(css, /\.favorite-btn\.is-active \.fav-star \{[^}]*#ffcf5c/s);
-  assert.ok(!css.includes("savePop"), "the save button jump was removed");
+check("saving fills the star with gold and never moves the button", () => {
+  assert.match(css, /\.fav-fill \{[^}]*#ffcf5c[^}]*transform: scale\(0\)/s);
+  assert.match(css, /\.favorite-btn\.is-active \.fav-fill \{[^}]*transform: none/s);
+  assert.ok(!/savePop|confetti|starPop|ringOut/.test(css), "a retired save effect is back");
+  assert.ok(!/\.favorite-btn\.is-(active|saving) \{[^}]*(transform|animation)/s.test(css), "the button itself moves");
 });
 
-check("confetti escapes the button's clip while bursting", () => {
-  assert.match(css, /\.favorite-btn\.is-bursting \{[^}]*overflow:\s*visible/s);
+check("both words share one cell, so the button keeps its width", () => {
+  assert.match(css, /\.fav-label \{[^}]*display: inline-grid/s);
+  assert.match(css, /\.fav-label span \{[^}]*grid-area: 1 \/ 1/s);
+});
+
+check("the rays are for saving, not for removing or for a saved button being drawn", () => {
+  assert.match(css, /\.favorite-btn\.is-active\.is-saving \.fav-rays path \{[^}]*saveRay/s);
+  const main = readFileSync("js/main.js", "utf8");
+  assert.equal(main.match(/playSaved\(/g).length, 1);
+  assert.match(/function addFavorite\([\s\S]*?\n\}/.exec(main)[0], /playSaved\(/);
+});
+
+check("the close button stays still", () => {
+  const rules = css.match(/\.icon-btn[^{]*\{[^}]*\}/g);
+  assert.ok(rules.length > 2);
+  for (const rule of rules) assert.ok(!/rotate|transform/.test(rule), rule);
 });
 
 check("button sheen parks on the left instead of snapping back", () => {

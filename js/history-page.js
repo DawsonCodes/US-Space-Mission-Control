@@ -1,7 +1,7 @@
-// The history page: loads the launches, draws the years, the list and the filters,
-// and keeps the address in step with them.
+// The history page: loads the launches, draws the years, the list, the filters and
+// the details of one launch, and keeps the address in step with them.
 
-import { HISTORY_LIST } from "./config.js";
+import { HISTORY_LIST, historyYearUrl } from "./config.js";
 import { escapeHtml } from "./utils.js";
 import { netPeriodLabel, netPrecisionKind } from "./net-precision.js";
 import { OUTCOME_LABELS, outcomeBadgeClass } from "./organizations.js";
@@ -9,8 +9,12 @@ import { orgColor } from "./providers.js";
 import { applyOrgColors } from "./org-theme.js";
 import { glide, replay, rollNumber } from "./motion.js";
 import { setupMenus } from "./menu.js";
+import { closeOverlay, isOverlayOpen, openOverlay } from "./modal.js";
+import { setupImageFallback } from "./images.js";
+import { buildPastLaunch, buildWeatherHtml, hasRecordedWeather } from "./launch-view.js";
+import { getRecordedWeatherForLaunch } from "./weather.js";
 import { setupStarfield } from "./starfield.js";
-import { unpackHistory } from "./history-data.js";
+import { launchKey, unpackHistory } from "./history-data.js";
 import {
   emptyChoices,
   filterHistory,
@@ -41,7 +45,9 @@ const els = {
   resetCount: $("filterCount"),
   meta: $("resultsMeta"),
   list: $("historyList"),
-  more: $("btnLoadMore")
+  more: $("btnLoadMore"),
+  modal: $("launchModal"),
+  details: $("launchContent")
 };
 
 let history = { complete: true, through: "", launches: [] };
@@ -138,10 +144,10 @@ function rowHtml(launch) {
       <li class="history-row" data-key="${escapeHtml(launch.key)}">
         <time class="history-date" datetime="${launch.net.slice(0, 10)}">${escapeHtml(launchDate(launch))}</time>
         <div class="history-what">
-          <strong>${escapeHtml(launch.mission)}</strong>
+          <a class="history-open" href="${escapeHtml(pageUrl(launch.key))}" data-open="${escapeHtml(launch.key)}">${escapeHtml(launch.mission)}</a>
           <span>${escapeHtml(launch.rocket || "Rocket not listed")}</span>
         </div>
-        <span class="history-who"${launch.provider ? ` title="${escapeHtml(launch.provider.full)}"` : ""}><i style="background:${color}" aria-hidden="true"></i>${escapeHtml(provider)}</span>
+        <span class="history-who"><i style="background:${color}" aria-hidden="true"></i>${escapeHtml(provider)}</span>
         <span class="history-where">${escapeHtml(launch.site)}</span>
         <span class="badge ${outcomeBadgeClass(launch.result)}">${escapeHtml(OUTCOME_LABELS[launch.result])}</span>
       </li>`;
@@ -241,7 +247,7 @@ function render() {
 function changed() {
   visible = STEP;
   render();
-  window.history.replaceState(null, "", `${window.location.pathname}${toQuery(choices)}`);
+  window.history.replaceState(null, "", pageUrl());
 }
 
 function choose(key, value) {
@@ -278,6 +284,12 @@ function setup() {
   els.reset.addEventListener("click", reset);
   els.list.addEventListener("click", (event) => {
     if (event.target.closest("[data-retry]")) load();
+    const open = event.target.closest("[data-open]");
+    // A link, so it can still be opened in a new tab the usual ways.
+    if (open && !(event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)) {
+      event.preventDefault();
+      openLaunch(open.getAttribute("data-open"), { opener: open });
+    }
     if (event.target.closest("[data-clear-filters]")) {
       reset();
       els.search.focus({ preventScroll: true });
@@ -289,6 +301,12 @@ function setup() {
     choose(key, "all");
     els.filters.querySelector(`[data-menu="${key}"]`).focus({ preventScroll: true });
   });
+  els.modal.addEventListener("click", (event) => {
+    if (event.target.closest("[data-overlay-close]")) closeOverlay();
+    if (event.target.closest("[data-retry-launch]")) paintLaunch(history.launches.find((l) => l.key === openKey));
+  });
+  window.addEventListener("popstate", followAddress);
+  setupImageFallback();
   els.more.addEventListener("click", () => {
     const from = visible;
     visible += STEP;
@@ -297,10 +315,85 @@ function setup() {
     // of the new launches.
     if (els.more.hidden) {
       const next = els.list.querySelectorAll(".history-row")[from];
-      next?.setAttribute("tabindex", "-1");
-      next?.focus({ preventScroll: true });
+      next?.querySelector(".history-open")?.focus({ preventScroll: true });
     }
   });
+}
+
+// ---- One launch --------------------------------------------------------------
+
+// The address of this view, and of one launch in it.
+function pageUrl(key = "") {
+  const query = toQuery(choices);
+  return `${window.location.pathname}${query}${key ? `${query ? "&" : "?"}launch=${encodeURIComponent(key)}` : ""}`;
+}
+const launchInUrl = () => new URLSearchParams(window.location.search).get("launch") || "";
+
+// The full record is in the file for its year, which is read the first time one of
+// that year's launches is opened.
+const years = new Map();
+function loadYear(year) {
+  if (!years.has(year)) {
+    const file = fetch(historyYearUrl(year), { cache: "no-cache" }).then((response) => {
+      if (!response.ok) throw new Error(`History request failed: ${response.status}`);
+      return response.json();
+    });
+    file.catch(() => years.delete(year));
+    years.set(year, file);
+  }
+  return years.get(year);
+}
+
+let openKey = "";
+
+async function paintLaunch(entry) {
+  const title = `<h2 id="pastTitle" class="details-title">${escapeHtml(entry.mission)}</h2>`;
+  els.details.innerHTML = `${title}<p class="past-meaning">Loading details…</p>`;
+  let launch;
+  try {
+    launch = (await loadYear(entry.year)).launches.find((row) => launchKey(row) === entry.key);
+    if (!launch) throw new Error(`No record of ${entry.key}`);
+  } catch (error) {
+    console.error(error);
+    if (openKey !== entry.key) return;
+    els.details.innerHTML = `${title}<p class="past-meaning">The details didn't load.</p><button class="btn" type="button" data-retry-launch>Try again</button>`;
+    return;
+  }
+  if (openKey !== entry.key) return;
+  els.details.innerHTML = buildPastLaunch(launch);
+
+  if (!hasRecordedWeather(launch)) return;
+  const weather = await getRecordedWeatherForLaunch(launch);
+  const block = openKey === entry.key && els.details.querySelector("[data-weather]");
+  if (block) block.innerHTML = buildWeatherHtml(weather, { recorded: true });
+}
+
+// `push` adds the launch to the address, so Back closes it. Not wanted when the
+// address is what opened it.
+function openLaunch(key, { push = true, opener } = {}) {
+  const entry = history.launches.find((l) => l.key === key);
+  if (!entry) return false;
+  if (isOverlayOpen(els.modal)) closeOverlay();
+  openKey = key;
+  if (push) window.history.pushState({ launch: key }, "", pageUrl(key));
+  openOverlay(els.modal, {
+    returnFocusTo: opener,
+    onClose: () => {
+      openKey = "";
+      if (launchInUrl() !== key) return;
+      if (window.history.state?.launch === key) window.history.back();
+      else window.history.replaceState(null, "", pageUrl());
+    }
+  });
+  paintLaunch(entry);
+  return true;
+}
+
+function followAddress() {
+  const key = launchInUrl();
+  if (key === openKey) return;
+  if (key) openLaunch(key, { push: false });
+  else if (isOverlayOpen(els.modal)) closeOverlay();
 }
 
 // ---- Loading -----------------------------------------------------------------
@@ -323,6 +416,12 @@ async function load() {
     els.search.value = choices.search;
     describe();
     render();
+    const wanted = launchInUrl();
+    if (wanted && !openLaunch(wanted, { push: false })) {
+      window.history.replaceState(null, "", pageUrl());
+      els.note.hidden = false;
+      els.note.textContent = "The launch in that link isn't in the list yet.";
+    }
     document.body.classList.remove("has-failed");
   } catch (error) {
     console.error(error);

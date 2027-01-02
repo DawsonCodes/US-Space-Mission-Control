@@ -2,6 +2,7 @@
 // every request is counted and retried the same way.
 
 import {
+  LL2_THROTTLE,
   WORKFLOW_REQUEST_CEILING,
   WORKFLOW_RETRIES,
   WORKFLOW_RETRY_BASE_MS
@@ -37,14 +38,24 @@ function countRequest(url, { retry = false } = {}) {
   usage.byFeed[feed] = (usage.byFeed[feed] || 0) + 1;
 }
 
+const HEADERS = { "User-Agent": "Space-Mission-Control data refresh (github.com/DawsonCodes)" };
+
+// How many requests this runner has left this hour, as Launch Library counts them.
+// Asking is free, so it is not counted in `usage`.
+export async function requestsLeft() {
+  const response = await fetch(LL2_THROTTLE, { headers: HEADERS });
+  if (!response.ok) throw new Error(`The allowance could not be read: ${response.status}`);
+  const { your_request_limit: limit, current_use: used } = await response.json();
+  if (!Number.isFinite(limit) || !Number.isFinite(used)) throw new Error("The allowance could not be read");
+  return Math.max(0, limit - used);
+}
+
 // One request, with retries. A 429 or a 5xx on a CI runner is worth waiting out;
-// publishing a partial list would leave every visitor with it for half an hour.
+// publishing a partial list would leave every visitor with it until the next run.
 export async function request(url, attempt = 0) {
   countRequest(url, { retry: attempt > 0 });
   try {
-    const response = await fetch(url, {
-      headers: { "User-Agent": "Space-Mission-Control data refresh (github.com/DawsonCodes)" }
-    });
+    const response = await fetch(url, { headers: HEADERS });
 
     if (response.status === 429 || response.status >= 500) {
       throw new Error(`Launch API returned ${response.status}`);

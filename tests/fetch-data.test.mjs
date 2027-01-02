@@ -21,8 +21,9 @@ const check = async (label, fn) => {
 // Run the real script in a child process with fetch replaced by a stub loaded
 // through --import, and with the output directory pointed at a temp checkout.
 // `fail` is a pattern of URLs that never answer, `emptyFrom` the offset at which
-// pages start coming back empty, and `dir` reuses an earlier run's output.
-async function runScript({ total, previousTotal = 3, failFirst = 0, gap = 0, fail = "", emptyFrom = Infinity, dir = null }) {
+// pages start coming back empty, `used` what Launch Library says is already spent
+// this hour, `historyTotal` how long its history is, and `dir` reuses an earlier run's output.
+async function runScript({ total, previousTotal = 3, failFirst = 0, gap = 0, fail = "", emptyFrom = Infinity, used = 15, historyTotal = 7722, dir = null }) {
   dir ||= await mkdtemp(join(tmpdir(), "usmc-fetch-"));
   await mkdir(join(dir, "data"), { recursive: true });
 
@@ -35,9 +36,11 @@ const PREVIOUS_TOTAL = ${previousTotal};
 let failsLeft = ${failFirst};
 const FAIL = ${JSON.stringify(fail)};
 const EMPTY_FROM = ${emptyFrom};
-// Recent, because weather is only recorded for about the last three months.
+const USED = ${used};
+const HISTORY_TOTAL = ${historyTotal};
 const DAYS_AGO = (i) => new Date(Date.now() - (i + 1) * 86400000).toISOString();
 globalThis.__calls = [];
+const FIRST = (Math.floor(Date.now() / 86400000) - HISTORY_TOTAL) * 86400000;
 
 const record = (id, i) => ({
   id: id + i, name: "Mission " + i, net: id === "prev-" ? DAYS_AGO(i) : "2035-11-0" + ((i % 9) + 1) + "T00:00:00Z",
@@ -51,16 +54,24 @@ const record = (id, i) => ({
 globalThis.fetch = async (url) => {
   const text = String(url);
   globalThis.__calls.push(text);
-  if (text.includes("open-meteo")) {
-    console.log("WEATHER " + text);
-    const start = Date.parse(new URL(text).searchParams.get("start_date")) / 1000;
-    const time = Array.from({ length: 72 }, (_, i) => start + i * 3600);
-    return { ok: true, status: 200, json: async () => ({ hourly: { time, temperature_2m: time.map(() => 21) } }) };
+  if (text.includes("api-throttle")) {
+    console.log("THROTTLE");
+    if (FAIL && new RegExp(FAIL).test(text)) return { ok: false, status: 503, json: async () => ({}) };
+    return { ok: true, status: 200, json: async () => ({ your_request_limit: 15, current_use: USED }) };
   }
   console.log("CALL " + text);
   if (FAIL && new RegExp(FAIL).test(text)) return { ok: false, status: 503, json: async () => ({}) };
 
   if (failsLeft > 0) { failsLeft -= 1; return { ok: false, status: 503, json: async () => ({}) }; }
+
+  // History pages are a date onwards, oldest first. One launch a day, up to yesterday.
+  if (text.includes("net__gte=")) {
+    const from = Date.parse(new URL(text).searchParams.get("net__gte"));
+    const first = Math.max(0, Math.round((from - FIRST) / 86400000));
+    const size = Math.max(0, Math.min(100, HISTORY_TOTAL - first));
+    const results = Array.from({ length: size }, (_, i) => ({ ...record("old-", first + i), net: new Date(FIRST + (first + i) * 86400000).toISOString() }));
+    return { ok: true, status: 200, json: async () => ({ count: HISTORY_TOTAL - first, results }) };
+  }
 
   const isPrevious = text.includes("/previous/");
   // LL2 reports every completed launch it knows about in the count field, over
@@ -92,6 +103,9 @@ globalThis.fetch = async (url) => {
 
   return { dir, ...output, calls: (output.out.match(/^CALL .*/gm) || []).map((l) => l.slice(5)) };
 }
+
+const readIndex = async (dir) => JSON.parse(await readFile(join(dir, "data", "history", "index.json"), "utf8"));
+const historyCalls = (run) => run.calls.filter((c) => c.includes("net__gte=")).length;
 
 const readSnapshot = async (dir, name) =>
   JSON.parse(await readFile(join(dir, "data", name), "utf8"));
@@ -129,10 +143,20 @@ await check("the snapshot carries a schema and a generation time", async () => {
   await rm(dir, { recursive: true, force: true });
 });
 
-await check("completed launches are published too", async () => {
-  const { dir } = await runScript({ total: 4, previousTotal: 6 });
-  const snap = await readSnapshot(dir, "previous.json");
-  assert.equal(snap.launches.length, 6);
+await check("completed launches are filed in the history, and nowhere else", async () => {
+  const { dir } = await runScript({ total: 5, previousTotal: 3 });
+  assert.ok((await readIndex(dir)).total >= 3);
+  await assert.rejects(readSnapshot(dir, "previous.json"), { code: "ENOENT" });
+  await rm(dir, { recursive: true, force: true });
+});
+
+await check("the file the old panel read is cleared away", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "usmc-fetch-"));
+  await mkdir(join(dir, "data"), { recursive: true });
+  await writeFile(join(dir, "data", "previous.json"), "{}", "utf8");
+  const { code } = await runScript({ total: 5, dir });
+  assert.equal(code, 0);
+  await assert.rejects(readSnapshot(dir, "previous.json"), { code: "ENOENT" });
   await rm(dir, { recursive: true, force: true });
 });
 
@@ -184,7 +208,7 @@ await check("an unchanged dataset is not rewritten, so the repo does not churn",
 });
 
 await check("the run publishes exactly what it spent on the API", async () => {
-  const { dir, out } = await runScript({ total: 237, previousTotal: 5 });
+  const { dir, out } = await runScript({ total: 237, previousTotal: 5, used: 13 });
   const snap = await readSnapshot(dir, "launches.json");
 
   assert.ok(snap.apiUsage, "apiUsage missing from the snapshot");
@@ -206,9 +230,6 @@ await check("the completed-launch feed is never paged", async () => {
   assert.equal(previousCalls.length, 1, `previous feed made ${previousCalls.length} requests`);
   assert.ok(!previousCalls.some((c) => c.includes("offset=")), "the previous feed was paged");
 
-  const snap = await readSnapshot(dir, "previous.json");
-  assert.equal(snap.launches.length, 20, "the window we actually keep");
-  assert.equal(snap.truncated, false, "taking the head deliberately is not truncation");
   assert.ok(!/previous.*truncated/.test(out), `previous reported as truncated: ${out}`);
   await rm(dir, { recursive: true, force: true });
 });
@@ -254,11 +275,9 @@ await check("a huge feed stops paging rather than blowing the hourly allowance",
 await check("the published spend sits inside the hourly allowance", async () => {
   const { dir } = await runScript({ total: 237 });
   const snap = await readSnapshot(dir, "launches.json");
-  const perHour = snap.apiUsage.requests * snap.apiUsage.runsPerHour;
-  assert.ok(
-    perHour <= snap.apiUsage.hourlyBudget,
-    `the schedule would spend ${perHour} an hour against a budget of ${snap.apiUsage.hourlyBudget}`
-  );
+  // The schedule asks for two runs an hour.
+  const perHour = snap.apiUsage.requests * 2;
+  assert.ok(perHour <= snap.apiUsage.hourlyBudget, `two runs would spend ${perHour} of ${snap.apiUsage.hourlyBudget}`);
   await rm(dir, { recursive: true, force: true });
 });
 
@@ -282,49 +301,12 @@ await check("changing only the request count does not trigger a commit", async (
   await rm(first.dir, { recursive: true, force: true });
 });
 
-await check("recorded weather is published with the completed launches", async () => {
-  const { dir, out } = await runScript({ total: 4, previousTotal: 3 });
-  const snap = await readSnapshot(dir, "previous.json");
-  assert.equal(snap.launches.length, 3);
-  for (const launch of snap.launches) {
-    assert.equal(launch.weather?.status, "ok", `${launch.id} has no reading: ${JSON.stringify(launch.weather)}`);
-  }
-  assert.match(out, /weather: 0 carried forward, 3 looked up/);
-  await rm(dir, { recursive: true, force: true });
-});
-
-await check("a launch already carrying weather is not looked up again", async () => {
-  // The point of publishing it: one lookup per launch, ever, for everybody.
-  const first = await runScript({ total: 4, previousTotal: 3 });
-  const before = await readSnapshot(first.dir, "previous.json");
-  const withWeather = before.launches.filter((l) => l.weather).length;
-  assert.equal(withWeather, 3, "nothing was stored, so there is nothing to carry forward");
-
-  const stub = join(first.dir, "stub.mjs");
-  const rerun = await new Promise((resolve) => {
-    const child = spawn(process.execPath, ["--import", `file://${stub}`, join(ROOT, "scripts/fetch-data.mjs")], {
-      cwd: first.dir,
-      env: { ...process.env, USMC_DATA_DIR: join(first.dir, "data"), USMC_REQUEST_GAP_MS: "0", USMC_RETRY_BASE_MS: "10" }
-    });
-    let out = "";
-    child.stdout.on("data", (d) => (out += d));
-    child.stderr.on("data", (d) => (out += d));
-    child.on("close", (code) => resolve({ code, out }));
-  });
-
-  assert.equal(rerun.code, 0);
-  const carried = Number(/weather: (\d+) carried forward/.exec(rerun.out)?.[1]);
-  const looked = Number(/carried forward, (\d+) looked up/.exec(rerun.out)?.[1]);
-  assert.equal(carried, withWeather, `expected ${withWeather} carried forward, got ${carried}`);
-  assert.equal(looked, 0, `looked up ${looked} again instead of reusing them`);
+await check("a short answer does not take launches out of the history", async () => {
+  const first = await runScript({ total: 4, previousTotal: 12 });
+  const before = (await readIndex(first.dir)).total;
+  await runScript({ total: 4, previousTotal: 1, dir: first.dir });
+  assert.ok((await readIndex(first.dir)).total >= before);
   await rm(first.dir, { recursive: true, force: true });
-});
-
-await check("a short answer does not empty the completed-launch window", async () => {
-  const { dir } = await runScript({ total: 4, previousTotal: 12 });
-  await runScript({ total: 4, previousTotal: 1, dir });
-  assert.equal((await readSnapshot(dir, "previous.json")).launches.length, 12);
-  await rm(dir, { recursive: true, force: true });
 });
 
 await check("a failing completed-launch feed does not hold back the upcoming list", async () => {
@@ -347,7 +329,6 @@ await check("history that cannot be fetched does not hold back anything else", a
   const { dir, code, out } = await runScript({ total: 4, previousTotal: 12, fail: "net__gte=" });
   assert.equal(code, 0, out);
   assert.equal((await readSnapshot(dir, "launches.json")).launches.length, 4);
-  assert.equal((await readSnapshot(dir, "previous.json")).launches.length, 12);
   const index = JSON.parse(await readFile(join(dir, "data", "history", "index.json"), "utf8"));
   assert.equal(index.total, 12, "the newest launches should still be filed");
   assert.equal(index.complete, false);
@@ -355,11 +336,43 @@ await check("history that cannot be fetched does not hold back anything else", a
 });
 
 await check("a full schedule leaves history one request, and never goes over the budget", async () => {
-  const { dir, calls } = await runScript({ total: 495, previousTotal: 20 });
-  const api = calls.filter((c) => !c.includes("open-meteo"));
-  assert.ok(api.length <= 7, `${api.length} requests in one run`);
-  assert.equal(calls.filter((c) => c.includes("net__gte=")).length, 1);
-  await rm(dir, { recursive: true, force: true });
+  const run = await runScript({ total: 495, previousTotal: 20, fail: "api-throttle" });
+  assert.ok(run.calls.length <= 7, `${run.calls.length} requests in one run`);
+  assert.equal(historyCalls(run), 1, "an allowance that cannot be read means the usual budget");
+  await rm(run.dir, { recursive: true, force: true });
+});
+
+await check("while history is being collected, a run uses what is left of the hour and keeps one back", async () => {
+  // Five upcoming pages and the newest completed launches are spent by then.
+  const run = await runScript({ total: 495, previousTotal: 20, used: 6 });
+  assert.equal(historyCalls(run), 8);
+  const index = await readIndex(run.dir);
+  assert.equal(index.complete, false);
+  assert.ok(index.collectedAt, "nothing says this hour's allowance is spent");
+
+  // The next run inside the hour goes back to its own share.
+  const again = await runScript({ total: 495, previousTotal: 20, used: 6, dir: run.dir });
+  assert.equal(historyCalls(again), 1);
+  assert.ok(!again.out.includes("THROTTLE"));
+  await rm(run.dir, { recursive: true, force: true });
+});
+
+await check("an allowance already spent elsewhere is left alone", async () => {
+  const run = await runScript({ total: 495, previousTotal: 20, used: 15 });
+  assert.equal(historyCalls(run), 0);
+  assert.equal(run.code, 0);
+  await rm(run.dir, { recursive: true, force: true });
+});
+
+await check("once history is complete, a run asks for none of it", async () => {
+  const first = await runScript({ total: 4, previousTotal: 3, used: 2, historyTotal: 150 });
+  const index = await readIndex(first.dir);
+  assert.equal(index.complete, true, first.out);
+  assert.equal(index.collectedAt, undefined);
+  const next = await runScript({ total: 4, previousTotal: 3, used: 2, historyTotal: 150, dir: first.dir });
+  assert.equal(historyCalls(next), 0);
+  assert.ok(!next.out.includes("THROTTLE"));
+  await rm(first.dir, { recursive: true, force: true });
 });
 
 await check("an incomplete list is not published over a complete one", async () => {

@@ -78,9 +78,6 @@ const generatedAt = new Date(Date.now() - PUBLISHED_MINUTES_AGO * 60 * 1000).toI
 
 globalThis.fetch = async (url) => {
   const text = String(url);
-  if (text.includes("previous.json")) {
-    return { ok: true, json: async () => ({ schema: SNAPSHOT_SCHEMA, generatedAt, launches: [] }) };
-  }
   if (text.includes("launches.json")) {
     return {
       ok: true,
@@ -110,16 +107,6 @@ const check = (label, fn) => {
 await new Promise((r) => setTimeout(r, 250));
 
 // ---------- the countdown anchor -------------------------------------------
-check("the countdown follows the workflow's schedule, not the data's age", () => {
-  // A run that finds nothing changed publishes nothing, so the age keeps
-  // growing while the next check is still minutes away. Deriving the countdown
-  // from the age made it stick on "due now" until something happened to change.
-  const text = nodes.get("refreshWindowText").textContent;
-  const remaining = Number(/Next check in (\d+) minutes?/.exec(text)?.[1]);
-  assert.ok(Number.isFinite(remaining), `no countdown in readout: ${text}`);
-  assert.ok(remaining >= 1 && remaining <= 30, `${remaining} is outside the cycle (${text})`);
-  assert.ok(!/due now/i.test(text), "the countdown parked instead of counting");
-});
 
 check("every clock position lands on the next scheduled boundary", () => {
   const at = (hhmm) => {
@@ -190,35 +177,17 @@ check("two tabs opened at different times agree on the next check", () => {
   assert.equal(msUntilNextScheduledCheck(t), msUntilNextScheduledCheck(t));
 });
 
-check("the age shown matches how long ago the data was published", () => {
-  const text = nodes.get("refreshWindowText").textContent;
-  const ago = Number(/Last change (\d+) minutes? ago/.exec(text)?.[1]);
-  assert.ok(Math.abs(ago - PUBLISHED_MINUTES_AGO) <= 1, `expected ~${PUBLISHED_MINUTES_AGO}, got ${ago} (${text})`);
+check("the page knows when the data was published, not when it was read", () => {
+  // Every tab anchors to this, so a reload does not make old data look new.
+  assert.ok(Math.abs(state.lastUpdated - Date.parse(generatedAt)) < 1000);
 });
 
 check("a long gap reads in hours and days, not hundreds of minutes", () => {
-  // The workflow leaves the file byte-identical when nothing has moved, so the
-  // age is routinely hours old and read as "Updated 344 minutes ago". The
-  // countdown keeps its minutes because the schedule bounds it at thirty.
+  // The file is left alone when nothing has moved, so its age is routinely hours.
   assert.equal(cacheAgeLabel(344 * 60 * 1000), "5 hours ago");
   assert.equal(cacheAgeLabel(30 * 60 * 60 * 1000), "1 day ago");
-
   const src = readFileSync("js/main.js", "utf8");
-  const fn = /function setRefreshWindow\([\s\S]*?\n}/.exec(src)[0];
-  assert.match(fn, /Last change \$\{cacheAgeLabel\(since\)\}/, "the age is formatted minutes-only again");
-  assert.ok(!/minutesLabel\(since\)/.test(fn), "the minutes-only formatter is back on the age");
-});
-
-check("a reload does not restart the countdown at thirty minutes", () => {
-  // A fresh tab reads the same published stamp, so it computes the same
-  // remaining time. Simulated by re-deriving from state, which is what a new
-  // page load would do from the same snapshot.
-  const text = nodes.get("refreshWindowText").textContent;
-  assert.ok(!/Next update in 30 minutes/.test(text), `countdown restarted: ${text}`);
-  assert.ok(
-    Math.abs(state.lastUpdated - Date.parse(generatedAt)) < 1000,
-    "state should carry the publish time, which is what every tab anchors to"
-  );
+  assert.match(/function aboutStatus\([\s\S]*?\n}/.exec(src)[0], /"Last change", [^\n]*cacheAgeLabel\(/);
 });
 
 // ---------- the status banner ----------------------------------------------

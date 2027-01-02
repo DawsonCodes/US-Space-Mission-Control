@@ -84,7 +84,6 @@ const published = {
 let launchFetches = 0;
 globalThis.fetch = async (url) => {
   const text = String(url);
-  if (text.includes("previous.json")) return { ok: true, json: async () => ({ schema: SNAPSHOT_SCHEMA, generatedAt: at(-DAY), launches: [] }) };
   if (text.includes("launches.json")) { launchFetches += 1; return { ok: true, json: async () => published }; }
   throw new Error(`no API calls expected: ${text}`);
 };

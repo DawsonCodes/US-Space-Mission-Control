@@ -8,9 +8,7 @@ import { state } from "./state.js";
 import {
   escapeHtml,
   safeUrl,
-  formatDate,
   formatNet,
-  formatCompactDate,
   getCountdownText,
   getCountdownParts,
   validTimeZone
@@ -30,30 +28,26 @@ import {
 import { keepFocus } from "./focus.js";
 import { WEATHER_FORECAST_DAYS } from "./config.js";
 import {
-  ORG,
   orgTags,
   rocketKey,
   classifyMissionType,
-  missionTypeBadgeClass,
-  MISSION_TYPE_LABELS,
   flightType,
-  FLIGHT_TYPE_LABELS,
   normalizeStatus,
-  statusBadgeClass,
-  launchOutcome,
-  outcomeBadgeClass,
-  OUTCOME_LABELS,
-  OUTCOME_MEANING
+  statusBadgeClass
 } from "./organizations.js";
-import { countCountries, countryTotals, orgColor, orgName, providerTotals } from "./providers.js";
+import { countCountries, countryTotals, orgColor, providerTotals } from "./providers.js";
 import { buildTabsHtml, buildTilesHtml, TILE_COUNT, totalsFor } from "./provider-view.js";
-import { resolveLaunchImage, launchImageAlt, launchImageLabel } from "./images.js";
+import { resolveLaunchImage, launchImageAlt } from "./images.js";
 import {
-  weatherCodeLabel,
-  formatTemperature,
-  formatSpeed,
-  formatDistance
-} from "./weather.js";
+  accentAttrs,
+  buildWeatherHtml,
+  detailDate,
+  detailsMediaHtml,
+  flightTypeBadgeHtml,
+  missionTypeBadgeHtml,
+  orgBadgesHtml,
+  padMapSectionHtml
+} from "./launch-view.js";
 import { createStatusTimer, statusDuration } from "./status-timer.js";
 
 export const els = {
@@ -82,10 +76,6 @@ export const els = {
   orgColorsContent: document.getElementById("orgColorsContent"),
   moreMenu: document.getElementById("moreMenu"),
   nextLaunchCard: document.getElementById("nextLaunchCard"),
-  dataSource: document.getElementById("dataSource"),
-  lastUpdated: document.getElementById("lastUpdated"),
-  refreshWindow: document.getElementById("refreshWindow"),
-  refreshWindowText: document.getElementById("refreshWindowText"),
   footerMeta: document.getElementById("footerMeta"),
   btnUseDemo: document.getElementById("btnUseDemo"),
   btnAbout: document.getElementById("btnAbout"),
@@ -93,9 +83,6 @@ export const els = {
   aboutModal: document.getElementById("aboutModal"),
   aboutContent: document.getElementById("aboutContent"),
   legendModal: document.getElementById("legendModal"),
-  btnPrevious: document.getElementById("btnPrevious"),
-  previousModal: document.getElementById("previousModal"),
-  previousContent: document.getElementById("previousContent"),
   btnClearFilters: document.getElementById("btnClearFilters"),
   btnRandom: document.getElementById("btnRandom"),
   btnSaved: document.getElementById("btnSaved"),
@@ -277,23 +264,6 @@ export function setupStatusBanner() {
   el.addEventListener("focusout", resume);
 }
 
-// Format a launch date explicitly in local or UTC, independent of the global
-// time-mode toggle (the details modal shows both).
-function detailDate(dateString, utc = false) {
-  const date = new Date(dateString);
-  if (Number.isNaN(date.getTime())) return "Unknown time";
-  const options = {
-    year: "numeric",
-    month: "short",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZoneName: "short"
-  };
-  if (utc) options.timeZone = "UTC";
-  return new Intl.DateTimeFormat(undefined, options).format(date);
-}
-
 // Format a launch date in its launch-site timezone for the details modal, or
 // null when the launch has no usable timezone (the modal then omits the row).
 function siteDate(launch) {
@@ -314,56 +284,6 @@ function siteDate(launch) {
 
 function concise(launch) {
   return launch.location || launch.padName || "Location pending";
-}
-
-// ----- Organization accent stripe -----------------------------------------
-// The coloured edge on a card. One organization gets a solid stripe; a shared
-// mission (a NASA payload on a SpaceX rocket, say) splits the stripe into an
-// equal band per organization, so you can tell at a glance whose launch it is
-// and when two of them are flying it together.
-
-// Bands stay readable up to three; beyond that the stripe would be mush.
-const MAX_ACCENT_BANDS = 3;
-
-// The stripe references the live :root tokens rather than resolved hex values,
-// so a colour customized in the panel restyles every stripe immediately.
-export function accentStripe(launch) {
-  const bands = orgTags(launch).slice(0, MAX_ACCENT_BANDS);
-
-  if (bands.length === 0) return { primary: "", bands: 0, style: "" };
-  return {
-    primary: bands[0],
-    bands: bands.length,
-    style: bands.map((tag, i) => `--accent-${i + 1}:${orgColor(tag)}`).join(";")
-  };
-}
-
-// Ready-made attributes for an element that should carry the stripe.
-function accentAttrs(launch, extraStyle = "") {
-  const stripe = accentStripe(launch);
-  if (!stripe.bands) return extraStyle ? ` style="${escapeHtml(extraStyle)}"` : "";
-  const style = [stripe.style, extraStyle].filter(Boolean).join(";");
-  return ` data-accent="${escapeHtml(stripe.primary)}" data-accent-bands="${stripe.bands}" style="${escapeHtml(style)}"`;
-}
-
-// ----- Badge builders -----------------------------------------------------
-
-function orgBadgesHtml(launch) {
-  return orgTags(launch)
-    .map((tag) => `<span class="badge org-badge" style="--org-accent:${escapeHtml(orgColor(tag))}">${escapeHtml(orgName(tag))}</span>`)
-    .join("");
-}
-
-function missionTypeBadgeHtml(launch) {
-  const type = classifyMissionType(launch);
-  return `<span class="badge ${missionTypeBadgeClass(type)}">${escapeHtml(MISSION_TYPE_LABELS[type])}</span>`;
-}
-
-// Flight-type badge — omitted entirely when the type is unknown (no claim).
-function flightTypeBadgeHtml(launch) {
-  const ft = flightType(launch);
-  if (ft === "unknown") return "";
-  return `<span class="badge flight-${ft}">${escapeHtml(FLIGHT_TYPE_LABELS[ft])}</span>`;
 }
 
 function statusBadgeHtml(launch) {
@@ -401,12 +321,17 @@ function webcastActionHtml(launch) {
   return `<a class="${cls}" href="${escapeHtml(w.url)}" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(`${w.label} for ${launch.name}`)}">${escapeHtml(w.label)}</a>`;
 }
 
-// Inner markup for a save/saved button. The star is its own element so it can
-// be tinted gold while the rest of the pill stays green (and so the confetti
-// burst has something to originate from).
-export function favoriteButtonInner(active) {
-  return `<span class="fav-star" aria-hidden="true">${active ? "★" : "☆"}</span><span class="fav-label">${active ? "Saved" : "Save"}</span>`;
-}
+// The star points up after a fifth of a turn just as it did before one, so turning
+// it a notch looks like a spin and leaves it where it was. The rays sit between
+// its points. Both words are always there, so the button never changes width.
+const STAR = "M12.00 2.00L14.53 8.52L21.51 8.91L16.09 13.33L17.88 20.09L12.00 16.30L6.12 20.09L7.91 13.33L2.49 8.91L9.47 8.52Z";
+const RAYS = [36, 108, 180, 252, 324]
+  .map((angle) => `<g transform="rotate(${angle} 12 12)"><path d="M12 3.4V-.4" /></g>`)
+  .join("");
+const SAVE_BUTTON_INNER =
+  `<span class="fav-star" aria-hidden="true"><svg viewBox="0 0 24 24">` +
+  `<g class="fav-rays">${RAYS}</g><g class="fav-turn"><path class="fav-line" d="${STAR}" /><path class="fav-fill" d="${STAR}" /></g>` +
+  `</svg></span><span class="fav-label"><span>Save</span><span>Saved</span></span>`;
 
 function favoriteButtonHtml(launch, { variant = "grid" } = {}) {
   const active = isFavorite(launch.id);
@@ -414,7 +339,7 @@ function favoriteButtonHtml(launch, { variant = "grid" } = {}) {
   // One fixed name, with aria-pressed carrying the state. Changing the name as
   // well said it twice, and the two drifted apart once the button was pressed.
   const aria = `Save ${launch.name}`;
-  return `<button class="${cls} ${active ? "is-active" : ""}" data-favorite-id="${escapeHtml(launch.id)}" type="button" aria-pressed="${active}" aria-label="${escapeHtml(aria)}">${favoriteButtonInner(active)}</button>`;
+  return `<button class="${cls} ${active ? "is-active" : ""}" data-favorite-id="${escapeHtml(launch.id)}" type="button" aria-pressed="${active}" aria-label="${escapeHtml(aria)}">${SAVE_BUTTON_INNER}</button>`;
 }
 
 // ----- Reset / inputs -----------------------------------------------------
@@ -459,15 +384,21 @@ export function syncSearchClear() {
   if (els.btnClearSearch) els.btnClearSearch.hidden = state.keyword === "";
 }
 
-export function syncGridFavorite(id) {
-  const fav = isFavorite(id);
-  els.results
-    .querySelectorAll(`[data-favorite-id=${JSON.stringify(id)}]`)
-    .forEach((btn) => {
-      btn.classList.toggle("is-active", fav);
-      btn.setAttribute("aria-pressed", String(fav));
-      btn.innerHTML = favoriteButtonInner(fav);
-    });
+const saveButtons = (id) => document.querySelectorAll(`.favorite-btn[data-favorite-id=${JSON.stringify(id)}]`);
+
+// Every Save button for a mission: its card, the featured mission and the details.
+// They stay in the page and only change state, which is what lets ANIM-16 run.
+export function syncSaveButtons(id) {
+  const saved = isFavorite(id);
+  saveButtons(id).forEach((button) => {
+    button.classList.toggle("is-active", saved);
+    button.setAttribute("aria-pressed", String(saved));
+  });
+}
+
+// The rays are for the moment of saving, not for every button drawn as saved.
+export function playSaved(id) {
+  saveButtons(id).forEach((button) => replay(button, "is-saving", 900)); // ANIM-16
 }
 
 export function renderSavedCount() {
@@ -541,8 +472,8 @@ export function setLoadingState() {
 
 // ----- Hero spotlight -----------------------------------------------------
 
-// One place decides how a data source is described, so the hero pill, the About
-// panel and the footer can never disagree. "snapshot" is the published file,
+// One place decides how a data source is described, so the About panel and the
+// footer can never disagree. "snapshot" is the published file,
 // "live" is a direct API call, "dev" is the development mirror behind the Debug
 // switch, and "cache" is this browser's saved copy.
 export function dataSourceLabel() {
@@ -553,16 +484,6 @@ export function dataSourceLabel() {
     case "dev": return "Development mirror";
     case "cache": return "Saved data";
     default: return "Not loaded";
-  }
-}
-
-export function renderHeroMeta() {
-  const source = dataSourceLabel();
-  if (els.dataSource) els.dataSource.textContent = source;
-  if (els.lastUpdated) {
-    els.lastUpdated.textContent = state.lastUpdated
-      ? `Updated ${formatCompactDate(state.lastUpdated)}`
-      : "Loading";
   }
 }
 
@@ -626,7 +547,7 @@ export function launchClock(launch, { compact = false } = {}) {
 }
 
 // The few launches after the featured one, for the space beside it on a desktop.
-const UP_NEXT_COUNT = 3;
+const UP_NEXT_COUNT = 5;
 
 export function buildUpNextHtml(launches) {
   const rows = launches
@@ -1125,53 +1046,6 @@ function paintDrawer() {
 
 // ----- Details modal content ---------------------------------------------
 
-// Keyless OpenStreetMap link for a launch pad. Built only from validated
-// finite coordinates, run through safeUrl, and opened by the user on demand —
-// no map tiles or third-party requests are loaded into the app itself.
-// Mission or rocket imagery for the detail views. Same resolver the cards use,
-// so it falls back to the neutral placeholder rather than stand-in artwork, and
-// it carries the compositor hints that keep the bitmap from resampling.
-function detailsMediaHtml(launch) {
-  const { src, kind } = resolveLaunchImage(launch);
-  if (!src) {
-    return `
-      <div class="details-media is-empty" aria-hidden="true">
-        <span>No mission image available</span>
-      </div>`;
-  }
-  return `
-    <figure class="details-media">
-      <img src="${escapeHtml(src)}" alt="${escapeHtml(launchImageAlt(launch))}" loading="lazy" decoding="async" />
-      <figcaption>${escapeHtml(launchImageLabel(kind))} from Launch Library 2</figcaption>
-    </figure>`;
-}
-
-function padMapSectionHtml(launch) {
-  const lat = launch.padLat;
-  const lon = launch.padLon;
-  if (typeof lat !== "number" || typeof lon !== "number") return "";
-  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return "";
-  if (Math.abs(lat) > 90 || Math.abs(lon) > 180) return "";
-
-  const la = lat.toFixed(5);
-  const lo = lon.toFixed(5);
-  const url = safeUrl(
-    `https://www.openstreetmap.org/?mlat=${encodeURIComponent(la)}&mlon=${encodeURIComponent(lo)}#map=15/${encodeURIComponent(la)}/${encodeURIComponent(lo)}`
-  );
-  if (!url) return "";
-
-  const padLabel = launch.padName || "launch pad";
-  const place = [launch.padName, launch.location].filter(Boolean).map(escapeHtml).join("<br />");
-  return `
-    <section class="pad-map">
-      <h4 class="pad-map-heading">Launch pad map</h4>
-      ${place ? `<p class="pad-map-place">${place}</p>` : ""}
-      <a class="card-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(`Open map for ${padLabel}`)}">Open pad map</a>
-      <p class="pad-map-attribution">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors.</p>
-    </section>
-  `;
-}
-
 export function buildDetailsContent(launch) {
   const locationLabel = [launch.padName, launch.location].filter(Boolean).join(" • ");
   // Validated at the sink rather than on the strength of a comment about what
@@ -1303,7 +1177,7 @@ export function buildAboutContent(status) {
   return `
     <header class="dialog-head">
       <h2 id="aboutTitle" class="dialog-title">About this data</h2>
-      <p class="dialog-sub">Rocket launches worldwide, checked every 30 minutes.</p>
+      <p class="dialog-sub">Rocket launches worldwide, updated several times a day.</p>
     </header>
 
     <div class="fresh" data-about-status>${aboutStatusHtml(status)}</div>
@@ -1348,15 +1222,14 @@ export function buildAboutContent(status) {
   `;
 }
 
-// Where the data stands right now. js/main.js owns the schedule and passes it in,
-// and rewrites only this part while the panel is open.
-export function aboutStatusHtml({ tone = "ok", facts = [], progress = null } = {}) {
+// Where the data stands right now. js/main.js works it out, passes it in, and
+// rewrites only this part while the panel is open.
+export function aboutStatusHtml({ tone = "ok", facts = [] } = {}) {
   return `
     <span class="fresh-dot is-${tone}" aria-hidden="true"></span>
     <dl class="fresh-facts">
       ${facts.map(([label, value]) => `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`).join("")}
     </dl>
-    ${progress === null ? "" : `<span class="fresh-line" aria-hidden="true"><span style="transform: scaleX(${progress.toFixed(3)})"></span></span>`}
   `;
 }
 
@@ -1393,7 +1266,7 @@ function dateScaleHtml(launches) {
     </section>`;
 }
 
-// What the data costs. The scheduled update publishes what it spent, and this
+// What the data costs. The scheduled update publishes what it used, and this
 // browser counts its own, which is normally none.
 function budgetMeterHtml() {
   const spend = state.apiUsage;
@@ -1403,102 +1276,23 @@ function budgetMeterHtml() {
     : `Your browser has sent ${Object.entries(mine.byHost).map(([host, n]) => `${n} to the ${host}`).join(" and ")}.`;
   if (!spend) return `<p class="about-note">${escapeHtml(browserLine)}</p>`;
 
-  const runs = spend.runsPerHour || 2;
   const budget = spend.hourlyBudget || 15;
-  const perHour = spend.requests * runs;
-  // Every planned run fits the limit, so this only changes color when retries
-  // push a run past its plan.
-  const level = perHour > budget ? " is-over" : perHour === budget ? " is-tight" : "";
+  const level = spend.requests > budget ? " is-over" : spend.requests === budget ? " is-tight" : "";
   const feeds = Object.entries(spend.byFeed || {}).filter(([, n]) => n).map(([feed, n]) => `${n} ${FEED_LABELS[feed] || feed}`);
-  const runLine = `${plural(spend.requests, "request")} every ${Math.round(60 / runs)} minutes` +
-    (feeds.length ? `: ${feeds.join(", ")}` : "") +
+  const runLine = `Used by the last update${feeds.length ? `: ${feeds.join(", ")}` : ""}` +
     (spend.retries ? `, with ${plural(spend.retries, "retry", "retries")}` : "") + ".";
 
   return `
     <div class="budget${level}">
       <p class="budget-figure">
-        <strong>${perHour}</strong>
+        <strong>${spend.requests}</strong>
         <span>of ${budget} allowed an hour</span>
       </p>
       <div class="budget-track" aria-hidden="true">
-        <span class="budget-fill" style="width: ${Math.min(100, Math.round((perHour / budget) * 100))}%"></span>
+        <span class="budget-fill" style="width: ${Math.min(100, Math.round((spend.requests / budget) * 100))}%"></span>
       </div>
       <p class="about-note">${escapeHtml(runLine)} ${escapeHtml(browserLine)}</p>
     </div>`;
-}
-
-// ----- Weather rendering --------------------------------------------------
-
-function weatherRow(label, value) {
-  return `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`;
-}
-
-export function buildWeatherHtml(result, { compact = false, recorded = false } = {}) {
-  const heading = recorded
-    ? `<h4 class="weather-heading">Weather recorded at launch</h4>`
-    : `<h4 class="weather-heading">Weather at the pad</h4>`;
-  const note = recorded
-    ? `<p class="weather-note">Recorded at the pad for the launch hour. Data from Open-Meteo.</p>`
-    : `<p class="weather-note">Data from Open-Meteo. Not an official launch forecast.</p>`;
-  const wrap = (inner, extraNote = false) => `${heading}${inner}${extraNote ? note : ""}`;
-
-  if (!result || result.status === "loading") {
-    return wrap(
-      `<p class="weather-msg">${recorded ? "Loading recorded conditions…" : "Loading local weather…"}</p>`
-    );
-  }
-  if (result.status === "beyond-horizon") {
-    return wrap(`<p class="weather-msg">Available closer to launch.</p>`);
-  }
-  if (result.status === "unscheduled") {
-    return wrap(`<p class="weather-msg">Available once a launch time is set.</p>`);
-  }
-  if (result.status === "beyond-archive") {
-    return wrap(`<p class="weather-msg">No recorded weather is available for this date.</p>`);
-  }
-  if (result.status === "already-flown") {
-    return wrap(`<p class="weather-note">This launch has flown. Its recorded weather is in Previous launches.</p>`);
-  }
-  if (result.status === "unavailable-coords") {
-    return wrap(`<p class="weather-msg">Not available for this pad.</p>`);
-  }
-  if (result.status === "ok" && result.data) {
-    const d = result.data;
-    const fmt = (v, unit) => (v === null || v === undefined ? "—" : `${Math.round(Number(v))}${unit || ""}`);
-    const tempParts = formatTemperature(d.temperature);
-    const temp = tempParts ? tempParts.text : "—";
-    const condition = weatherCodeLabel(d.weatherCode);
-
-    if (compact) {
-      const precip =
-        d.precipitationProbability === null || d.precipitationProbability === undefined
-          ? ""
-          : ` · ${Math.round(Number(d.precipitationProbability))}% precip`;
-      return wrap(
-        `<p class="weather-compact"><strong>${escapeHtml(condition)}</strong> · ${escapeHtml(temp)}${escapeHtml(precip)}</p>`,
-        true
-      );
-    }
-
-    // American units first, then metric, the same way temperature is shown.
-    const visibility = formatDistance(d.visibility);
-    const wind = formatSpeed(d.windSpeed);
-    const gusts = formatSpeed(d.windGusts);
-    const rows = [
-      weatherRow("Conditions", condition),
-      weatherRow("Temperature", temp),
-      weatherRow("Precipitation", d.precipitationProbability === null ? "—" : `${fmt(d.precipitationProbability, "%")}`),
-      weatherRow("Cloud cover", d.cloudCover === null ? "—" : `${fmt(d.cloudCover, "%")}`),
-      weatherRow("Visibility", visibility ? visibility.text : "—"),
-      weatherRow("Wind", wind ? wind.text : "—"),
-      weatherRow("Gusts", gusts ? gusts.text : "—")
-    ].join("");
-    return wrap(`<dl class="weather-grid">${rows}</dl>`, true);
-  }
-
-  return wrap(
-    `<p class="weather-msg">${recorded ? "Not available for this launch." : "Not available right now."}</p>`
-  );
 }
 
 export function renderWeatherInto(container, result, options = {}) {
@@ -1616,7 +1410,6 @@ export function refreshFooterMeta() {
 }
 
 export function renderAll({ resultsEntrance = "none" } = {}) {
-  renderHeroMeta();
   renderHero();
   renderOverview();
   renderResults({ entrance: resultsEntrance });
@@ -1625,152 +1418,4 @@ export function renderAll({ resultsEntrance = "none" } = {}) {
   renderCoverageNote();
   updateCountdownNodes();
   refreshFooterMeta();
-}
-
-
-// ----- Previous launches --------------------------------------------------
-// A lazy, self-contained panel listing recently completed launches from every
-// provider, with an honest outcome label, the published cause when a
-// launch failed, and a link to watch the launch back.
-
-export function buildPreviousContent(
-  launches,
-  { state: viewState = "ok", message = "", retry = true } = {}
-) {
-  const head = `<h2 id="previousTitle" class="details-title">Previous launches</h2>`;
-
-  if (viewState === "loading") {
-    return `${head}<p class="previous-note">Loading recent launches…</p>`;
-  }
-  if (viewState === "error") {
-    // Retrying into a rate limit only extends it, so the action is withheld.
-    return `${head}
-      <p class="previous-note is-error">${escapeHtml(message || "Couldn't load previous launches.")}</p>
-      ${retry ? `<button class="btn" type="button" data-previous-retry>Try again</button>` : ""}`;
-  }
-  if (!Array.isArray(launches) || launches.length === 0) {
-    return `${head}<p class="previous-note">No recent launches.</p>`;
-  }
-
-  const rows = launches
-    .map((launch) => {
-      const outcome = launchOutcome(launch);
-      const replay = safeUrl(launch.webcast);
-
-      // Only failure/partial get a cause line, and we never invent one.
-      const cause =
-        outcome === "failure" || outcome === "partial"
-          ? `<p class="previous-cause">
-               <strong>What went wrong:</strong>
-               ${escapeHtml(launch.failReason || "No cause has been published.")}
-             </p>`
-          : "";
-
-      const watch = replay
-        ? `<a class="card-link btn-small" href="${escapeHtml(replay)}" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(`Watch ${launch.name}`)}">▶ Watch launch</a>`
-        : `<span class="previous-nowatch">No video available</span>`;
-
-      return `
-        <article class="previous-item"${accentAttrs(launch)}>
-          <div class="badge-row">
-            ${orgBadgesHtml(launch)}
-            <span class="badge ${outcomeBadgeClass(outcome)}">${escapeHtml(OUTCOME_LABELS[outcome])}</span>
-          </div>
-          <h3 class="previous-name">${escapeHtml(launch.name)}</h3>
-          <p class="previous-meta">
-            ${escapeHtml(formatDate(launch.net, launch.tzId))}
-            ${launch.rocket ? ` • ${escapeHtml(launch.rocket)}` : ""}
-            ${launch.location ? ` • ${escapeHtml(launch.location)}` : ""}
-          </p>
-          <p class="previous-meaning">${escapeHtml(OUTCOME_MEANING[outcome])}</p>
-          ${cause}
-          <div class="card-actions">
-            <button class="btn btn-small btn-details" data-previous-id="${escapeHtml(launch.id)}" type="button">View details</button>
-            ${watch}
-          </div>
-        </article>`;
-    })
-    .join("");
-
-  return `${head}
-    <p class="previous-note">
-      The ${launches.length} most recent completed launches worldwide.
-      Outcomes and any published failure cause come from Launch Library 2.
-    </p>
-    <div class="previous-list">${rows}</div>
-    <a class="btn previous-all" href="history.html">Launch history since 1957</a>`;
-}
-
-// ----- Previous-launch detail ---------------------------------------------
-// Rendered inside the Previous launches panel rather than the mission-details
-// modal, so the Back action returns you to the list you were reading.
-
-export function buildPreviousDetail(launch, { weather } = {}) {
-  if (!launch) {
-    return `<h2 id="previousTitle" class="details-title">Launch not found</h2>
-      <button class="btn" type="button" data-previous-back>Back to previous launches</button>`;
-  }
-
-  const outcome = launchOutcome(launch);
-  const replay = safeUrl(launch.webcast);
-  const officialUrl = safeUrl(launch.official);
-  const wikiUrl = safeUrl(launch.wikipedia);
-  const locationLabel = [launch.padName, launch.location].filter(Boolean).join(" • ");
-
-  const cause =
-    outcome === "failure" || outcome === "partial"
-      ? `<p class="previous-cause">
-           <strong>What went wrong:</strong>
-           ${escapeHtml(launch.failReason || "No cause has been published.")}
-         </p>`
-      : "";
-
-  const row = (label, value) =>
-    value ? `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>` : "";
-
-  const agencyNames = (launch.agencies || []).map((a) => a?.name).filter(Boolean).join(", ");
-
-  return `
-    <button class="btn btn-small previous-back" type="button" data-previous-back>← Back to previous launches</button>
-
-    <div class="details-head previous-detail-head"${accentAttrs(launch)}>
-      <div class="badge-row">
-        ${orgBadgesHtml(launch)}
-        ${missionTypeBadgeHtml(launch)}
-        ${flightTypeBadgeHtml(launch)}
-        <span class="badge ${outcomeBadgeClass(outcome)}">${escapeHtml(OUTCOME_LABELS[outcome])}</span>
-      </div>
-      <h2 id="previousTitle" class="details-title">${escapeHtml(launch.name)}</h2>
-      <p class="previous-meaning">${escapeHtml(OUTCOME_MEANING[outcome])}</p>
-      ${cause}
-    </div>
-
-    ${detailsMediaHtml(launch)}
-
-    <dl class="details-grid">
-      ${row("Launched (local)", detailDate(launch.net, false))}
-      ${row("Launched (UTC)", detailDate(launch.net, true))}
-      ${row("Rocket", launch.rocket || "Unknown rocket")}
-      ${row("Pad & location", locationLabel || "Not published")}
-      ${row("Launch provider", launch.providerName)}
-      ${row("Mission agencies", agencyNames)}
-      ${row("Orbit", launch.orbitName)}
-    </dl>
-
-    <p class="details-description">
-      ${escapeHtml(launch.details || "No description available.")}
-    </p>
-
-    <section class="weather-block" data-previous-weather aria-live="polite">
-      ${buildWeatherHtml(weather || { status: "loading" }, { recorded: true })}
-    </section>
-
-    ${padMapSectionHtml(launch)}
-
-    <div class="card-actions details-actions">
-      ${replay ? `<a class="card-link" href="${escapeHtml(replay)}" target="_blank" rel="noopener noreferrer">▶ Watch launch</a>` : `<span class="previous-nowatch">No video available</span>`}
-      ${officialUrl ? `<a class="card-link" href="${escapeHtml(officialUrl)}" target="_blank" rel="noopener">Official page</a>` : ""}
-      ${wikiUrl ? `<a class="card-link" href="${escapeHtml(wikiUrl)}" target="_blank" rel="noopener">Wiki</a>` : ""}
-    </div>
-  `;
 }

@@ -10,7 +10,6 @@ Providers and countries
 
 - Every launch in Launch Library is on the dashboard, from every provider in every
   country. There were 495 upcoming launches when this was added, up from 333
-- Previous launches covers the whole world
 - Browse by provider or by country. The tabs show the busiest few, and the full list
   has a search box
 - Every provider has its own color on its badge, cards and tile. Any of them can be
@@ -25,7 +24,12 @@ Launch history
   provider, rocket and result
 - A chart of launches per year that follows the filters. Click a year to pick it
 - The address keeps your filters, so a view can be bookmarked or shared
-- Older launches are still being added and appear by themselves
+- Click a launch for its result, rocket, pad, orbit, map and video, and what went wrong
+  if it failed. Recent launches also have the weather recorded at the pad
+- Replaces the Previous launches panel. Launch history in the More menu opens it, and
+  a shared link to a mission that has flown goes to its entry
+- New launches are added after they fly. Older ones are still being collected and
+  appear by themselves
 
 Search and filters
 
@@ -54,14 +58,17 @@ Animations
 - New search box typewriter with 62 suggestions in random order. It only suggests
   searches that find something
 - Cards further down the page come in as they are scrolled to
-- Saving a mission has a new burst
+- New Save button animation. The star turns and fills with gold, green spreads across
+  the button, and Save rolls over to Saved. Removing a mission plays it backwards
+- The close button on dialogs no longer turns
 
 Design
 
 - New tab icon and home screen icon
-- About this data redone. It shows when the data last changed, when it is next
-  checked, how exact the launch dates are, where the data comes from and how many
-  requests were used
+- About this data redone. It shows when the data last changed, how exact the launch
+  dates are, where the data comes from and how many requests were used
+- The data source and update times moved from the header to About this data
+- The More menu moved to the top of the page, and Coming up lists five launches
 - The countdown on the featured mission and in mission details is one wide strip
 - Shorter, plainer text across the site and this changelog, and a much shorter README
 
@@ -70,6 +77,10 @@ Data
 - One feed replaces the separate ones for five providers and NASA, for the same six
   requests a run. This removes the cause of the dashboard showing only NASA missions
 - Started collecting every launch since 1957, about 7,700 of them
+- Each update uses the requests left over that hour for the history, so collecting it
+  takes days instead of weeks
+- The site says the data updates several times a day, which is how often GitHub runs
+  the update. It used to say every 30 minutes
 
 ## v3.9.1 — Space Mission Control
 

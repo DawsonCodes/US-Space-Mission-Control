@@ -73,7 +73,12 @@ export async function readHistory(dir) {
     if (file === "index.json") index = json;
     else for (const row of json.launches) rows.set(row.id, row);
   }
-  return { rows, through: index.through || BEGINNING, complete: Boolean(index.complete) };
+  return {
+    rows,
+    through: index.through || BEGINNING,
+    complete: Boolean(index.complete),
+    collectedAt: index.collectedAt || ""
+  };
 }
 
 // A later record replaces an earlier one: outcomes and causes get corrected.
@@ -147,6 +152,8 @@ export async function writeHistory(dir, history) {
     schema: HISTORY_SCHEMA,
     complete: history.complete,
     through: history.through,
+    // When a run last used spare requests on this. Gone once it is complete.
+    ...(history.collectedAt && !history.complete ? { collectedAt: history.collectedAt } : {}),
     total: history.rows.size,
     years: Object.fromEntries(counts.map(([year, rows]) => [year, rows.length]))
   };

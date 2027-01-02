@@ -30,7 +30,7 @@ globalThis.sessionStorage = { getItem: () => null, setItem() {}, removeItem() {}
 globalThis.window = { matchMedia: () => ({ matches: false }), requestAnimationFrame: () => 0 };
 
 const { resolveLaunchImage, launchImageLabel } = await import("../js/images.js");
-const { buildPreviousDetail, buildWeatherHtml } = await import("../js/render.js");
+const { buildWeatherHtml } = await import("../js/launch-view.js");
 const { formatSpeed, formatDistance } = await import("../js/weather.js");
 const { simplifyLaunch } = await import("../js/normalize.js");
 

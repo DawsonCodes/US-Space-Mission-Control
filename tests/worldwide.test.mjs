@@ -16,7 +16,7 @@ globalThis.window = { matchMedia: () => ({ matches: false }), requestAnimationFr
 const { API_UPCOMING, API_PREVIOUS } = await import("../js/config.js");
 const { simplifyLaunch, dedupeLaunches } = await import("../js/normalize.js");
 const { isNASA, orgTags, flightType, matchesOrg } = await import("../js/organizations.js");
-const { accentStripe, buildPreviousContent } = await import("../js/render.js");
+const { accentStripe, buildPastLaunch } = await import("../js/launch-view.js");
 
 let failures = 0;
 const check = (label, fn) => {
@@ -71,7 +71,7 @@ check("missing or placeholder countries come out empty rather than as junk", () 
 });
 
 check("a NASA payload on a foreign rocket shows both, each in its own colour", () => {
-  const html = buildPreviousContent([launch(ROSCOSMOS, { agencies: [NASA_AGENCY] })]);
+  const html = buildPastLaunch(launch(ROSCOSMOS, { agencies: [NASA_AGENCY] }));
   assert.match(html, /--org-accent:var\(--org-nasa, #[0-9a-f]{6}\)">NASA</);
   assert.match(html, /--org-accent:var\(--org-roscosmos, #[0-9a-f]{6}\)">Roscosmos</);
   const stripe = accentStripe(launch(ROSCOSMOS, { agencies: [NASA_AGENCY] }));
@@ -85,7 +85,7 @@ check("a launch nobody has been chosen for carries no badge", () => {
 });
 
 check("a provider name is escaped like everything else", () => {
-  const html = buildPreviousContent([launch({ id: 9, name: "<img src=x>", abbrev: "X" })]);
+  const html = buildPastLaunch(launch({ id: 9, name: "<img src=x>", abbrev: "X" }));
   assert.ok(!html.includes("<img src=x>"));
 });
 

@@ -5,8 +5,7 @@
 
 const KEYS = [
   "data-org", "data-color", "data-custom", "data-action", "data-favorite-id",
-  "data-details-id", "data-calendar-id", "data-share-id", "data-previous-id",
-  "data-previous-back", "data-reset-colors", "data-clear-filters"
+  "data-details-id", "data-calendar-id", "data-share-id", "data-reset-colors", "data-clear-filters"
 ];
 
 // A selector that identifies a control by what it does rather than by node.
