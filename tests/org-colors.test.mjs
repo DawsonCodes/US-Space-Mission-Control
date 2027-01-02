@@ -12,20 +12,20 @@ globalThis.localStorage = {
 };
 const applied = new Map();
 globalThis.document = {
-  documentElement: { style: { setProperty: (k, v) => applied.set(k, v) } }
+  documentElement: { style: { setProperty: (k, v) => applied.set(k, v), removeProperty: (k) => applied.delete(k) } }
 };
 
 const theme = await import("../js/org-theme.js");
 const {
   ORG_COLORS_KEY,
-  CUSTOMIZABLE_ORGS,
-  DEFAULT_ORG_COLORS,
   CURATED_SWATCHES,
   isReadableAccent,
   loadOrgColors,
-  getEffectiveOrgColors,
+  currentOrgColor,
+  defaultOrgColor,
   applyOrgColors,
   setOrgColor,
+  resetOrgColor,
   resetOrgColors
 } = theme;
 
@@ -33,13 +33,6 @@ let failures = 0;
 const check = (label, fn) => {
   try { fn(); console.log(`ok  - ${label}`); } catch (e) { failures++; console.error(`FAIL - ${label}: ${e.message}`); }
 };
-
-check("every customizable org has a distinct default accent", () => {
-  assert.equal(CUSTOMIZABLE_ORGS.length, 6);
-  const values = CUSTOMIZABLE_ORGS.map((o) => DEFAULT_ORG_COLORS[o]);
-  values.forEach((v) => assert.ok(/^#[0-9a-f]{6}$/i.test(v), `valid hex: ${v}`));
-  assert.equal(new Set(values.map((v) => v.toLowerCase())).size, 6, "all distinct");
-});
 
 check("the namespaced storage key is correct and isolated", () => {
   assert.equal(ORG_COLORS_KEY, "us-space-mission-control-org-colors");
@@ -59,57 +52,68 @@ check("curated swatches are all readable accents", () => {
   CURATED_SWATCHES.forEach((s) => assert.ok(isReadableAccent(s), `readable: ${s}`));
 });
 
-check("no saved colors → effective equals defaults", () => {
+check("with nothing saved every provider has its own default", () => {
   mem.clear();
   assert.deepEqual(loadOrgColors(), {});
-  assert.deepEqual(getEffectiveOrgColors(), DEFAULT_ORG_COLORS);
+  assert.equal(currentOrgColor("spacex"), "#5aa0ff");
+  assert.equal(currentOrgColor("isro"), defaultOrgColor("isro"));
 });
 
 check("malformed stored JSON is ignored gracefully", () => {
-  mem.clear();
-  mem.set(ORG_COLORS_KEY, "{not json");
-  assert.deepEqual(loadOrgColors(), {});
-  assert.deepEqual(getEffectiveOrgColors(), DEFAULT_ORG_COLORS);
+  for (const junk of ["{not json", "null", "[]", '"text"']) {
+    mem.set(ORG_COLORS_KEY, junk);
+    assert.deepEqual(loadOrgColors(), {}, junk);
+  }
 });
 
-check("stored values are sanitized: unknown orgs + unreadable colors dropped", () => {
+check("colours saved before every provider had one still apply", () => {
+  // Exactly what v3 wrote: the same keys, lower-case hex.
+  mem.set(ORG_COLORS_KEY, JSON.stringify({ "blue-origin": "#3ad6c5", nasa: "#ffa94d" }));
+  assert.equal(currentOrgColor("blue-origin"), "#3ad6c5");
+  assert.equal(currentOrgColor("nasa"), "#ffa94d");
+});
+
+check("stored values are sanitized: unknown keys + unreadable colors dropped", () => {
   mem.clear();
   mem.set(ORG_COLORS_KEY, JSON.stringify({
     spacex: "#74c0fc",      // valid
+    "p-4321": "#ffe066",    // a provider outside the built-in list, not loaded yet
     nasa: "#000000",        // too dark -> dropped
-    bogus: "#ffffff",       // unknown org -> dropped
+    bogus: "#ffffff",       // not a provider -> dropped
     ula: "not-a-color"      // malformed -> dropped
   }));
-  const loaded = loadOrgColors();
-  assert.deepEqual(loaded, { spacex: "#74c0fc" });
-  assert.equal(getEffectiveOrgColors().spacex, "#74c0fc");
-  assert.equal(getEffectiveOrgColors().nasa, DEFAULT_ORG_COLORS.nasa);
+  assert.deepEqual(loadOrgColors(), { spacex: "#74c0fc", "p-4321": "#ffe066" });
 });
 
 check("setOrgColor persists + accepts only readable values", () => {
   mem.clear();
-  assert.equal(setOrgColor("firefly", "#ff8a4c"), true);
-  assert.equal(loadOrgColors().firefly, "#ff8a4c");
+  assert.equal(setOrgColor("firefly", "#FFE066"), true);
+  assert.equal(loadOrgColors().firefly, "#ffe066");
   assert.equal(setOrgColor("firefly", "#000000"), false, "rejects dark");
-  assert.equal(setOrgColor("not-an-org", "#ffffff"), false, "rejects unknown org");
+  assert.equal(setOrgColor("not-a-provider", "#ffffff"), false, "rejects an unknown key");
 });
 
-check("applyOrgColors writes the :root --org-* custom properties", () => {
+check("a chosen colour goes on :root, and comes off again when it is reset", () => {
   applied.clear();
   mem.clear();
-  setOrgColor("spacex", "#74c0fc"); // also triggers applyOrgColors
-  applyOrgColors();
+  setOrgColor("spacex", "#74c0fc");
+  setOrgColor("isro", "#ffe066");
   assert.equal(applied.get("--org-spacex"), "#74c0fc");
-  assert.equal(applied.get("--org-nasa"), DEFAULT_ORG_COLORS.nasa);
+  resetOrgColor("spacex");
+  assert.ok(!applied.has("--org-spacex"), "the old colour would stay until a reload");
+  assert.equal(applied.get("--org-isro"), "#ffe066");
+  resetOrgColors();
+  assert.equal(applied.size, 0);
+  assert.equal(mem.has(ORG_COLORS_KEY), false);
+  applyOrgColors();
+  assert.equal(applied.size, 0);
 });
 
-check("resetOrgColors clears overrides and restores defaults", () => {
+check("choosing the default again forgets the choice", () => {
   mem.clear();
-  setOrgColor("ula", "#b69bff");
-  assert.equal(loadOrgColors().ula, "#b69bff");
-  resetOrgColors();
+  setOrgColor("ula", "#ffe066");
+  setOrgColor("ula", defaultOrgColor("ula"));
   assert.equal(mem.has(ORG_COLORS_KEY), false);
-  assert.deepEqual(getEffectiveOrgColors(), DEFAULT_ORG_COLORS);
 });
 
 check("a quota failure on save is guarded (returns false, no throw)", () => {

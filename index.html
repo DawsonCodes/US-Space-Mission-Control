@@ -85,19 +85,22 @@
           </p>
 
           <div class="org-selector">
-            <div class="org-tabs" id="orgTabs" role="tablist" aria-label="Organization filter">
-              <button class="org-tab is-active" role="tab" type="button" data-org="all" aria-selected="true">All launches</button>
-              <button class="org-tab" role="tab" type="button" data-org="nasa" aria-selected="false" tabindex="-1">NASA</button>
-              <button class="org-tab" role="tab" type="button" data-org="spacex" aria-selected="false" tabindex="-1">SpaceX</button>
-              <button class="org-tab" role="tab" type="button" data-org="blue-origin" aria-selected="false" tabindex="-1">Blue Origin</button>
-              <button class="org-tab" role="tab" type="button" data-org="rocket-lab" aria-selected="false" tabindex="-1">Rocket Lab</button>
-              <button class="org-tab" role="tab" type="button" data-org="ula" aria-selected="false" tabindex="-1">ULA</button>
-              <button class="org-tab" role="tab" type="button" data-org="firefly" aria-selected="false" tabindex="-1">Firefly</button>
+            <div class="org-selector-head">
+              <div class="segmented" role="group" aria-label="Browse launches by">
+                <button type="button" data-group-by="provider" aria-pressed="true">Providers</button>
+                <button type="button" data-group-by="country" aria-pressed="false">Countries</button>
+              </div>
+              <button id="btnCustomizeColors" class="customize-colors-btn" type="button" aria-haspopup="dialog" aria-label="Customize provider colors">
+                <span class="customize-colors-icon" aria-hidden="true"></span>
+                <span class="customize-colors-text">Colors</span>
+              </button>
             </div>
-            <button id="btnCustomizeColors" class="customize-colors-btn" type="button" aria-haspopup="dialog" aria-label="Customize organization colors">
-              <span class="customize-colors-icon" aria-hidden="true">🎨</span>
-              <span class="customize-colors-text">Customize colors</span>
-            </button>
+            <div class="org-row">
+              <div class="org-tabs" id="orgTabs" role="tablist" aria-label="Whose launches to show">
+                <button class="org-tab is-active" role="tab" type="button" data-org="all" aria-selected="true">All launches</button>
+              </div>
+              <button id="btnProviders" class="org-tab is-picker" type="button" aria-haspopup="dialog">All providers</button>
+            </div>
           </div>
           <div class="hero-meta">
             <span class="pill-indicator" id="dataSource">Not loaded</span>
@@ -152,12 +155,16 @@
             <span class="eyebrow">Mission overview</span>
             <h2 id="overviewTitle" class="sr-only">Mission overview</h2>
           </div>
-          <p class="overview-note" id="overviewNote">
-            These do not add up to the total. It includes every provider, and a
-            NASA mission also counts under whoever flies it.
-          </p>
+          <div class="segmented" role="group" aria-label="Show tiles by">
+            <button type="button" data-group-by="provider" aria-pressed="true">Providers</button>
+            <button type="button" data-group-by="country" aria-pressed="false">Countries</button>
+          </div>
         </div>
-        <div class="overview-tiles" id="overviewTiles" aria-label="Mission overview"></div>
+        <div class="overview-stats" id="overviewStats"></div>
+        <div class="overview-tiles" id="overviewTiles" aria-label="Launches by provider or country"></div>
+        <p class="overview-note" id="overviewNote">
+          A NASA mission also counts under whoever flies it.
+        </p>
 
         <div class="insights">
           <button
@@ -171,9 +178,6 @@
             <span class="insights-chevron" aria-hidden="true"></span>
           </button>
           <div id="insightsBody" class="insights-body">
-            <p class="insights-note">
-              Based on the current view, not all-time totals.
-            </p>
             <div id="insightsChips" class="insights-chips"></div>
           </div>
         </div>
@@ -203,7 +207,7 @@
             <span class="field-label">Mission type</span>
             <span class="select-wrap">
               <select id="missionType">
-                <option value="all">All mission types</option>
+                <option value="all">All types</option>
                 <option value="crew">Crew</option>
                 <option value="cargo">Cargo</option>
                 <option value="science">Science</option>
@@ -245,7 +249,7 @@
             <span class="field-label">Launch site</span>
             <span class="select-wrap">
               <select id="launchSite">
-                <option value="all">All launch sites</option>
+                <option value="all">All sites</option>
                 <option value="cape-canaveral">Cape Canaveral</option>
                 <option value="kennedy">Kennedy Space Center</option>
                 <option value="vandenberg">Vandenberg</option>
@@ -416,7 +420,23 @@
       </div>
     </div>
 
-    <!-- Organization-color customization modal -->
+    <!-- Every provider, grouped by country -->
+    <div
+      id="providersModal"
+      class="overlay modal-overlay"
+      aria-hidden="true"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="providersTitle"
+    >
+      <div class="overlay-backdrop" data-overlay-backdrop></div>
+      <div class="overlay-panel modal-panel" data-overlay-panel tabindex="-1">
+        <button class="icon-btn modal-close" data-overlay-close type="button" aria-label="Close the provider list">✕</button>
+        <div id="providersContent" class="details-content"></div>
+      </div>
+    </div>
+
+    <!-- Provider colour modal -->
     <div
       id="orgColorsModal"
       class="overlay modal-overlay"
@@ -426,8 +446,8 @@
       aria-labelledby="orgColorsTitle"
     >
       <div class="overlay-backdrop" data-overlay-backdrop></div>
-      <div class="overlay-panel modal-panel" data-overlay-panel tabindex="-1">
-        <button class="icon-btn modal-close" data-overlay-close type="button" aria-label="Close color customization">✕</button>
+      <div class="overlay-panel modal-panel is-medium" data-overlay-panel tabindex="-1">
+        <button class="icon-btn modal-close" data-overlay-close type="button" aria-label="Close provider colors">✕</button>
         <div id="orgColorsContent" class="details-content"></div>
       </div>
     </div>

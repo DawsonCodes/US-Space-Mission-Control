@@ -38,6 +38,12 @@ jobs:
       - name: Worldwide feed (every provider, one list)
         run: node tests/worldwide.test.mjs
 
+      - name: Providers and countries (names, colours, tabs, tiles)
+        run: node tests/providers.test.mjs
+
+      - name: Launch history (one file per year, nothing lost)
+        run: node tests/history.test.mjs
+
       - name: Calendar (.ics) tests
         run: node tests/calendar.test.mjs
 

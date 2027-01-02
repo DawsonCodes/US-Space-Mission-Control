@@ -14,6 +14,17 @@ In progress. This list grows until the release.
   same six requests a run. The dashboard can no longer end up showing only NASA
   missions, because there is no longer a NASA feed to be left with
 - Artemis flights on NASA's own rocket count as NASA missions
+- Browse by provider or by country. The tabs show the busiest few, and a full
+  list grouped by country has a search box
+- Every provider has its own colour on its badge, cards and tile, and any of them
+  can be changed. Colours chosen before this still apply
+- Mission overview redone. Launches, providers and countries at a glance, then a
+  tile for each of the busiest with a bar to compare them by
+- The schedule filters take two rows on a desktop instead of three, and the search
+  box uses the full width of a phone
+- Search finds launches by the provider's usual name and by country
+- Collecting every past launch since 1957 has started. Each refresh adds a page,
+  so it takes about two days, and the history pages that use it come next
 
 ## v3.9.1 — Space Mission Control
 

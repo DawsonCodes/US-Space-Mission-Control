@@ -10,6 +10,7 @@ import {
   orbitCategory,
   launchSiteCategory
 } from "./organizations.js";
+import { countryName, providerOf } from "./providers.js";
 import { savePreferences } from "./storage.js";
 
 const DAY_MS = 1000 * 60 * 60 * 24;
@@ -70,7 +71,10 @@ export function matchesKeyword(launch, keyword) {
   const query = keyword.trim().toLowerCase();
   if (!query) return true;
 
+  const provider = providerOf(launch);
   const haystack = [
+    provider?.name,
+    countryName(provider?.country),
     launch.name,
     launch.missionName,
     launch.details,

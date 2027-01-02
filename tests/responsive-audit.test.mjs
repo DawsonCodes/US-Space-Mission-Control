@@ -26,9 +26,9 @@ check("page-level horizontal overflow is guarded (overflow-x: hidden)", () => {
 });
 
 check("organization selector wraps (no horizontal scroll / clipped pill)", () => {
-  // The .org-tabs block must use flex-wrap: wrap and must NOT force overflow-x.
-  const orgTabs = components.match(/\.org-tabs\s*\{[^}]*\}/s);
-  assert.ok(orgTabs, ".org-tabs rule present");
+  // The row holding the tabs must use flex-wrap: wrap and must NOT force overflow-x.
+  const orgTabs = components.match(/\.org-row\s*\{[^}]*\}/s);
+  assert.ok(orgTabs, ".org-row rule present");
   assert.match(orgTabs[0], /flex-wrap:\s*wrap/);
   assert.ok(!/overflow-x:\s*auto/.test(orgTabs[0]), "no overflow-x scroll on org tabs");
 });

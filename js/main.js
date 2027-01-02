@@ -30,8 +30,10 @@ import {
   fetchPreviousLaunches,
   fetchDevLaunches
 } from "./api.js";
-import { ORG } from "./organizations.js";
+import { ORG, orgTags } from "./organizations.js";
 import { applyOrgColors } from "./org-theme.js";
+import { countryFromKey, orgName, providerOf, providerTotals } from "./providers.js";
+import { buildDirectoryHtml, filterByText } from "./provider-view.js";
 import { buildColorCustomizerContent, wireColorCustomizer } from "./customize.js";
 import { setupSearchHint } from "./search-hint.js";
 import { setupBoot, signalBootReady, onBootRevealed } from "./boot.js";
@@ -327,6 +329,9 @@ function paintDetails(launch) {
 function renderManifest(launches, truncated, source, dataTime, { preservePagination = false, entrance = "none" } = {}) {
   // Also applied here so the saved-copy and debug paths get the same rule.
   state.launches = withoutFlown(launches);
+  // A remembered provider nobody has heard of any more would filter out everything.
+  state.launches.forEach(providerOf);
+  if (!orgName(state.activeOrg)) state.activeOrg = ORG.ALL;
   state.truncated = Boolean(truncated);
   state.usingDemo = source === "demo";
   state.dataSource = source;
@@ -752,16 +757,10 @@ async function useDebugData() {
 
 // ----- Organization tabs / tiles ------------------------------------------
 
-// Scroll the active organization tab into view on narrow (scrollable) layouts.
-function scrollActiveTabIntoView() {
-  const active = els.orgTabs?.querySelector('[data-org][aria-selected="true"]');
-  if (active && typeof active.scrollIntoView === "function") {
-    active.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
-  }
-}
-
 function setActiveOrg(org) {
   state.activeOrg = org;
+  // A country picked from the full list belongs under the Countries tabs.
+  if (org !== ORG.ALL) state.groupBy = countryFromKey(org) ? "country" : "provider";
   state.visibleCount = DEFAULT_VISIBLE;
   applyFilters();
   renderOverview();
@@ -769,8 +768,15 @@ function setActiveOrg(org) {
   renderResults({ entrance: "fade" });
   updateHeroSpotlight();
   updateResetState();
-  scrollActiveTabIntoView();
   savePreferences();
+}
+
+// Switch the tabs and tiles between providers and countries. A choice made in the
+// other list would have no tab here, so it goes back to every launch.
+function setGroupBy(group) {
+  if (group === state.groupBy) return;
+  state.groupBy = group;
+  setActiveOrg(ORG.ALL);
 }
 
 function toggleOrg(org) {
@@ -1002,13 +1008,46 @@ function openPrevious(opener, { showId = null } = {}) {
 }
 
 let colorCustomizerWired = false;
+const colorableProviders = () => providerTotals(state.launches, orgTags);
+
+// Every provider, grouped by country, with a search box. Opened from the button
+// beside the tabs and from the last tile in Mission overview.
+function openProviders(opener) {
+  els.providersContent.innerHTML = buildDirectoryHtml(state.launches, state.activeOrg);
+  openOverlay(els.providersModal, { returnFocusTo: opener });
+}
+
+function setupProviders() {
+  if (!els.providersModal || !els.providersContent) return;
+  els.btnProviders?.addEventListener("click", (event) => openProviders(event.currentTarget));
+
+  const choose = (key) => {
+    closeOverlay();
+    setActiveOrg(key);
+  };
+  const search = (value) => filterByText(els.providersContent, value, { item: ".directory-item", group: ".directory-group" });
+
+  els.providersContent.addEventListener("click", (event) => {
+    const item = event.target.closest("[data-org]");
+    if (item) choose(item.getAttribute("data-org"));
+  });
+  els.providersContent.addEventListener("input", (event) => search(event.target.value));
+  // Enter takes the first match, so typing "isro" and pressing it is enough.
+  els.providersContent.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" || event.target.id !== "providerSearch" || !event.target.value.trim()) return;
+    event.preventDefault();
+    const first = search(event.target.value);
+    if (first) choose(first.getAttribute("data-org"));
+  });
+}
+
 function openColorCustomizer(opener) {
   if (!els.orgColorsModal || !els.orgColorsContent) return;
-  els.orgColorsContent.innerHTML = buildColorCustomizerContent();
+  els.orgColorsContent.innerHTML = buildColorCustomizerContent(colorableProviders());
   if (!colorCustomizerWired) {
     // Live preview happens automatically (changing the :root tokens restyles
     // every badge/pill/tile); no dashboard re-render is required.
-    wireColorCustomizer(els.orgColorsContent);
+    wireColorCustomizer(els.orgColorsContent, colorableProviders);
     colorCustomizerWired = true;
   }
   els.orgColorsModal.setAttribute("aria-labelledby", "orgColorsTitle");
@@ -1280,7 +1319,8 @@ function setupSelectArrows() {
 // Organization tabs: roving-tabindex keyboard navigation.
 function setupOrgTabs() {
   if (!els.orgTabs) return;
-  const tabs = Array.from(els.orgTabs.querySelectorAll("[data-org]"));
+  // Asked each time: which tabs there are depends on the launches.
+  const tabsNow = () => Array.from(els.orgTabs.querySelectorAll("[data-org]"));
 
   els.orgTabs.addEventListener("click", (event) => {
     const tab = event.target.closest("[data-org]");
@@ -1289,6 +1329,7 @@ function setupOrgTabs() {
   });
 
   els.orgTabs.addEventListener("keydown", (event) => {
+    const tabs = tabsNow();
     const current = tabs.indexOf(event.target.closest("[data-org]"));
     if (current < 0) return;
     let next = current;
@@ -1298,8 +1339,9 @@ function setupOrgTabs() {
     else if (event.key === "End") next = tabs.length - 1;
     else return;
     event.preventDefault();
-    tabs[next].focus();
-    setActiveOrg(tabs[next].getAttribute("data-org"));
+    const key = tabs[next].getAttribute("data-org");
+    setActiveOrg(key);
+    tabsNow().find((tab) => tab.getAttribute("data-org") === key)?.focus();
   });
 }
 
@@ -1507,11 +1549,16 @@ function attachEventListeners() {
       return;
     }
 
-    // Overview tiles: Showing returns to All, org tiles toggle, Saved opens
-    // the drawer.
-    const showingTile = event.target.closest('.overview-tile[data-action="showing"]');
-    if (showingTile) {
-      setActiveOrg(ORG.ALL);
+    const groupButton = event.target.closest("[data-group-by]");
+    if (groupButton) {
+      setGroupBy(groupButton.getAttribute("data-group-by"));
+      return;
+    }
+
+    // Overview tiles: a provider or country toggles, and the last opens the list.
+    const moreTile = event.target.closest('.overview-tile[data-action="providers"]');
+    if (moreTile) {
+      openProviders(moreTile);
       return;
     }
     const orgTile = event.target.closest(".overview-tile[data-org]");
@@ -1519,12 +1566,6 @@ function attachEventListeners() {
       toggleOrg(orgTile.getAttribute("data-org"));
       return;
     }
-    const savedTile = event.target.closest('.overview-tile[data-action="saved"]');
-    if (savedTile) {
-      openSavedDrawer(savedTile);
-      return;
-    }
-
     const calendarBtn = event.target.closest("[data-calendar-id]");
     if (calendarBtn) {
       downloadCalendar(calendarBtn.getAttribute("data-calendar-id"));
@@ -1594,6 +1635,7 @@ function init() {
   setupImageFallback();
   setupSelectArrows();
   setupOrgTabs();
+  setupProviders();
   setupMoreMenu();
   setupInsights();
   setupSearchHint(els.keyword);

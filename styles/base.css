@@ -39,19 +39,9 @@
   --focus-ring: rgba(226, 232, 240, 0.85);
   --focus-ring-glow: rgba(226, 232, 240, 0.22);
 
-  /* Organization accent tokens — the single source of truth for badges, pills,
-     overview tiles, and card edges. Chosen as DISTINCT visual families so every
-     organization is recognizable at a glance; overridable per-user via
-     js/org-theme.js (which rewrites these custom properties on :root). */
-  --org-nasa: #ff7a90;        /* rose / coral */
-  --org-spacex: #5aa0ff;      /* blue */
-  --org-blueorigin: #ffcf5c;  /* gold / amber */
-  --org-rocketlab: #51d8a8;   /* teal / green */
-  --org-ula: #b69bff;         /* violet / purple */
-  --org-firefly: #ff8a4c;     /* orange */
-  --org-other: #a9b4c4;       /* neutral, every provider without a tab */
+  /* Each provider's own colour lives in js/providers.js. These two are for the
+     things that are not a provider: every launch together, and a country. */
   --org-all: #8aa0d8;         /* neutral indigo / slate */
-  --org-saved: #9fb3c8;       /* neutral (distinct from providers) */
 
   /* Spacing scale. */
   --space-1: 4px;

@@ -1,58 +1,18 @@
 // Organization, mission-type, flight-type, and status classification.
 //
 // Modeling rules (deliberate):
-//  - NASA is a civil *agency* overlay, matched on a launch's mission agencies.
-//  - SpaceX, Blue Origin, and Rocket Lab are launch *providers*, matched on the
-//    launch service provider. They are NOT modeled as agencies.
-//  - A launch can carry multiple organization tags (e.g. a NASA mission flying
-//    on a SpaceX or Rocket Lab rocket is tagged with both organizations).
-//    Counts may overlap.
-//
-// All classification fallbacks are documented inline. Provider/agency IDs are
-// verified values from config.js; name matching is a resilient fallback only.
+//  - NASA is a civil *agency*, matched on a launch's mission agencies. Everyone
+//    else is a launch *provider*, matched on who flies the rocket.
+//  - A launch can carry both, such as a NASA mission on a SpaceX rocket, and then
+//    it counts under both.
+//  - Names, countries and colours live in providers.js.
 
-import {
-  SPACEX_PROVIDER_ID,
-  BLUE_ORIGIN_PROVIDER_ID,
-  ROCKET_LAB_PROVIDER_ID,
-  ULA_PROVIDER_ID,
-  FIREFLY_PROVIDER_ID,
-  NASA_AGENCY_ID
-} from "./config.js";
+import { NASA_AGENCY_ID } from "./config.js";
+import { countryFromKey, providerOf } from "./providers.js";
 
-export const ORG = {
-  ALL: "all",
-  NASA: "nasa",
-  SPACEX: "spacex",
-  BLUE_ORIGIN: "blue-origin",
-  ROCKET_LAB: "rocket-lab",
-  ULA: "ula",
-  FIREFLY: "firefly"
-};
+export const ORG = { ALL: "all", NASA: "nasa" };
 
-export const ORG_LABELS = {
-  all: "All launches",
-  nasa: "NASA",
-  spacex: "SpaceX",
-  "blue-origin": "Blue Origin",
-  "rocket-lab": "Rocket Lab",
-  ula: "ULA",
-  firefly: "Firefly"
-};
-
-export const ORG_BADGE_CLASS = {
-  nasa: "org-nasa",
-  spacex: "org-spacex",
-  "blue-origin": "org-blueorigin",
-  "rocket-lab": "org-rocketlab",
-  ula: "org-ula",
-  firefly: "org-firefly"
-};
-
-// Provider organizations only (NASA is an agency overlay, handled separately).
-export const PROVIDER_ORGS = [ORG.SPACEX, ORG.BLUE_ORIGIN, ORG.ROCKET_LAB, ORG.ULA, ORG.FIREFLY];
-
-// ---- Organization matchers -----------------------------------------------
+// ---- Organizations -------------------------------------------------------
 
 export function isNASA(launch) {
   // NASA launches its own SLS, and Launch Library does not always repeat it as a
@@ -64,73 +24,20 @@ export function isNASA(launch) {
   return agencies.some((a) => /nasa|national aeronautics/i.test(a?.name || ""));
 }
 
-export function isSpaceX(launch) {
-  if (Number(launch?.providerId) === SPACEX_PROVIDER_ID) return true;
-  return /spacex/i.test(launch?.providerName || launch?.provider || "");
-}
-
-export function isBlueOrigin(launch) {
-  if (Number(launch?.providerId) === BLUE_ORIGIN_PROVIDER_ID) return true;
-  return /blue\s*origin/i.test(launch?.providerName || launch?.provider || "");
-}
-
-export function isRocketLab(launch) {
-  if (Number(launch?.providerId) === ROCKET_LAB_PROVIDER_ID) return true;
-  return /rocket\s*lab/i.test(launch?.providerName || launch?.provider || "");
-}
-
-export function isULA(launch) {
-  if (Number(launch?.providerId) === ULA_PROVIDER_ID) return true;
-  return /united\s*launch\s*alliance|\bula\b/i.test(launch?.providerName || launch?.provider || "");
-}
-
-export function isFirefly(launch) {
-  if (Number(launch?.providerId) === FIREFLY_PROVIDER_ID) return true;
-  return /firefly/i.test(launch?.providerName || launch?.provider || "");
-}
-
-// Subset of org tags that apply to a launch (overlap ok).
+// The keys a launch counts under. NASA leads when it is on the mission: it is the
+// agency whose payload is flying, so it reads first in the badges and the stripe.
 export function orgTags(launch) {
-  const tags = [];
-  if (isNASA(launch)) tags.push(ORG.NASA);
-  if (isSpaceX(launch)) tags.push(ORG.SPACEX);
-  if (isBlueOrigin(launch)) tags.push(ORG.BLUE_ORIGIN);
-  if (isRocketLab(launch)) tags.push(ORG.ROCKET_LAB);
-  if (isULA(launch)) tags.push(ORG.ULA);
-  if (isFirefly(launch)) tags.push(ORG.FIREFLY);
+  const provider = providerOf(launch)?.key;
+  const tags = isNASA(launch) ? [ORG.NASA] : [];
+  if (provider && !tags.includes(provider)) tags.push(provider);
   return tags;
 }
 
-// Longest provider name that still fits a badge on a phone-width card.
-const MAX_PROVIDER_LABEL = 26;
-
-// What to call the provider when it is not one of the organizations above, or ""
-// when it is, or when nobody has said who is flying it.
-export function otherProviderLabel(launch) {
-  if (Number(launch?.providerId) === NASA_AGENCY_ID) return "";
-  if (orgTags(launch).some((tag) => PROVIDER_ORGS.includes(tag))) return "";
-  const name = String(launch?.providerName || launch?.provider || "").trim();
-  if (!name || /^unknown$/i.test(name)) return "";
-  if (name.length <= MAX_PROVIDER_LABEL) return name;
-  // "Russian Federal Space Agency (ROSCOSMOS)" carries its usual name in
-  // brackets. For the rest the published abbreviation is the one people know:
-  // ISRO, JAXA, CASC.
-  return /\(([^)]+)\)$/.exec(name)?.[1] || launch.providerAbbrev || name;
-}
-
-// Matcher used by overview tile counts: org id -> predicate.
-export const ORG_MATCHERS = {
-  nasa: isNASA,
-  spacex: isSpaceX,
-  "blue-origin": isBlueOrigin,
-  "rocket-lab": isRocketLab,
-  ula: isULA,
-  firefly: isFirefly
-};
-
+// `org` is a provider key, or a country key such as "country-fr".
 export function matchesOrg(launch, org) {
   if (!org || org === ORG.ALL) return true;
-  return orgTags(launch).includes(org);
+  const country = countryFromKey(org);
+  return country ? providerOf(launch)?.country === country : orgTags(launch).includes(org);
 }
 
 // ---- Mission-type classification -----------------------------------------

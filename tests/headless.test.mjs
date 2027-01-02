@@ -1,6 +1,6 @@
 // Headless boot + render harness with a minimal DOM shim. Not a browser
 // substitute — it catches ReferenceErrors / wiring regressions and validates
-// the data + render pipeline: ULA/Firefly feed, eight overview tiles, expanded
+// the data + render pipeline: the worldwide feed, provider tabs and tiles,
 // insights, calendar/share/site-time in the details modal, plus v3.3 UI state
 // (skeleton clearing, card entrance, active-filter summary, animated counts).
 // Runnable in Node with no dependencies.
@@ -97,32 +97,36 @@ const check = (label, fn) => { try { fn(); console.log(`ok  - ${label}`); } catc
 check("boot loaded every launch in the feed, whoever flies it", () => {
   assert.equal(state.launches.length, 7);
 });
-check("a provider without a tab is named on its card", () => {
+check("every card names its provider in that provider's colour", () => {
   const html = document.getElementById("results").innerHTML;
-  assert.match(html, /org-other">MHI</);
+  assert.match(html, /--org-accent:var\(--org-mhi, #[0-9a-f]{6}\)">MHI</);
 });
 check("a NASA mission on a ULA rocket is tagged both", () => {
   const o = state.launches.find((l) => l.id === "p-ula-nasa");
-  assert.ok(orgs.isULA(o) && orgs.isNASA(o));
+  assert.deepEqual(orgs.orgTags(o), ["nasa", "ula"]);
 });
-check("every provider with a tab is present", () => {
-  assert.ok(state.launches.some(orgs.isSpaceX));
-  assert.ok(state.launches.some(orgs.isBlueOrigin));
-  assert.ok(state.launches.some(orgs.isRocketLab));
-  assert.ok(state.launches.some(orgs.isULA));
-  assert.ok(state.launches.some(orgs.isFirefly));
+check("tabs start with every launch and then the providers that have some", () => {
+  const html = document.getElementById("orgTabs").innerHTML;
+  const keys = [...html.matchAll(/data-org="([^"]+)"/g)].map((m) => m[1]);
+  assert.equal(keys[0], "all");
+  assert.equal(keys.length, 7);
+  assert.ok(keys.includes("nasa") && keys.includes("ula"));
+  assert.equal(document.getElementById("btnProviders").textContent, "All 7 providers");
 });
-check("eight overview tiles render (Showing + 6 orgs + Saved)", () => {
-  const html = document.getElementById("overviewTiles").innerHTML;
-  for (const label of ["Showing", "NASA missions", "SpaceX launches", "Blue Origin flights", "Rocket Lab launches", "ULA launches", "Firefly launches", "Saved"]) {
-    assert.ok(html.includes(label), label);
+check("the overview counts launches, providers and countries, with a tile for each provider", () => {
+  const stats = document.getElementById("overviewStats").innerHTML.replace(/\s+/g, " ");
+  assert.match(stats, /<strong>7<\/strong> <span>Upcoming launches/);
+  assert.match(stats, /<strong>7<\/strong> <span>Providers/);
+  assert.match(stats, /<strong>2<\/strong> <span>Countries/);
+  const tiles = document.getElementById("overviewTiles").innerHTML;
+  for (const key of ["nasa", "spacex", "blue-origin", "rocket-lab", "ula", "firefly", "mhi"]) {
+    assert.ok(tiles.includes(`data-org="${key}"`), key);
   }
-  assert.ok(html.includes('data-org="ula"') && html.includes('data-org="firefly"'));
 });
-check("ten mission-insight chips render", () => {
+check("eight mission insights render", () => {
   const html = document.getElementById("insightsChips").innerHTML;
-  for (const label of ["Launches in the next 7 days", "Launches in the next 30 days", "Webcasts available", "Orbital missions", "Suborbital flights", "Crew missions", "Science missions", "Active launch sites", "Weather outlooks available", "Providers represented"]) {
-    assert.ok(html.includes(label), label);
+  for (const label of ["Next 30 days", "Orbital", "Suborbital", "Crewed", "Science", "Launch pads", "Webcasts", "Weather outlooks"]) {
+    assert.ok(html.includes(`<span>${label}</span>`), label);
   }
 });
 check("details modal exposes Add to calendar, Copy mission link, site time", () => {
@@ -184,26 +188,23 @@ check("active-filter summary hides with no filters and shows with filters", () =
   assert.ok(af.innerHTML.includes("data-clear-filters"));
   state.activeOrg = "all"; state.dateRange = "all";
 });
-check("overview Showing tile + org tiles carry data-count for animated counts", () => {
+check("overview tiles carry data-count for animated counts", () => {
   applyFilters();
   renderOverview();
   const html = document.getElementById("overviewTiles").innerHTML;
   assert.ok(html.includes('data-count-key="nasa"'));
-  assert.ok(html.includes('data-count-key="saved"'));
 });
-check("default organization accents are applied to :root on boot", () => {
-  assert.equal(rootProps.get("--org-spacex"), "#5aa0ff");
-  assert.equal(rootProps.get("--org-blueorigin"), "#ffcf5c");
-  assert.equal(rootProps.get("--org-ula"), "#b69bff");
+check("nothing is set on :root until the reader chooses a colour", () => {
+  assert.equal(rootProps.size, 0);
 });
-check("color-customizer content builds rows for all six customizable orgs", async () => {
+check("the colour panel has a row for every provider in the schedule", async () => {
   const { buildColorCustomizerContent } = await import("../js/customize.js");
-  const html = buildColorCustomizerContent();
-  for (const name of ["NASA", "SpaceX", "Blue Origin", "Rocket Lab", "ULA", "Firefly"]) {
-    assert.ok(html.includes(name), name);
+  const { providerTotals } = await import("../js/providers.js");
+  const html = buildColorCustomizerContent(providerTotals(state.launches, orgs.orgTags));
+  for (const name of ["NASA", "SpaceX", "Blue Origin", "Rocket Lab", "ULA", "Firefly", "MHI"]) {
+    assert.ok(html.includes(`>${name}<`), name);
   }
   assert.ok(html.includes("data-reset-colors"));
-  assert.ok(html.includes("swatch"));
 });
 
 if (failures > 0) { console.error(`\n${failures} headless check(s) failed.`); process.exit(1); }

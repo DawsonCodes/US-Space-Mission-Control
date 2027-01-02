@@ -11,7 +11,11 @@ import {
 } from "./config.js";
 import { state } from "./state.js";
 
-const ORG_VALUES = new Set(["all", "nasa", "spacex", "blue-origin", "rocket-lab", "ula", "firefly"]);
+// Which provider and country keys exist depends on the launches, which have not
+// loaded yet, so only the shape is checked here. main.js drops a key that turns
+// out to mean nothing.
+const ORG_KEY = /^[a-z0-9-]{1,40}$/;
+const GROUP_VALUES = new Set(["provider", "country"]);
 const FLIGHT_VALUES = new Set(["all", "orbital", "suborbital"]);
 const DATE_MODE_VALUES = new Set(["local", "utc", "site"]);
 const DATE_RANGE_VALUES = new Set(["all", "24h", "7d", "30d", "year"]);
@@ -63,7 +67,8 @@ export function loadPreferences() {
     state.missionType = typeof parsed.missionType === "string" ? parsed.missionType : state.missionType;
     state.sortMode = typeof parsed.sortMode === "string" ? parsed.sortMode : state.sortMode;
     state.keyword = typeof parsed.keyword === "string" ? parsed.keyword : state.keyword;
-    if (ORG_VALUES.has(parsed.activeOrg)) state.activeOrg = parsed.activeOrg;
+    if (ORG_KEY.test(parsed.activeOrg || "")) state.activeOrg = parsed.activeOrg;
+    if (GROUP_VALUES.has(parsed.groupBy)) state.groupBy = parsed.groupBy;
     if (FLIGHT_VALUES.has(parsed.flightType)) state.flightType = parsed.flightType;
     if (DATE_RANGE_VALUES.has(parsed.dateRange)) state.dateRange = parsed.dateRange;
     if (LAUNCH_SITE_VALUES.has(parsed.launchSite)) state.launchSite = parsed.launchSite;
@@ -81,6 +86,7 @@ export function savePreferences() {
     sortMode: state.sortMode,
     keyword: state.keyword,
     activeOrg: state.activeOrg,
+    groupBy: state.groupBy,
     flightType: state.flightType,
     dateRange: state.dateRange,
     launchSite: state.launchSite,

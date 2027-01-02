@@ -30,7 +30,6 @@ globalThis.window = { matchMedia: () => ({ matches: false }), requestAnimationFr
 
 const { accentStripe, buildPreviousContent, buildPreviousDetail, buildWeatherHtml } =
   await import("../js/render.js");
-const { DEFAULT_ORG_COLORS } = await import("../js/org-theme.js");
 
 let failures = 0;
 const check = (label, fn) => {
@@ -47,15 +46,15 @@ check("a single-organization launch gets one solid band", () => {
   const stripe = accentStripe(spacex);
   assert.equal(stripe.bands, 1);
   assert.equal(stripe.primary, "spacex");
-  assert.match(stripe.style, /--accent-1:var\(--org-spacex\)/);
+  assert.match(stripe.style, /--accent-1:var\(--org-spacex, #[0-9a-f]{6}\)/);
   assert.ok(!stripe.style.includes("--accent-2"));
 });
 
 check("a shared NASA-on-provider mission splits into two bands", () => {
   const stripe = accentStripe(nasaOnSpacex);
   assert.equal(stripe.bands, 2);
-  assert.match(stripe.style, /--accent-1:var\(--org-nasa\)/);
-  assert.match(stripe.style, /--accent-2:var\(--org-spacex\)/);
+  assert.match(stripe.style, /--accent-1:var\(--org-nasa, #[0-9a-f]{6}\)/);
+  assert.match(stripe.style, /--accent-2:var\(--org-spacex, #[0-9a-f]{6}\)/);
 });
 
 check("NASA leads the stripe, the provider follows", () => {
@@ -67,10 +66,10 @@ check("NASA leads the stripe, the provider follows", () => {
   assert.equal(accentStripe(rocketLab).primary, "rocket-lab");
 });
 
-check("a provider without a tab gets the neutral band", () => {
+check("a provider nobody has listed still gets a colour of its own", () => {
   const stripe = accentStripe(unknown);
   assert.equal(stripe.bands, 1);
-  assert.match(stripe.style, /--accent-1:var\(--org-other\)/);
+  assert.match(stripe.style, /--accent-1:var\(--org-p-999, #[0-9a-f]{6}\)/);
 });
 
 check("a launch nobody is named for gets no stripe", () => {
@@ -79,11 +78,9 @@ check("a launch nobody is named for gets no stripe", () => {
   assert.equal(stripe.style, "");
 });
 
-check("bands reference CSS tokens, never baked-in hex values", () => {
-  const style = accentStripe(nasaOnSpacex).style;
-  for (const hex of Object.values(DEFAULT_ORG_COLORS)) {
-    assert.ok(!style.includes(hex), `stripe hard-coded ${hex}; customization would not apply`);
-  }
+check("bands go through a custom property, so choosing a colour restyles them", () => {
+  const { style } = accentStripe(nasaOnSpacex);
+  assert.ok(!/--accent-\d:#/.test(style), "a stripe was given its colour directly");
 });
 
 // ---------- markup ---------------------------------------------------------
@@ -91,8 +88,8 @@ check("a previous-launch row carries the band count for the stylesheet", () => {
   const html = buildPreviousContent([{ ...nasaOnSpacex, statusId: 3, statusName: "Launch Successful" }]);
   assert.match(html, /data-accent="nasa"/);
   assert.match(html, /data-accent-bands="2"/);
-  assert.match(html, /--accent-1:var\(--org-nasa\)/);
-  assert.match(html, /--accent-2:var\(--org-spacex\)/);
+  assert.match(html, /--accent-1:var\(--org-nasa, #[0-9a-f]{6}\)/);
+  assert.match(html, /--accent-2:var\(--org-spacex, #[0-9a-f]{6}\)/);
 });
 
 check("a single-provider row is marked as one band, not two", () => {

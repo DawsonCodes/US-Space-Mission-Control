@@ -1,105 +1,138 @@
-// Organization-color customization panel. Renders one row per customizable
-// organization with curated, accessible swatches (plus an optional clamped
-// native colour input) and a Reset action. Selecting a colour applies it
-// immediately by rewriting the :root --org-* tokens, so the whole dashboard
-// previews live without re-rendering. No dependencies.
+// The colour panel: one row per provider, busiest first, with a search box. A row
+// opens to show its swatches, because thirty-odd providers with sixteen each
+// would be a wall of six hundred dots. Choosing a colour applies it immediately.
 
-import { ORG_LABELS } from "./organizations.js";
+import { countryName } from "./providers.js";
 import { keepFocus } from "./focus.js";
+import { filterByText, searchText } from "./provider-view.js";
+import { escapeHtml } from "./utils.js";
 import {
-  CUSTOMIZABLE_ORGS,
   CURATED_SWATCHES,
-  DEFAULT_ORG_COLORS,
-  getEffectiveOrgColors,
-  setOrgColor,
+  currentOrgColor,
+  defaultOrgColor,
+  resetOrgColor,
   resetOrgColors,
-  isReadableAccent
+  setOrgColor
 } from "./org-theme.js";
 
-function escapeAttr(value) {
-  return String(value ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
-}
-
-function swatchRow(org, current) {
-  const label = ORG_LABELS[org] || org;
-  const swatches = CURATED_SWATCHES.map((hex) => {
-    const selected = hex.toLowerCase() === String(current).toLowerCase();
-    return `<button
-        type="button"
-        class="swatch${selected ? " is-selected" : ""}"
-        role="radio"
-        aria-checked="${selected}"
-        data-org="${escapeAttr(org)}"
-        data-color="${escapeAttr(hex)}"
-        style="--swatch:${escapeAttr(hex)}"
-        aria-label="Set ${escapeAttr(label)} accent to ${escapeAttr(hex)}"
-        title="${escapeAttr(hex)}"></button>`;
-  }).join("");
-
+function swatchesHtml({ key, name }, current) {
+  // The provider's own colour comes first, since it is the way back.
+  const choices = [...new Set([defaultOrgColor(key), ...CURATED_SWATCHES])];
+  const swatches = choices
+    .map((hex) => {
+      const selected = hex === current;
+      const label = hex === defaultOrgColor(key) ? "default" : hex;
+      return `<button type="button" class="swatch${selected ? " is-selected" : ""}" role="radio" aria-checked="${selected}"
+          data-org="${escapeHtml(key)}" data-color="${hex}" style="--swatch:${hex}"
+          aria-label="${escapeHtml(name)}: ${label}" title="${label}"></button>`;
+    })
+    .join("");
   return `
-    <div class="customize-row" role="group" aria-label="${escapeAttr(label)} accent colour">
-      <div class="customize-row-head">
-        <span class="customize-dot" style="--swatch:${escapeAttr(current)}" aria-hidden="true"></span>
-        <span class="customize-org">${escapeAttr(label)}</span>
-      </div>
-      <div class="customize-swatches" role="radiogroup" aria-label="${escapeAttr(label)} curated accents">
+      <div class="customize-swatches" role="radiogroup" aria-label="${escapeHtml(name)} colour">
         ${swatches}
-        <label class="swatch-custom" title="Custom colour (clamped for readability)">
-          <span class="sr-only">Custom ${escapeAttr(label)} accent colour</span>
-          <input type="color" data-org="${escapeAttr(org)}" data-custom value="${escapeAttr(current)}" />
+        <label class="swatch-custom" title="Any other colour, as long as it is bright enough to read">
+          <span class="sr-only">Custom colour for ${escapeHtml(name)}</span>
+          <input type="color" data-org="${escapeHtml(key)}" data-custom value="${current}" />
         </label>
+      </div>`;
+}
+
+export function buildColorRowsHtml(providers, open = "") {
+  return providers
+    .map((p) => {
+      const current = currentOrgColor(p.key);
+      const isOpen = p.key === open;
+      const changed = current !== defaultOrgColor(p.key);
+      const country = countryName(p.country);
+      return `
+    <div class="customize-row" data-search="${escapeHtml(searchText(`${p.name} ${p.full} ${country}`))}">
+      <div class="customize-row-head">
+        <button type="button" class="customize-toggle" data-edit-color="${escapeHtml(p.key)}" aria-expanded="${isOpen}">
+          <span class="customize-dot" style="--swatch:${current}" aria-hidden="true"></span>
+          <span class="customize-org">${escapeHtml(p.name)}</span>
+          <span class="customize-country">${escapeHtml(country)}</span>
+        </button>
+        ${changed ? `<button type="button" class="customize-undo" data-reset-color="${escapeHtml(p.key)}" aria-label="Reset the colour for ${escapeHtml(p.name)}">Reset</button>` : ""}
       </div>
+      ${isOpen ? swatchesHtml(p, current) : ""}
     </div>`;
+    })
+    .join("");
 }
 
-// Build the panel markup for the current effective colours.
-export function buildColorCustomizerContent() {
-  const colors = getEffectiveOrgColors();
-  const rows = CUSTOMIZABLE_ORGS.map((org) => swatchRow(org, colors[org])).join("");
+export function buildColorCustomizerContent(providers) {
   return `
-    <h2 id="orgColorsTitle" class="details-title">Customize organization colors</h2>
-    <p class="customize-intro">Pick an accent for each organization. Changes preview instantly and are saved on this device.</p>
-    <div class="customize-rows" data-customize-rows>${rows}</div>
+    <header class="dialog-head">
+      <h2 id="orgColorsTitle" class="dialog-title">Provider colors</h2>
+      <p class="dialog-sub">Each provider has its own. Choose one to change it. Changes are saved on this device.</p>
+    </header>
+    <label class="directory-search">
+      <span class="sr-only">Search providers</span>
+      <input type="search" id="colorSearch" placeholder="Search providers or countries" autocomplete="off" spellcheck="false" />
+    </label>
+    <div class="customize-rows" data-customize-rows>${buildColorRowsHtml(providers)}</div>
+    <p class="directory-empty" role="status" hidden>Nothing matches that.</p>
     <div class="customize-actions">
-      <button type="button" class="btn btn-danger-outline" data-reset-colors>Reset to defaults</button>
+      <button type="button" class="btn btn-danger-outline" data-reset-colors>Reset all colors</button>
     </div>`;
 }
 
-// Wire delegated handlers onto the panel container. `onChange` is called after
-// any applied change so the caller can refresh dependent UI if needed.
-export function wireColorCustomizer(container, onChange = () => {}) {
+// Wire delegated handlers onto the panel container. `getProviders` is asked each
+// time, because a refresh can bring in a provider while the panel is open.
+export function wireColorCustomizer(container, getProviders) {
   if (!container) return;
+  let open = "";
+
+  const applySearch = () =>
+    filterByText(container, container.querySelector("#colorSearch")?.value || "", { item: ".customize-row" });
 
   const refresh = () => {
-    keepFocus(container, () => {
-      container.innerHTML = buildColorCustomizerContent();
+    const rows = container.querySelector("[data-customize-rows]");
+    if (!rows) return;
+    const kept = keepFocus(rows, () => {
+      rows.innerHTML = buildColorRowsHtml(getProviders(), open);
     });
-    onChange();
+    applySearch();
+    // Resetting a row removes the button that did it.
+    if (!kept) rows.querySelector(`[data-edit-color="${open}"]`)?.focus({ preventScroll: true });
   };
 
+  container.addEventListener("input", (event) => {
+    if (event.target.id === "colorSearch") applySearch();
+  });
+
   container.addEventListener("click", (event) => {
+    const toggle = event.target.closest("[data-edit-color]");
+    if (toggle) {
+      const key = toggle.getAttribute("data-edit-color");
+      open = open === key ? "" : key;
+      refresh();
+      return;
+    }
     const swatch = event.target.closest(".swatch[data-color]");
     if (swatch) {
       if (setOrgColor(swatch.getAttribute("data-org"), swatch.getAttribute("data-color"))) refresh();
       return;
     }
-    const reset = event.target.closest("[data-reset-colors]");
-    if (reset) {
+    const undo = event.target.closest("[data-reset-color]");
+    if (undo) {
+      open = undo.getAttribute("data-reset-color");
+      resetOrgColor(open);
+      refresh();
+      return;
+    }
+    if (event.target.closest("[data-reset-colors]")) {
       resetOrgColors();
       refresh();
     }
   });
 
-  // Native colour input: only applied if it clamps to a readable accent.
+  // Native colour input: only applied when it is bright enough to read.
   container.addEventListener("change", (event) => {
     const input = event.target.closest('input[type="color"][data-custom]');
     if (!input) return;
-    const org = input.getAttribute("data-org");
-    if (isReadableAccent(input.value)) {
-      if (setOrgColor(org, input.value)) refresh();
-    } else {
-      // Too dark to read on the dark UI — revert to the current/default accent.
-      input.value = getEffectiveOrgColors()[org] || DEFAULT_ORG_COLORS[org];
-    }
+    const key = input.getAttribute("data-org");
+    if (setOrgColor(key, input.value)) refresh();
+    else input.value = currentOrgColor(key);
   });
 }
