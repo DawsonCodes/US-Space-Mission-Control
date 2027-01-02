@@ -67,22 +67,18 @@ const mk = (id, lsp, name, extras = {}) => ({
   pad: { name: "Pad", latitude: "28.56", longitude: "-80.57", location: { name: "Cape Canaveral", timezone_name: "America/New_York" } },
   ...extras.top
 });
-const providerResults = [
+const results = [
   mk("p-spacex", { id: 121, name: "SpaceX" }, "Falcon 9 | Starlink"),
   mk("p-blue", { id: 141, name: "Blue Origin" }, "New Shepard | NS", { rocket: "New Shepard", mission: { orbit: { name: "Suborbital", abbrev: "Sub" } } }),
   mk("p-rl", { id: 147, name: "Rocket Lab" }, "Electron | Rideshare", { rocket: "Electron" }),
   mk("p-ula", { id: 124, name: "United Launch Alliance" }, "Vulcan | Comsat", { rocket: "Vulcan VC4" }),
   mk("p-firefly", { id: 265, name: "Firefly Aerospace" }, "Alpha | Smallsat", { rocket: "Alpha" }),
-  mk("p-ula-nasa", { id: 124, name: "United Launch Alliance" }, "Vulcan | NASA Orbiter", { rocket: "Vulcan VC4" })
-];
-const nasaResults = [
-  mk("p-ula-nasa", { id: 124, name: "United Launch Alliance" }, "Vulcan | NASA Orbiter", { rocket: "Vulcan VC4", mission: { agencies: [{ id: 44, name: "NASA" }], description: "Richer NASA description." } })
+  mk("p-ula-nasa", { id: 124, name: "United Launch Alliance" }, "Vulcan | NASA Orbiter", { rocket: "Vulcan VC4", mission: { agencies: [{ id: 44, name: "NASA" }] } }),
+  mk("p-mhi", { id: 98, name: "Mitsubishi Heavy Industries", abbrev: "MHI" }, "H3-30 | Payload", { rocket: "H3-30" })
 ];
 globalThis.fetch = async (url) => {
   const u = String(url);
-  const isNasa = u.includes("mission__agency__ids");
-  if (!isNasa && !u.includes("lsp__id=121,141,147,124,265")) throw new Error(`Unexpected provider URL: ${u}`);
-  const results = isNasa ? nasaResults : providerResults;
+  if (!u.includes("/launches/upcoming/")) throw new Error(`Unexpected URL: ${u}`);
   return { ok: true, json: async () => ({ count: results.length, results }) };
 };
 
@@ -98,15 +94,18 @@ const { applyFilters } = await import("../js/filters.js");
 let failures = 0;
 const check = (label, fn) => { try { fn(); console.log(`ok  - ${label}`); } catch (e) { failures++; console.error(`FAIL - ${label}: ${e.message}`); } };
 
-check("boot loaded 6 unique launches (ULA NASA overlap deduped)", () => {
-  assert.equal(state.launches.length, 6);
+check("boot loaded every launch in the feed, whoever flies it", () => {
+  assert.equal(state.launches.length, 7);
 });
-check("ULA NASA overlap tagged both; richer NASA description survives merge", () => {
+check("a provider without a tab is named on its card", () => {
+  const html = document.getElementById("results").innerHTML;
+  assert.match(html, /org-other">MHI</);
+});
+check("a NASA mission on a ULA rocket is tagged both", () => {
   const o = state.launches.find((l) => l.id === "p-ula-nasa");
   assert.ok(orgs.isULA(o) && orgs.isNASA(o));
-  assert.ok(o.details.startsWith("Richer"));
 });
-check("every tracked provider present incl. ULA + Firefly", () => {
+check("every provider with a tab is present", () => {
   assert.ok(state.launches.some(orgs.isSpaceX));
   assert.ok(state.launches.some(orgs.isBlueOrigin));
   assert.ok(state.launches.some(orgs.isRocketLab));
@@ -143,7 +142,7 @@ check("date-range / orbit / launch-site filters narrow the manifest", () => {
   // The matching half of the same rule. Without this the check passes whenever
   // the filter excludes everything, for any reason at all.
   state.dateRange = "30d"; applyFilters();
-  assert.equal(state.filteredLaunches.length, 6, "all six are inside 30 days");
+  assert.equal(state.filteredLaunches.length, 7, "all seven are inside 30 days");
   state.dateRange = "all"; applyFilters();
 });
 

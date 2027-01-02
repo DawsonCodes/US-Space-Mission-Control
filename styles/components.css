@@ -896,7 +896,8 @@ select optgroup {
 .badge.org-blueorigin,
 .badge.org-rocketlab,
 .badge.org-ula,
-.badge.org-firefly {
+.badge.org-firefly,
+.badge.org-other {
   background-color: color-mix(in srgb, var(--org-accent, var(--accent)) 22%, transparent);
   color: color-mix(in srgb, var(--org-accent, var(--accent)) 78%, #ffffff);
 }
@@ -906,6 +907,7 @@ select optgroup {
 .badge.org-rocketlab { --org-accent: var(--org-rocketlab); }
 .badge.org-ula { --org-accent: var(--org-ula); }
 .badge.org-firefly { --org-accent: var(--org-firefly); }
+.badge.org-other { --org-accent: var(--org-other); }
 
 /* Fallback for browsers without color-mix(): legible static accents. */
 @supports not (color: color-mix(in srgb, red, blue)) {
@@ -915,6 +917,7 @@ select optgroup {
   .badge.org-rocketlab { background-color: rgba(81, 216, 168, 0.2); color: #d6ffe9; }
   .badge.org-ula { background-color: rgba(182, 155, 255, 0.22); color: #e6dcff; }
   .badge.org-firefly { background-color: rgba(255, 138, 76, 0.2); color: #ffd2b8; }
+  .badge.org-other { background-color: rgba(169, 180, 196, 0.2); color: #e4e9f0; }
 }
 
 /* Organization badges OVER imagery need to stay legible against bright clouds
@@ -943,7 +946,8 @@ select optgroup {
 .launch-card-media .badge.org-blueorigin,
 .launch-card-media .badge.org-rocketlab,
 .launch-card-media .badge.org-ula,
-.launch-card-media .badge.org-firefly {
+.launch-card-media .badge.org-firefly,
+.launch-card-media .badge.org-other {
   border-color: color-mix(in srgb, var(--org-accent, var(--accent)) 70%, transparent);
   color: color-mix(in srgb, var(--org-accent, var(--accent)) 55%, #ffffff);
 }
@@ -2552,6 +2556,7 @@ button.overview-tile:focus-visible {
 .next-launch-card[data-accent="rocket-lab"] { --card-accent: var(--org-rocketlab); }
 .next-launch-card[data-accent="ula"] { --card-accent: var(--org-ula); }
 .next-launch-card[data-accent="firefly"] { --card-accent: var(--org-firefly); }
+.next-launch-card[data-accent="other"] { --card-accent: var(--org-other); }
 .next-launch-card[data-accent] {
   border-top: 2px solid color-mix(in srgb, var(--card-accent, var(--accent)) 60%, transparent);
 }

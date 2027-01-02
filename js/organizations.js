@@ -31,7 +31,7 @@ export const ORG = {
 };
 
 export const ORG_LABELS = {
-  all: "All tracked missions",
+  all: "All launches",
   nasa: "NASA",
   spacex: "SpaceX",
   "blue-origin": "Blue Origin",
@@ -55,6 +55,9 @@ export const PROVIDER_ORGS = [ORG.SPACEX, ORG.BLUE_ORIGIN, ORG.ROCKET_LAB, ORG.U
 // ---- Organization matchers -----------------------------------------------
 
 export function isNASA(launch) {
+  // NASA launches its own SLS, and Launch Library does not always repeat it as a
+  // mission agency there, which left Artemis flights out of the NASA count.
+  if (Number(launch?.providerId) === NASA_AGENCY_ID) return true;
   const agencies = Array.isArray(launch?.agencies) ? launch.agencies : [];
   if (agencies.some((a) => Number(a?.id) === NASA_AGENCY_ID)) return true;
   // Fallback: match by agency name when an id is missing from partial data.
@@ -96,6 +99,23 @@ export function orgTags(launch) {
   if (isULA(launch)) tags.push(ORG.ULA);
   if (isFirefly(launch)) tags.push(ORG.FIREFLY);
   return tags;
+}
+
+// Longest provider name that still fits a badge on a phone-width card.
+const MAX_PROVIDER_LABEL = 26;
+
+// What to call the provider when it is not one of the organizations above, or ""
+// when it is, or when nobody has said who is flying it.
+export function otherProviderLabel(launch) {
+  if (Number(launch?.providerId) === NASA_AGENCY_ID) return "";
+  if (orgTags(launch).some((tag) => PROVIDER_ORGS.includes(tag))) return "";
+  const name = String(launch?.providerName || launch?.provider || "").trim();
+  if (!name || /^unknown$/i.test(name)) return "";
+  if (name.length <= MAX_PROVIDER_LABEL) return name;
+  // "Russian Federal Space Agency (ROSCOSMOS)" carries its usual name in
+  // brackets. For the rest the published abbreviation is the one people know:
+  // ISRO, JAXA, CASC.
+  return /\(([^)]+)\)$/.exec(name)?.[1] || launch.providerAbbrev || name;
 }
 
 // Matcher used by overview tile counts: org id -> predicate.
@@ -262,7 +282,11 @@ export function flightType(launch) {
   const named = `${launch?.name || ""} ${launch?.missionName || ""} ${launch?.rocket || ""} ${launch?.rocketFamily || ""}`.toLowerCase();
   if (/new\s*shepard|\bhaste\b/.test(named)) return "suborbital";
   const rocket = `${launch?.rocket || ""} ${launch?.rocketFamily || ""}`.toLowerCase();
-  if (/new\s*glenn|falcon|starship|electron|neutron|vulcan|atlas|delta|alpha/.test(rocket)) return "orbital";
+  if (
+    /new\s*glenn|falcon|starship|electron|neutron|vulcan|atlas|delta|alpha|space launch system|terran|eclipse|ariane|vega|soyuz|long\s*march|hyperbola|gravity-/.test(rocket)
+  ) {
+    return "orbital";
+  }
   return "unknown";
 }
 

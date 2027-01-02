@@ -15,7 +15,6 @@ const { formatNet } = await import("../js/utils.js");
 const { matchesDateRange, compareLaunches } = await import("../js/filters.js");
 const { launchClock, buildDetailsContent, buildUpNextHtml } = await import("../js/render.js");
 const { getWeatherForLaunch } = await import("../js/weather.js");
-const { mergeLaunch } = await import("../js/normalize.js");
 
 let failures = 0;
 const check = async (label, fn) => {
@@ -115,11 +114,6 @@ await check("no forecast is fetched for a launch with no time", async () => {
   const day = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10) + "T00:00:00Z";
   const result = await getWeatherForLaunch(at(day, "Day", { padLat: 28.5, padLon: -80.5 }));
   assert.equal(result.status, "unscheduled");
-});
-
-await check("merging the two feeds keeps the precision", () => {
-  const merged = mergeLaunch(at("2027-01-31T00:00:00Z", ""), at("2027-01-31T00:00:00Z", "Month"));
-  assert.equal(merged.netPrecision, "Month");
 });
 
 await check("Coming up lists each launch with when it is due", () => {

@@ -2,9 +2,10 @@
 
 // ---- Launch Library 2 (LL2) ----------------------------------------------
 // All values below were verified against the official LL2 2.3.0 documentation.
-// SpaceX, Blue Origin, Rocket Lab, ULA, and Firefly are launch *providers*
-// (lsp__id); NASA is a civil *agency* matched on the mission's agencies
-// (mission__agency__ids). The app intentionally tracks only these organizations.
+// The dashboard lists every launch Launch Library knows about, from every
+// provider in the world. The ids below are only for the organizations that have
+// their own tab: NASA is a civil *agency* matched on the mission's agencies, the
+// others are launch *providers*.
 export const LL2_BASE = "https://ll.thespacedevs.com/2.3.0";
 export const LL2_UPCOMING = `${LL2_BASE}/launches/upcoming/`;
 
@@ -29,15 +30,6 @@ export const ROCKET_LAB_PROVIDER_ID = 147;
 export const ULA_PROVIDER_ID = 124; // United Launch Alliance
 export const FIREFLY_PROVIDER_ID = 265; // Firefly Aerospace
 export const NASA_AGENCY_ID = 44;
-
-// Every tracked provider id, in the order used for the combined feed.
-export const PROVIDER_IDS = [
-  SPACEX_PROVIDER_ID,
-  BLUE_ORIGIN_PROVIDER_ID,
-  ROCKET_LAB_PROVIDER_ID,
-  ULA_PROVIDER_ID,
-  FIREFLY_PROVIDER_ID
-];
 
 // ---- Snapshot (the normal source of data) --------------------------------
 // A scheduled workflow calls LL2 twice an hour and commits the result to the
@@ -100,10 +92,11 @@ export const WORKFLOW_MAX_PAGES = 8;
 // over the limit. When the budget runs out the feed is reported as truncated
 // rather than silently short.
 //
-// The completed-launch feed takes one request and is never paged, and NASA fits
-// in one or two, so five of the seven are available to the upcoming feed. At
-// 100 records a request that is up to 500 upcoming launches, comfortably more
-// than the ~220 that actually exist, so nothing is left behind in practice.
+// The completed-launch feed takes one request and is never paged, so six of the
+// seven are available to the upcoming feed. At 100 records a request that is up
+// to 600 launches, against 495 worldwide when the feed was widened in v4.0.0. If
+// the schedule ever outgrows that, the furthest-out launches are the ones left
+// off, the run logs a warning and the page says its list is partial.
 export const WORKFLOW_REQUEST_BUDGET = 7;
 export const LL2_HOURLY_BUDGET = 15;
 // Ceiling for one run once retries are counted. Pages are planned against the
@@ -112,12 +105,12 @@ export const LL2_HOURLY_BUDGET = 15;
 export const WORKFLOW_REQUEST_CEILING = 12;
 export const WORKFLOW_RUNS_PER_HOUR = 2;
 
-// Feed A — all tracked provider launches (orbital + suborbital so New Shepard
-// flights are not missed). A single request covers every provider because
-// LL2 2.3.0 lsp__id accepts comma-separated values.
-export const API_PROVIDERS =
-  `${LL2_UPCOMING}?lsp__id=${PROVIDER_IDS.join(",")}` +
-  `&include_suborbital=true&mode=detailed&limit=${FEED_PAGE_SIZE}&ordering=net&hide_recent_previous=true`;
+// Every upcoming launch, from every provider, in one feed. Suborbital flights
+// are asked for explicitly because LL2 leaves them out by default, and New
+// Shepard and HASTE are both suborbital.
+export const API_UPCOMING =
+  `${LL2_UPCOMING}?include_suborbital=true&mode=detailed&limit=${FEED_PAGE_SIZE}` +
+  `&ordering=net&hide_recent_previous=true`;
 
 // The workflow retries a feed that fails or is refused, since one bad response
 // on a CI runner should not leave every visitor with a partial list for the
@@ -128,8 +121,8 @@ export const WORKFLOW_RETRY_BASE_MS = 5000;
 // polite caller rather than a burst.
 export const WORKFLOW_REQUEST_GAP_MS = 1500;
 
-// Feed C (lazy) — recently completed launches from the tracked providers, used
-// by the "Previous launches" panel. Only requested when the user opens that
+// Recently completed launches from every provider, used by the "Previous
+// launches" panel. Only requested when the user opens that
 // panel, so it costs nothing on a normal visit and stays inside LL2's budget.
 export const LL2_PREVIOUS = `${LL2_BASE}/launches/previous/`;
 // How many completed launches the panel keeps. The store is a rolling window:
@@ -138,8 +131,8 @@ export const LL2_PREVIOUS = `${LL2_BASE}/launches/previous/`;
 export const PREVIOUS_LIMIT = 20;
 
 export const API_PREVIOUS =
-  `${LL2_PREVIOUS}?lsp__id=${PROVIDER_IDS.join(",")}` +
-  `&include_suborbital=true&mode=detailed&limit=${PREVIOUS_LIMIT}&ordering=-net`;
+  `${LL2_PREVIOUS}?include_suborbital=true&mode=detailed` +
+  `&limit=${PREVIOUS_LIMIT}&ordering=-net`;
 
 // How long the previous-launch list stays fresh before the panel refetches.
 export const PREVIOUS_TTL_MS = 1000 * 60 * 30;
@@ -148,12 +141,6 @@ export const PREVIOUS_TTL_MS = 1000 * 60 * 30;
 // roughly the last 92 days. Older launches honestly report no recorded weather
 // rather than guessing.
 export const RECORDED_WEATHER_DAYS = 92;
-
-// Feed B — NASA-tagged missions (may fly on providers other than the tracked
-// ones; that provider is shown only as secondary metadata, never as a tab).
-export const API_NASA =
-  `${LL2_UPCOMING}?mission__agency__ids=${NASA_AGENCY_ID}` +
-  `&mode=detailed&limit=${FEED_PAGE_SIZE}&ordering=net&hide_recent_previous=true`;
 
 // Open-Meteo free, keyless forecast endpoint (no signup, no API key).
 export const OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast";

@@ -7,8 +7,7 @@
 //
 // Two rules these pin. Mirror data is never cached, because the cache is what
 // the real dashboard paints from on the next visit. And the mirror is never an
-// automatic fallback: when one of its feeds comes back short it produces a
-// NASA-only list, which is exactly what must never appear unasked.
+// automatic fallback: days-old launch times must never appear unasked.
 
 // Upcoming-launch fixtures are dated relative to now. Pinned to calendar dates
 // they drifted into the past, and once the app started dropping launches long
@@ -30,8 +29,7 @@ const {
   LL2_BASE,
   LL2_DEV_BASE,
   toDevEndpoint,
-  API_PROVIDERS,
-  API_NASA,
+  API_UPCOMING,
   API_PREVIOUS,
   STORAGE_KEYS
 } = await import("../js/config.js");
@@ -76,7 +74,7 @@ const reset = (prod = "ok", dev = "ok") => {
 
 // ---------- URL construction ----------------------------------------------
 await check("the mirror keeps the path and every query parameter", () => {
-  for (const url of [API_PROVIDERS, API_NASA, API_PREVIOUS]) {
+  for (const url of [API_UPCOMING, API_PREVIOUS]) {
     const dev = toDevEndpoint(url);
     assert.equal(dev, url.replace(LL2_BASE, LL2_DEV_BASE));
     assert.ok(dev.startsWith(LL2_DEV_BASE), `not on the mirror: ${dev}`);
@@ -134,9 +132,8 @@ await check("production is preferred while it is answering", async () => {
 });
 
 await check("the mirror is NOT an automatic fallback for a rate-limited production", async () => {
-  // It carries a cached dataset, and when one of its feeds is short it produces
-  // exactly the NASA-only list this app must never serve unasked. It is reached
-  // only when the Debug data button is pressed.
+  // It carries a cached dataset that can be days old. It is reached only when the
+  // Debug data button is pressed.
   reset("429", "ok");
   const error = await loadLaunches({ allowApi: true }).then(() => null, (e) => e);
   assert.ok(error, "expected the rate limit to surface, not a silent mirror swap");

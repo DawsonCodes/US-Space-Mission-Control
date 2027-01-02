@@ -537,16 +537,6 @@ function rateLimitMessage(error) {
   return `Launch Library is rate limiting this browser. It allows about 15 requests an hour. Try again in ${cooldownLabel(error.until || Date.now())}.`;
 }
 
-function partialCoverageMessage(failedFeeds, { kept = false } = {}) {
-  const which = failedFeeds.includes("providers") ? "provider" : "NASA";
-  if (kept) {
-    return `The ${which} feed didn't respond, so the last complete list is still shown. The next check should fill it in.`;
-  }
-  return failedFeeds.includes("providers")
-    ? "Partial list. The provider feed didn't respond, so only NASA missions came through. The next check should fill it in."
-    : "Partial list. The NASA feed didn't respond, so some NASA overlaps may be missing.";
-}
-
 // Fetch fresh live data. `background` keeps current/cached content visible while
 // refreshing; otherwise skeletons are already showing. A new refresh aborts any
 // in-flight one (no duplicate loads); a superseded request resolves silently.
@@ -562,37 +552,15 @@ async function refreshData({ background = false, auto = false, attempt = 0, allo
   try {
     const result = await loadLaunchData({ signal: controller.signal, allowApi });
     if (state.activeRequest !== controller) return; // superseded by a newer refresh
-    // Half a list does not count: the next check should still be free to ask
-    // for the half that is missing.
-    if (!result.partial) lastDataAt = Date.now();
+    lastDataAt = Date.now();
     markRefreshed();
 
-    const { truncated, partial, failedFeeds = [], source, generatedAt, apiUsage } = result;
+    const { truncated, source, generatedAt, apiUsage } = result;
     // Filtered here, once, so every comparison below sees the same list that
     // renderManifest will show. Filtering only the on-screen side would make
     // the unchanged-check fail forever and re-render the page every tick.
     const launches = withoutFlown(result.launches);
     state.apiUsage = apiUsage || null;
-
-    // A one-feed result is not a smaller version of the list, it is a different
-    // list. When the provider feed fails, what comes back is every NASA mission
-    // and nothing else, which reads as "the dashboard only has NASA now". If we
-    // still hold something more complete, keep showing that and say why.
-    if (partial) {
-      const cache = getLaunchCache();
-      const betterOnScreen = !failedFeeds.includes("nasa") && state.launches.length > launches.length;
-      const betterCached = isUsableCache(cache) && cache.launches.length > launches.length;
-
-      if (betterOnScreen) {
-        setStatus(partialCoverageMessage(failedFeeds, { kept: true }), "warning");
-        return;
-      }
-      if (betterCached) {
-        renderManifest(cache.launches, cache.truncated, "cache", cache.publishedAt || cache.savedAt, { entrance: "none" });
-        setStatus(partialCoverageMessage(failedFeeds, { kept: true }), "warning");
-        return;
-      }
-    }
 
     // An automatic tick that found nothing new should not disturb the page:
     // no re-render, no status banner, no scroll or pagination reset.
@@ -608,10 +576,7 @@ async function refreshData({ background = false, auto = false, attempt = 0, allo
       entrance: replacing ? "fade" : "stagger"
     });
 
-    if (partial) {
-      // Usable data arrived, but one feed failed — honest, non-destructive.
-      setStatus(partialCoverageMessage(failedFeeds), "warning");
-    } else if (auto) {
+    if (auto) {
       // The list changed while someone was looking at it, so say why it moved.
       setStatus("Launch list updated", "info");
     } else {
@@ -809,7 +774,7 @@ function setActiveOrg(org) {
 }
 
 function toggleOrg(org) {
-  // Clicking the already-active organization returns to All tracked missions.
+  // Clicking the already-active organization returns to All launches.
   setActiveOrg(state.activeOrg === org ? ORG.ALL : org);
 }
 

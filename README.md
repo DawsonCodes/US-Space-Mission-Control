@@ -1,8 +1,8 @@
 # Space Mission Control
 
-A U.S. spaceflight dashboard built with plain HTML, CSS and JavaScript. It
-tracks upcoming launches from NASA, SpaceX, Blue Origin, Rocket Lab, ULA and
-Firefly with live countdowns, pad weather, filters and saved missions.
+A rocket launch dashboard built with plain HTML, CSS and JavaScript. It tracks
+upcoming launches from every provider worldwide with live countdowns, pad
+weather, filters and saved missions.
 
 Live site: <https://dawsoncodes.github.io/Space-Mission-Control/>
 
@@ -27,10 +27,17 @@ The layout on a phone.
 
 ## How the organizations work
 
-NASA is an agency. SpaceX, Blue Origin, Rocket Lab, ULA and Firefly are launch
-providers. A NASA payload usually flies on someone else's rocket, so it shows up
-under NASA and under the provider flying it. That means the organization counts
-overlap on purpose and will not add up to the total.
+Every launch Launch Library lists is on the dashboard, whoever flies it. Six
+organizations also have a tab and a count of their own. NASA is an agency;
+SpaceX, Blue Origin, Rocket Lab, ULA and Firefly are launch providers. Everyone
+else is under All launches, with the provider named on the card.
+
+A NASA payload usually flies on someone else's rocket, so it shows up under NASA
+and under the provider flying it. The counts overlap on purpose and will not add
+up to the total.
+
+Some countries, China above all, announce most launches only days ahead. Their
+upcoming lists look shorter than they really are.
 
 Cards carry a coloured edge showing whose launch it is. When two organizations
 share a mission the edge splits into a band for each.
@@ -39,7 +46,7 @@ share a mission the edge splits into a band for each.
 
 Missions
 
-- Organization tabs and clickable overview tiles for the six tracked
+- Every upcoming launch worldwide, with tabs and clickable overview tiles for six
   organizations
 - A featured spotlight for the next mission matching your current view, with the
   three after it alongside
@@ -131,15 +138,17 @@ The Space Devs also run a development mirror at `lldev.thespacedevs.com`, meant
 for building and testing rather than production traffic. It is not meaningfully
 rate limited, and in exchange it serves a cached dataset that can be days out of
 date. Debug data at the foot of the page reads from it, and nothing else does.
-It is deliberately not a fallback: when one of its feeds comes back short the
-result is every NASA mission and nothing else, which must never appear unasked.
-It is labelled wherever it appears and is never written to the cache.
+It is deliberately not a fallback, because launch times that are days out of
+date must never appear unasked. It is labelled wherever it appears and is never
+written to the cache.
 
 Every request is counted. The workflow records what it spent into the snapshot,
 and the About panel shows it alongside what this browser has spent, which should
 read zero. The workflow will not exceed seven requests per run, which is two
-runs an hour against Launch Library's fifteen; if a feed grows past that it stops
-paging and reports the list as truncated rather than overspending.
+runs an hour against Launch Library's fifteen. That covers up to 600 upcoming
+launches, and there were 495 worldwide at the start of 2027. If the list grows
+past that the run stops paging, logs a warning and reports the list as truncated
+rather than overspending.
 
 To run the fetch yourself:
 
@@ -147,10 +156,10 @@ To run the fetch yourself:
 node scripts/fetch-data.mjs
 ```
 
-Two feeds are fetched, one for the tracked providers and one for NASA-tagged
-missions, then merged and de-duplicated by launch id. The result is also cached
-in `localStorage` with a schema version, so the dashboard paints instantly on a
-repeat visit and is never empty while it checks for an update.
+One feed carries every upcoming launch, and a single request covers the most
+recent completed ones. The result is also cached in `localStorage` with a schema
+version, so the dashboard paints instantly on a repeat visit and is never empty
+while it checks for an update.
 
 Weather comes from [Open-Meteo](https://open-meteo.com/), which needs no key.
 Forecasts are fetched only for the spotlight and the open mission details, not
@@ -162,7 +171,7 @@ with it, and carried forward between runs, so a launch is looked up once and
 every visitor reads the same stored reading.
 
 The Previous launches panel keeps a rolling window of the 20 most recent
-completed launches. When a provider flies again the new launch enters the top
+completed launches. Each time anyone flies the new launch enters the top
 and the oldest drops off, taking its stored weather with it, so the saved data
 cannot grow.
 
@@ -211,7 +220,7 @@ js/
   utils.js            Escaping, URL safety, date and countdown formatting
   net-precision.js    How exact a launch date is, and how to say it
   focus.js            Keeps keyboard focus in place across re-renders
-  normalize.js        Launch normalization and merge, shared with the workflow
+  normalize.js        Launch normalization, shared with the workflow
   api.js              Snapshot loading, API fallback, paging, rate limiting
   organizations.js    Organization, mission type, orbit, site, status, outcome
   images.js           Launch-image resolver
@@ -249,8 +258,8 @@ at the repository root.
 ## Background
 
 This started as an AP Computer Science semester final project and earned a
-100/100. It has since grown from a SpaceX-only tracker into a broader U.S.
-spaceflight dashboard, modularized into ES modules and split stylesheets while
+100/100. It has since grown from a SpaceX-only tracker into a dashboard for
+launches worldwide, modularized into ES modules and split stylesheets while
 staying framework-free and easy to deploy.
 
 Release history is in [CHANGELOG.md](CHANGELOG.md). Animations are catalogued in

@@ -1,10 +1,6 @@
 // Updating is automatic. There is no refresh control, so these pin the two
-// things that replaced it: the rolling window readout, and the rule that a
-// one-feed result never replaces a more complete list.
-//
-// The NASA-only bug lived here. With the provider feed down, the only launches
-// that came back were NASA-tagged ones, and the app rendered that as if it were
-// the whole manifest.
+// things that replaced it: the rolling window readout, and the rule that a check
+// that fails leaves the list on screen and the saved copy alone.
 
 // Upcoming-launch fixtures are dated relative to now. Pinned to calendar dates
 // they drifted into the past, and once the app started dropping launches long
@@ -93,17 +89,13 @@ mem.set(STORAGE_KEYS.manifest, JSON.stringify({
   payload: { launches: complete, truncated: false }
 }));
 
-// No snapshot published; the provider feed is down, so only NASA answers. This
-// is exactly the state that produced a NASA-only dashboard.
-let providerFeedUp = false;
+// No snapshot published, and Launch Library is not answering either.
+let feedUp = false;
 globalThis.fetch = async (url) => {
   const text = String(url);
   if (text.includes(".json")) return { ok: false, status: 404, json: async () => ({}) };
-  const isNasa = text.includes("mission__agency__ids");
-  if (!isNasa && !providerFeedUp) throw new Error("provider feed down");
-  const results = isNasa
-    ? [rawLaunch("nasa-1", 121, [{ id: 44, name: "NASA" }])]
-    : [rawLaunch("prov-1", 121), rawLaunch("prov-2", 121), rawLaunch("nasa-1", 121, [{ id: 44, name: "NASA" }])];
+  if (!feedUp) throw new Error("feed down");
+  const results = [rawLaunch("prov-1", 121), rawLaunch("prov-2", 121), rawLaunch("nasa-1", 121, [{ id: 44, name: "NASA" }])];
   return { ok: true, status: 200, json: async () => ({ count: results.length, results }) };
 };
 
@@ -115,30 +107,26 @@ const check = (label, fn) => {
   try { fn(); console.log(`ok  - ${label}`); } catch (e) { failures++; console.error(`FAIL - ${label}: ${e.message}`); }
 };
 
-// Boot renders the saved data without touching the API. The provider-feed
+// Boot renders the saved data without touching the API. The feed
 // failure is then exercised by an automatic check, which is permitted to use the
 // API because the saved data has aged past the fallback threshold.
 await new Promise((r) => setTimeout(r, 200));
 autoTicks.forEach((tick) => tick());
 await new Promise((r) => setTimeout(r, 400));
 
-// ---------- the NASA-only bug ---------------------------------------------
-check("a provider-feed failure does not leave a NASA-only dashboard", () => {
+// ---------- a check that fails -------------------------------------------
+check("a failed check leaves the list on screen", () => {
   assert.equal(state.launches.length, 3, "the complete list is still on screen");
-  assert.ok(state.launches.some((l) => l.id === "prov-1"), "provider launches survived");
-});
+  });
 
-check("the NASA-only result was not written over the cached manifest", () => {
+check("nothing was written over the saved list", () => {
   const cached = JSON.parse(mem.get(STORAGE_KEYS.manifest));
   assert.equal(cached.payload.launches.length, 3);
   assert.ok(cached.payload.launches.some((l) => l.id === "prov-1"));
 });
 
 check("the reason is stated rather than silently swallowed", () => {
-  // The banner escapes its text, so the apostrophe arrives as an entity.
-  const status = nodes.get("status");
-  assert.match(status.innerHTML, /provider feed didn(&#39;|')t respond/i);
-  assert.match(status.innerHTML, /last complete list is still shown/i);
+  assert.match(nodes.get("status").innerHTML, /cached launch data from .* because the live refresh failed/i);
 });
 
 // ---------- the rolling window --------------------------------------------
@@ -165,7 +153,7 @@ check("the interval matches the documented 30-minute window", () => {
 });
 
 // ---------- recovery -------------------------------------------------------
-providerFeedUp = true;
+feedUp = true;
 autoTicks.forEach((tick) => tick());
 await new Promise((r) => setTimeout(r, 150));
 

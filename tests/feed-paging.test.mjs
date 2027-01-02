@@ -13,7 +13,7 @@ globalThis.localStorage = {
 };
 
 const { fetchLiveLaunches } = await import("../js/api.js");
-const { FEED_PAGE_SIZE, FEED_MAX_PAGES, API_PROVIDERS, API_NASA } = await import("../js/config.js");
+const { FEED_PAGE_SIZE, FEED_MAX_PAGES, API_UPCOMING } = await import("../js/config.js");
 
 const raw = (id) => ({
   id,
@@ -27,22 +27,19 @@ const raw = (id) => ({
 });
 
 // A feed that claims `total` matches but only ever hands back a page at a time.
-let providerTotal = 0;
-let nasaTotal = 0;
+let feedTotal = 0;
 let calls = [];
 
 globalThis.fetch = async (url) => {
   const text = String(url);
   calls.push(text);
-  const isNasa = text.includes("mission__agency__ids");
-  const total = isNasa ? nasaTotal : providerTotal;
+  const total = feedTotal;
   const offsetMatch = /[?&]offset=(\d+)/.exec(text);
   const offset = offsetMatch ? Number(offsetMatch[1]) : 0;
 
   const remaining = Math.max(0, total - offset);
   const size = Math.min(FEED_PAGE_SIZE, remaining);
-  const prefix = isNasa ? "n" : "p";
-  const results = Array.from({ length: size }, (_, i) => raw(`${prefix}${offset + i}`));
+  const results = Array.from({ length: size }, (_, i) => raw(`p${offset + i}`));
   return { ok: true, json: async () => ({ count: total, results }) };
 };
 
@@ -57,24 +54,23 @@ const check = async (label, fn) => {
   }
 };
 
-const reset = (p, n) => {
+const reset = (total) => {
   mem.clear();
   calls = [];
-  providerTotal = p;
-  nasaTotal = n;
+  feedTotal = total;
 };
 
 await check("a feed that fits in one page is not paged", async () => {
-  reset(40, 5);
+  reset(45);
   const res = await fetchLiveLaunches();
   assert.equal(res.launches.length, 45);
   assert.equal(res.truncated, false);
-  assert.equal(calls.length, 2, "one request per feed");
+  assert.equal(calls.length, 1);
   assert.ok(!calls.some((c) => c.includes("offset=")));
 });
 
 await check("a feed with more than one page follows the next page", async () => {
-  reset(150, 3);
+  reset(153);
   const res = await fetchLiveLaunches();
   assert.equal(res.launches.length, 153);
   assert.equal(res.truncated, false, "everything was retrieved");
@@ -83,43 +79,32 @@ await check("a feed with more than one page follows the next page", async () => 
 });
 
 await check("paging is bounded, and the remainder is reported as truncated", async () => {
-  reset(500, 0);
+  reset(500);
   const res = await fetchLiveLaunches();
   assert.equal(res.launches.length, FEED_PAGE_SIZE * FEED_MAX_PAGES);
   assert.equal(res.truncated, true, "more exist than were fetched");
-  // Two provider pages plus the single NASA request: still far inside LL2's
-  // 15-per-hour budget.
-  assert.equal(calls.length, 3);
+  assert.equal(calls.length, FEED_MAX_PAGES, "far inside LL2's 15-per-hour budget");
 });
 
 await check("an exactly-full first page does not trigger a wasted second request", async () => {
-  reset(FEED_PAGE_SIZE, 0);
+  reset(FEED_PAGE_SIZE);
   await fetchLiveLaunches();
   assert.ok(!calls.some((c) => c.includes("offset=")));
 });
 
-await check("both feeds page independently", async () => {
-  reset(120, 130);
-  const res = await fetchLiveLaunches();
-  assert.equal(res.launches.length, 250);
-  assert.equal(calls.length, 4);
-});
-
 await check("the offset is appended to an existing query string", async () => {
-  reset(150, 150);
+  reset(150);
   await fetchLiveLaunches();
   for (const call of calls.filter((c) => c.includes("offset="))) {
     assert.match(call, /\?.+&offset=\d+$/, `bad paged URL: ${call}`);
   }
-  // Both base feeds already carry query params, so `&offset=` is correct.
-  assert.ok(API_PROVIDERS.includes("?"));
-  assert.ok(API_NASA.includes("?"));
+  // The base feed already carries query params, so `&offset=` is correct.
+  assert.ok(API_UPCOMING.includes("?"));
 });
 
 await check("the configured page size matches the LL2 per-request cap", () => {
   assert.equal(FEED_PAGE_SIZE, 100);
-  assert.match(API_PROVIDERS, /limit=100/);
-  assert.match(API_NASA, /limit=100/);
+  assert.match(API_UPCOMING, /limit=100/);
 });
 
 if (failures > 0) {

@@ -67,8 +67,14 @@ check("NASA leads the stripe, the provider follows", () => {
   assert.equal(accentStripe(rocketLab).primary, "rocket-lab");
 });
 
-check("a launch matching no tracked organization gets no stripe", () => {
+check("a provider without a tab gets the neutral band", () => {
   const stripe = accentStripe(unknown);
+  assert.equal(stripe.bands, 1);
+  assert.match(stripe.style, /--accent-1:var\(--org-other\)/);
+});
+
+check("a launch nobody is named for gets no stripe", () => {
+  const stripe = accentStripe({ ...unknown, providerId: 183, providerName: "Unknown" });
   assert.equal(stripe.bands, 0);
   assert.equal(stripe.style, "");
 });

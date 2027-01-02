@@ -49,6 +49,7 @@
   --org-rocketlab: #51d8a8;   /* teal / green */
   --org-ula: #b69bff;         /* violet / purple */
   --org-firefly: #ff8a4c;     /* orange */
+  --org-other: #a9b4c4;       /* neutral, every provider without a tab */
   --org-all: #8aa0d8;         /* neutral indigo / slate */
   --org-saved: #9fb3c8;       /* neutral (distinct from providers) */
 

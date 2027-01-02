@@ -34,6 +34,7 @@ import {
   PROVIDER_ORGS,
   ORG_MATCHERS,
   orgTags,
+  otherProviderLabel,
   classifyMissionType,
   missionTypeBadgeClass,
   MISSION_TYPE_LABELS,
@@ -326,13 +327,17 @@ function concise(launch) {
 // equal band per organization, so you can tell at a glance whose launch it is
 // and when two of them are flying it together.
 
+// Everyone without a tab of their own shares one neutral accent.
+const OTHER_PROVIDER = "other";
+
 const ORG_ACCENT_VAR = {
   [ORG.NASA]: "--org-nasa",
   [ORG.SPACEX]: "--org-spacex",
   [ORG.BLUE_ORIGIN]: "--org-blueorigin",
   [ORG.ROCKET_LAB]: "--org-rocketlab",
   [ORG.ULA]: "--org-ula",
-  [ORG.FIREFLY]: "--org-firefly"
+  [ORG.FIREFLY]: "--org-firefly",
+  [OTHER_PROVIDER]: "--org-other"
 };
 
 // Bands stay readable up to three; beyond that the stripe would be mush.
@@ -345,6 +350,7 @@ export function accentStripe(launch) {
   // flying, it reads first in the badge row, and it makes the top band the one
   // that names the mission rather than the rocket.
   const tags = orgTags(launch).filter((tag) => ORG_ACCENT_VAR[tag]);
+  if (otherProviderLabel(launch)) tags.push(OTHER_PROVIDER);
   const ordered = [...tags.filter((t) => t === ORG.NASA), ...tags.filter((t) => t !== ORG.NASA)];
   const bands = ordered.slice(0, MAX_ACCENT_BANDS);
 
@@ -367,12 +373,13 @@ function accentAttrs(launch, extraStyle = "") {
 // ----- Badge builders -----------------------------------------------------
 
 function orgBadgesHtml(launch) {
-  return orgTags(launch)
-    .map(
-      (tag) =>
-        `<span class="badge org-badge ${ORG_BADGE_CLASS[tag]}">${escapeHtml(ORG_LABELS[tag])}</span>`
-    )
-    .join("");
+  const badge = (className, label) =>
+    `<span class="badge org-badge ${className}">${escapeHtml(label)}</span>`;
+  const other = otherProviderLabel(launch);
+  return (
+    orgTags(launch).map((tag) => badge(ORG_BADGE_CLASS[tag], ORG_LABELS[tag])).join("") +
+    (other ? badge("org-other", other) : "")
+  );
 }
 
 function missionTypeBadgeHtml(launch) {
@@ -699,7 +706,8 @@ function paintHero() {
 
   const locationLabel = [launch.padName, launch.location].filter(Boolean).join(" • ");
   const tags = orgTags(launch);
-  const accent = tags.find((t) => t !== "nasa") || tags[0] || "";
+  const accent =
+    tags.find((t) => t !== ORG.NASA) || (otherProviderLabel(launch) ? OTHER_PROVIDER : tags[0] || "");
   const status = normalizeStatus(launch);
   const isGo = status.key === "go";
   // Restrained final-hour emphasis (no aggressive flashing; reduced-motion safe).
@@ -779,7 +787,7 @@ function paintOverview() {
   const base = baseManifest();
   const saved = state.favorites.length;
 
-  const showingDesc = `Showing ${visible} of ${total} matching launch${total === 1 ? "" : "es"}. Activate to show all tracked missions.`;
+  const showingDesc = `Showing ${visible} of ${total} matching launch${total === 1 ? "" : "es"}. Activate to show all launches.`;
 
   const orgTile = (org) => {
     const value = base.filter(ORG_MATCHERS[org]).length;
@@ -934,13 +942,10 @@ export function renderInsights() {
     if (!hasLaunchTime(l) || hasFlown(l, now)) return false;
     return new Date(l.net).getTime() <= weatherHorizon;
   }).length;
-  // Distinct tracked provider organizations represented in the filtered view.
-  const providers = new Set();
-  for (const l of pool) {
-    for (const org of PROVIDER_ORGS) {
-      if (ORG_MATCHERS[org](l)) providers.add(org);
-    }
-  }
+  // "Unknown" is how Launch Library says nobody has been chosen, not a provider.
+  const providers = new Set(
+    pool.map((l) => l.providerName).filter((name) => name && name !== "Unknown")
+  );
 
   const chip = (value, label) => `
     <div class="insight-chip">
@@ -982,7 +987,7 @@ export function renderCoverageNote() {
   if (!els.coverageNote) return;
   if (state.truncated && state.launches.length > 0) {
     els.coverageNote.hidden = false;
-    els.coverageNote.textContent = `Showing the next ${state.launches.length} tracked launches. A few of the furthest-out ones are not listed.`;
+    els.coverageNote.textContent = `Showing the next ${state.launches.length} launches. A few of the furthest-out ones are not listed.`;
   } else {
     els.coverageNote.hidden = true;
     els.coverageNote.textContent = "";
@@ -1355,7 +1360,7 @@ export function buildAboutContent() {
   const refreshed = state.lastUpdated ? formatCompactDate(state.lastUpdated) : "Not yet";
   const coverage = state.truncated
     ? `Partial. The soonest ${loaded} launches, with more scheduled beyond them.`
-    : "Complete for the tracked providers.";
+    : "Every upcoming launch Launch Library lists, worldwide.";
 
   const fact = (label, value) =>
     `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`;
@@ -1412,7 +1417,7 @@ export function buildAboutContent() {
     </section>
 
     <section class="about-block">
-      <h3 class="about-subhead">Tracked organizations</h3>
+      <h3 class="about-subhead">Organizations</h3>
       <div class="badge-row">
         <span class="badge org-badge org-nasa">NASA</span>
         <span class="badge org-badge org-spacex">SpaceX</span>
@@ -1422,8 +1427,11 @@ export function buildAboutContent() {
         <span class="badge org-badge org-firefly">Firefly</span>
       </div>
       <p class="about-note">
-        NASA is an agency; the other five are launch providers. A NASA mission
-        also counts under whoever flies it, so the totals overlap on purpose.
+        These six have a tab of their own. NASA is an agency and the other five
+        are launch providers, so a NASA mission also counts under whoever flies
+        it. Everyone else is under All launches. Some countries, China above
+        all, announce most launches only days ahead, so their upcoming lists
+        look shorter than they are.
       </p>
     </section>
 
@@ -1454,9 +1462,7 @@ function budgetMeterHtml(spend, perHour, budget, runs, mine) {
   const level = ratio >= 0.95 ? "is-over" : ratio >= 0.75 ? "is-tight" : "is-clear";
 
   const byFeed = spend && spend.byFeed
-    ? Object.entries(spend.byFeed)
-        .map(([feed, n]) => `${feed === "nasa" ? "NASA" : feed} ${n}`)
-        .join(", ")
+    ? Object.entries(spend.byFeed).map(([feed, n]) => `${feed} ${n}`).join(", ")
     : "";
   const runLine =
     `Each run spends ${spend.requests} request${spend.requests === 1 ? "" : "s"}` +
@@ -1696,8 +1702,8 @@ export function renderAll({ resultsEntrance = "none" } = {}) {
 
 
 // ----- Previous launches --------------------------------------------------
-// A lazy, self-contained panel listing recently completed launches from the
-// tracked providers, with an honest outcome label, the published cause when a
+// A lazy, self-contained panel listing recently completed launches from every
+// provider, with an honest outcome label, the published cause when a
 // launch failed, and a link to watch the launch back.
 
 export function buildPreviousContent(
@@ -1716,7 +1722,7 @@ export function buildPreviousContent(
       ${retry ? `<button class="btn" type="button" data-previous-retry>Try again</button>` : ""}`;
   }
   if (!Array.isArray(launches) || launches.length === 0) {
-    return `${head}<p class="previous-note">No recent launches were returned for the tracked providers.</p>`;
+    return `${head}<p class="previous-note">No recent launches were returned.</p>`;
   }
 
   const rows = launches
@@ -1761,7 +1767,7 @@ export function buildPreviousContent(
 
   return `${head}
     <p class="previous-note">
-      The ${launches.length} most recent completed launches from the tracked providers.
+      The ${launches.length} most recent completed launches worldwide.
       Outcomes and any published failure cause come from Launch Library 2.
     </p>
     <div class="previous-list">${rows}</div>`;
