@@ -109,6 +109,14 @@ export function detailsMediaHtml(launch) {
     </figure>`;
 }
 
+// The Earth page can play back or preview any launch with a pad on the map. One that
+// has flown needs its year, which is the file it is in.
+export function globeLinkHtml(launch, year = "") {
+  if (!Number.isFinite(launch.padLat) || !Number.isFinite(launch.padLon)) return "";
+  const query = `launch=${encodeURIComponent(launch.id)}${year ? `&year=${encodeURIComponent(year)}` : ""}`;
+  return `<a class="card-link" href="${escapeHtml(`earth.html?${query}`)}">See it on the globe</a>`;
+}
+
 // Keyless OpenStreetMap link for a launch pad. Built only from validated
 // finite coordinates, run through safeUrl, and opened by the user on demand —
 // no map tiles or third-party requests are loaded into the app itself.
@@ -130,9 +138,9 @@ export function padMapSectionHtml(launch) {
   const place = [launch.padName, launch.location].filter(Boolean).map(escapeHtml).join("<br />");
   return `
     <section class="pad-map">
-      <h4 class="pad-map-heading">Launch pad map</h4>
+      <h3 class="pad-map-heading">Launch pad map</h3>
       ${place ? `<p class="pad-map-place">${place}</p>` : ""}
-      <a class="card-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(`Open map for ${padLabel}`)}">Open pad map</a>
+      <a class="card-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(`Open pad map for ${padLabel}`)}">Open pad map</a>
       <p class="pad-map-attribution">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors.</p>
     </section>
   `;
@@ -146,8 +154,8 @@ function weatherRow(label, value) {
 
 export function buildWeatherHtml(result, { compact = false, recorded = false } = {}) {
   const heading = recorded
-    ? `<h4 class="weather-heading">Weather recorded at launch</h4>`
-    : `<h4 class="weather-heading">Weather at the pad</h4>`;
+    ? `<h3 class="weather-heading">Weather recorded at launch</h3>`
+    : `<h3 class="weather-heading">Weather at the pad</h3>`;
   const note = recorded
     ? `<p class="weather-note">Recorded at the pad for the launch hour. Data from Open-Meteo.</p>`
     : `<p class="weather-note">Data from Open-Meteo. Not an official launch forecast.</p>`;
@@ -273,6 +281,7 @@ export function buildPastLaunch(launch) {
 
     <div class="card-actions details-actions">
       ${video ? `<a class="card-link" href="${escapeHtml(video)}" target="_blank" rel="noopener noreferrer">▶ Watch launch</a>` : ""}
+      ${globeLinkHtml(launch, String(launch.net).slice(0, 4))}
       ${official ? `<a class="card-link" href="${escapeHtml(official)}" target="_blank" rel="noopener noreferrer">Official page</a>` : ""}
     </div>
   `;

@@ -25,10 +25,13 @@
   line-height: 1.55;
 }
 
+/* As tall as the figures before they are in, so nothing below moves. */
 .history-head .overview-stats {
-  min-height: 62px;
+  min-height: 122px;
   margin: 24px 0 0;
 }
+
+.history-page .schedule:has(#historyList:empty) { min-height: 100vh; }
 
 .overview-stat b { font-weight: inherit; }
 
@@ -223,7 +226,7 @@
 #historySearch { text-overflow: ellipsis; }
 
 @media (min-width: 600px) {
-  .history-head .overview-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .history-head .overview-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); min-height: 62px; }
 }
 
 /* Three filters over two until all five fit on one line. */

@@ -59,6 +59,9 @@ jobs:
       - name: Stats page
         run: node tests/stats.test.mjs
 
+      - name: Loading and lost requests
+        run: node tests/loading.test.mjs
+
       - name: Calendar (.ics) tests
         run: node tests/calendar.test.mjs
 
@@ -172,3 +175,12 @@ jobs:
 
       - name: Saved missions, data sources and keyboard focus
         run: node tests/saved-and-sources.test.mjs
+
+      - name: Satellite positions and the globe camera
+        run: node tests/orbit.test.mjs
+
+      - name: Satellite files and the script that collects them
+        run: node tests/satellites.test.mjs
+
+      - name: Earth page
+        run: node tests/earth-page.test.mjs

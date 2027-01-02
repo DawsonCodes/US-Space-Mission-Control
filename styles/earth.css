@@ -1,0 +1,687 @@
+/* The Earth page: a globe that fills the window, with the panels floating on it. On a
+   phone the panels share one sheet at the bottom. */
+
+.earth-page {
+  height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: #04050a;
+  --edge: 20px;
+  --panel-bg: rgba(13, 15, 20, 0.78);
+}
+
+.earth-top {
+  position: relative;
+  z-index: 5;
+  pointer-events: none;
+}
+@media (min-width: 900px) {
+  .earth-top { width: auto; margin-inline: var(--edge, 20px); }
+}
+.earth-top .site-nav { pointer-events: auto; align-self: flex-start; }
+
+.earth {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
+
+#globe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+  outline: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* Keeps the page links readable over the globe. */
+.earth::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 auto;
+  height: 96px;
+  background: linear-gradient(180deg, rgba(4, 5, 10, 0.78), transparent);
+  pointer-events: none;
+}
+
+#globe.is-over { cursor: pointer; }
+#globe.is-grabbing { cursor: grabbing; }
+#globe:focus-visible { box-shadow: inset 0 0 0 2px var(--focus-ring); }
+
+/* Panels ------------------------------------------------------------------ */
+.earth-panel,
+.earth-time,
+.earth-zoom {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background-color: var(--panel-bg);
+  box-shadow: var(--shadow-card);
+  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  backdrop-filter: blur(18px) saturate(1.2);
+}
+
+.earth-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 16px;
+}
+.earth-panel[hidden],
+.earth-panel.is-tight { display: none; }
+
+.earth-panel h2 {
+  margin: 0;
+  font-size: 1.12rem;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+}
+.earth-panel h3 {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 550;
+}
+.earth-panel .panel-meta { margin: 4px 0 0; font-size: 0.85rem; }
+
+.earth-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 34px;
+  margin-bottom: 12px;
+}
+.earth-count { color: var(--muted); font-size: 0.88rem; font-variant-numeric: tabular-nums; }
+
+.earth-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0 -8px -8px;
+  padding: 0 8px 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+}
+
+.earth-panel .search-field { flex: none; margin-bottom: 12px; }
+.earth-panel .search-field input { min-height: 42px; border-radius: var(--radius-sm); font-size: 0.94rem; }
+/* Phones zoom the page in when a field is smaller than this. */
+@media (pointer: coarse) {
+  .earth-panel .search-field input { font-size: 1rem; }
+}
+.earth-panel .search-clear { top: 8px; }
+
+.swatch {
+  flex: none;
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background-color: var(--swatch);
+}
+
+.text-button {
+  cursor: pointer;
+  padding: 4px 8px;
+  margin-right: -8px;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.text-button:focus-visible,
+.group-row:focus-visible,
+.result-row:focus-visible,
+.launch-row:focus-visible,
+.card-close:focus-visible,
+.earth-zoom button:focus-visible,
+.live-button:focus-visible,
+.earth-tabs button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+/* Satellites ---------------------------------------------------------------- */
+.satellite-popular,
+.earth-layers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.satellite-popular { margin-bottom: 16px; }
+.satellite-popular:empty { display: none; }
+.earth-layers { margin: 9px 0 16px; }
+
+.chip-button {
+  cursor: pointer;
+  padding: 6px 11px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background-color: rgba(255, 255, 255, 0.04);
+  color: var(--muted);
+  font-size: 0.83rem;
+  transition: color var(--motion-fast) var(--ease-standard), background-color var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard);
+}
+.satellite-popular .chip-button { color: var(--text); }
+.chip-button[aria-pressed="true"] { color: var(--text); background-color: rgba(255, 255, 255, 0.12); border-color: var(--line-strong); }
+.chip-button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+
+.group-head[hidden] { display: none; }
+.group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 28px;
+}
+.satellite-groups { margin: 2px -8px 16px; }
+
+.group-row,
+.result-row {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: transparent;
+  text-align: left;
+  font-size: 0.92rem;
+}
+.group-row span,
+.result-row span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.group-row b { color: var(--muted); font-size: 0.85rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+.result-row small { flex: none; color: var(--muted); font-size: 0.78rem; }
+
+.group-row .swatch { border: 1.5px solid var(--swatch); transition: background-color var(--motion-normal) var(--ease-out), border-color var(--motion-normal) var(--ease-out); }
+.group-row span { transition: color var(--motion-normal) var(--ease-standard); }
+.group-row[aria-pressed="false"] .swatch { border-color: var(--muted); background-color: transparent; }
+.group-row[aria-pressed="false"] span { color: var(--muted); }
+
+.satellite-results { margin: 0 -8px; }
+.satellite-results .panel-meta { padding: 4px 8px 8px; }
+
+.earth-about {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  color: var(--muted);
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+.earth-about summary { cursor: pointer; padding: 4px 0; border-radius: 6px; }
+.earth-about summary:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.earth-about p { margin: 8px 0 0; }
+.earth-about a { color: var(--text); }
+
+/* Launches ------------------------------------------------------------------- */
+#launchList { margin-inline: -8px; }
+
+.launch-row {
+  cursor: pointer;
+  position: relative;
+  display: grid;
+  grid-template-columns: 3px minmax(0, 1fr) auto;
+  gap: 2px 10px;
+  width: 100%;
+  padding: 9px 8px;
+  border-radius: 10px;
+  background: transparent;
+  text-align: left;
+}
+.launch-tick {
+  grid-row: 1 / span 2;
+  width: 3px;
+  border-radius: 2px;
+  background-color: var(--swatch);
+}
+.launch-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.93rem; font-weight: 550; }
+.launch-when { color: var(--muted); font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.launch-place { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 0.82rem; }
+.launch-place:last-child { grid-column: 2 / -1; }
+.launch-when.is-live { color: var(--danger); font-weight: 600; }
+.launch-row small { color: var(--warning); font-size: 0.78rem; text-align: right; }
+.launch-row small.is-bad { color: var(--danger); }
+
+@media (hover: hover) {
+  .group-row:hover,
+  .result-row:hover,
+  .launch-row:hover { background-color: rgba(255, 255, 255, 0.055); }
+  .text-button:hover,
+  .chip-button:hover,
+  .card-close:hover { color: var(--text); }
+  .chip-button:hover { border-color: var(--line-strong); }
+  .earth-zoom button:hover { background-color: rgba(255, 255, 255, 0.08); }
+}
+.launch-row[aria-current="true"] { background-color: rgba(255, 255, 255, 0.08); }
+
+/* The satellite or launch that is picked -------------------------------------- */
+.card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.card-head h2 { font-size: 1.25rem; overflow-wrap: anywhere; }
+.card-kind {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 5px;
+  color: var(--muted);
+  font-size: 0.83rem;
+}
+.card-close {
+  cursor: pointer;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin: -5px -5px 0 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  font-size: 1.3rem;
+  line-height: 1;
+}
+
+.card-facts,
+.card-flight {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 11px 14px;
+  margin: 14px 0 0;
+}
+.card-flight { grid-template-columns: 1fr 1fr; padding: 12px; border-radius: var(--radius-md); background-color: rgba(255, 255, 255, 0.05); }
+.card-flight[hidden] { display: none; }
+.card-flight div:last-child { grid-column: 1 / -1; }
+.card-facts dt,
+.card-flight dt { color: var(--muted); font-size: 0.78rem; }
+.card-facts dd,
+.card-flight dd { margin: 2px 0 0; font-size: 0.95rem; font-weight: 550; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.card-facts .is-wide { grid-column: 1 / -1; }
+.card-facts dd small { margin-left: 4px; color: var(--muted); font-size: 0.8rem; font-weight: 500; white-space: nowrap; }
+
+.card-text { margin: 14px 0 0; color: #c5cad3; font-size: 0.88rem; line-height: 1.5; }
+.card-text b { font-weight: 550; color: var(--text); }
+.card-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.card-actions .btn { text-decoration: none; }
+.card-actions [aria-pressed="true"] { background-color: var(--text); border-color: var(--text); color: #0d0f14; }
+
+.launch-count {
+  margin: 12px 0 0;
+  font-size: 1.9rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.launch-count:empty { display: none; }
+
+/* Time -------------------------------------------------------------------------- */
+.earth-time {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  bottom: var(--edge);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 10px;
+  border-radius: var(--radius-pill);
+  white-space: nowrap;
+}
+
+.live-button {
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 14px;
+  border-radius: var(--radius-pill);
+  background-color: rgba(255, 255, 255, 0.1);
+  font-size: 0.88rem;
+  font-weight: 550;
+}
+.live-button i { width: 8px; height: 8px; border-radius: 50%; background-color: var(--muted); }
+.live-button.is-live { cursor: default; background-color: transparent; }
+.live-button.is-live i { background-color: var(--success); box-shadow: 0 0 0 3px rgba(98, 215, 163, 0.2); }
+
+.earth-clock { min-width: 10.5em; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+
+.time-slider {
+  appearance: none;
+  -webkit-appearance: none;
+  width: clamp(110px, 15vw, 220px);
+  height: 34px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+}
+.time-slider:hover { background: transparent; }
+.time-slider::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent calc(50% - 1px), var(--text) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)), rgba(255, 255, 255, 0.2);
+}
+.time-slider::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent calc(50% - 1px), var(--text) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)), rgba(255, 255, 255, 0.2);
+}
+.time-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+  border-radius: 50%;
+  background: var(--text);
+  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.5);
+}
+.time-slider::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: var(--text); }
+.time-slider:focus-visible { box-shadow: 0 0 0 2px var(--focus-ring); }
+
+.speed-switch { grid-template-columns: repeat(4, minmax(0, 1fr)); width: 236px; }
+.speed-switch::before { width: calc((100% - 6px) / 4); }
+.speed-switch:has(:nth-child(2)[aria-pressed="true"])::before { transform: translateX(100%); }
+.speed-switch:has(:nth-child(3)[aria-pressed="true"])::before { transform: translateX(200%); }
+.speed-switch:has(:nth-child(4)[aria-pressed="true"])::before { transform: translateX(300%); }
+.speed-switch button { padding-inline: 0; font-variant-numeric: tabular-nums; }
+
+.earth-zoom {
+  position: absolute;
+  z-index: 3;
+  right: var(--edge);
+  bottom: var(--edge);
+  display: flex;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+}
+.earth-zoom button {
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  background: transparent;
+  font-size: 1.25rem;
+  line-height: 1;
+}
+.earth-zoom button + button { border-left: 1px solid var(--line); }
+
+/* Names and marks on the globe ------------------------------------------------- */
+.globe-marks { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.globe-marks > * {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform;
+  transition: opacity var(--motion-normal) var(--ease-standard);
+}
+.globe-marks > .is-away { opacity: 0; visibility: hidden; transition: opacity var(--motion-normal) var(--ease-standard), visibility 0s var(--motion-normal); }
+
+.site-mark {
+  cursor: pointer;
+  pointer-events: auto;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin: -14px 0 0 -14px;
+  border-radius: 50%;
+  background: transparent;
+}
+.site-mark i {
+  width: 9px;
+  height: 9px;
+  border: 2px solid #fff;
+  border-radius: 3px;
+  background-color: rgba(4, 5, 10, 0.6);
+  transform: rotate(45deg);
+  box-shadow: 0 0 6px rgba(0, 0, 0, 0.7);
+  transition: transform var(--motion-normal) var(--ease-spring);
+}
+.site-mark.is-next i { background-color: var(--warning); border-color: var(--warning); }
+.site-mark:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -3px; }
+.site-mark span,
+.sat-name {
+  position: absolute;
+  left: 26px;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 3px 8px;
+  border-radius: 8px;
+  background-color: rgba(8, 10, 15, 0.72);
+  color: var(--text);
+  font-size: 0.78rem;
+  font-weight: 550;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.site-mark.is-left span { left: auto; right: 26px; }
+.site-mark span { opacity: 0; transition: opacity var(--motion-fast) var(--ease-standard); }
+.site-mark span b { margin-left: 6px; color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }
+.site-mark.is-next span,
+.site-mark.is-picked span,
+.site-mark:hover span,
+.site-mark:focus-visible span,
+.globe-marks.is-near .site-mark span { opacity: 1; }
+.globe-marks.is-far .site-mark { opacity: 0; visibility: hidden; }
+.globe-marks.is-flying .site-mark:not(:hover, :focus-visible) span { opacity: 0; }
+.site-mark:hover i,
+.site-mark.is-picked i { transform: rotate(45deg) scale(1.3); }
+.site-mark:hover { z-index: 2; }
+
+.sat-mark { width: 0; height: 0; }
+.sat-mark .sat-name { left: 6px; top: 0; background: none; text-shadow: 0 0 5px #000, 0 0 2px #000; }
+.sat-mark.is-picked::before {
+  content: "";
+  position: absolute;
+  inset: -13px;
+  border: 1.5px solid rgba(255, 255, 255, 0.9);
+  border-radius: 50%;
+}
+.sat-mark.is-left .sat-name { left: auto; right: 6px; }
+.sat-mark.is-picked.is-left .sat-name { right: 20px; }
+.sat-mark.is-picked:not(.is-left) .sat-name { left: 20px; }
+.sat-mark.is-picked .sat-name { background-color: rgba(8, 10, 15, 0.72); text-shadow: none; }
+
+.globe-tip {
+  position: absolute;
+  z-index: 4;
+  left: 0;
+  top: 0;
+  padding: 5px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background-color: rgba(13, 15, 20, 0.92);
+  font-size: 0.84rem;
+  font-weight: 550;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.globe-tip small { margin-left: 7px; color: var(--muted); font-size: 0.78rem; font-weight: 500; }
+.globe-tip[hidden] { display: none; }
+
+.earth-message {
+  position: absolute;
+  z-index: 6;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 10px;
+  padding: 24px;
+  text-align: center;
+}
+.earth-message[hidden] { display: none; }
+.earth-message h2,
+.earth-message p { margin: 0; }
+.earth-message p { max-width: 42ch; color: var(--muted); line-height: 1.55; }
+
+/* Wide: a column on each side --------------------------------------------------- */
+@media (min-width: 900px) {
+  .earth-sheet { position: absolute; z-index: 2; inset: 84px var(--edge) var(--edge); pointer-events: none; }
+  .earth-sheet > section,
+  .earth-side > section { pointer-events: auto; }
+  .earth-tabs { display: none; }
+
+  #satellitePanel { position: absolute; left: 0; top: 0; width: 272px; max-height: calc(100% - 62px); }
+  .earth-side {
+    position: absolute;
+    right: 0;
+    top: 0;
+    bottom: 62px;
+    width: 312px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 12px;
+  }
+  .earth-side #launchPanel { flex: 0 1 auto; }
+  .earth-card { flex: 0 0 auto; max-height: 100%; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.18) transparent; }
+}
+
+@media (min-width: 900px) and (max-width: 1180px) {
+  #satellitePanel { width: 244px; }
+  .earth-side { width: 280px; }
+  .time-slider { display: none; }
+}
+
+/* Narrow: one sheet at the bottom -------------------------------------------------- */
+@media (max-width: 899px) {
+  .earth-page { --edge: 12px; }
+  .earth-top { margin-top: 12px; }
+
+  .earth-sheet {
+    position: absolute;
+    z-index: 4;
+    inset: auto 0 0;
+    display: flex;
+    flex-direction: column;
+    padding: 0 var(--edge) calc(var(--edge) + env(safe-area-inset-bottom));
+    pointer-events: none;
+  }
+  .earth-sheet > * { pointer-events: auto; }
+  .earth-side { display: contents; }
+  .earth-tabs {
+    order: 9;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    padding: 4px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    background-color: rgba(13, 15, 20, 0.9);
+  }
+  .earth-tabs button {
+    cursor: pointer;
+    min-height: 44px;
+    border-radius: 16px;
+    background: transparent;
+    color: var(--muted);
+    font-weight: 550;
+  }
+  .earth-tabs button.is-live::after {
+    content: "";
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-left: 7px;
+    border-radius: 50%;
+    background-color: var(--danger);
+  }
+  .earth-tabs button[aria-expanded="true"] { background-color: rgba(255, 255, 255, 0.1); color: var(--text); }
+
+  .earth-panel {
+    display: none;
+    max-height: min(52dvh, 460px);
+    margin-bottom: 8px;
+    background-color: rgba(13, 15, 20, 0.92);
+  }
+  .earth-sheet[data-open="satellites"] #satellitePanel,
+  .earth-sheet[data-open="launches"] #launchPanel,
+  .earth-sheet[data-open="card"] #pickCard { display: flex; }
+  .earth-card { overflow-y: auto; }
+  .earth-card[data-kind="satellite"] .card-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .card-flight { grid-template-columns: auto auto 1fr; gap: 10px 20px; }
+  .card-flight div:last-child { grid-column: auto; }
+  .earth-card.is-flying .card-facts,
+  .earth-card.is-flying .card-more { display: none; }
+  .card-facts dd { font-size: 0.9rem; }
+  .group-row,
+  .result-row { min-height: 42px; }
+
+  .earth-time {
+    bottom: auto;
+    top: 64px;
+    gap: 6px;
+    padding: 5px 6px;
+    justify-content: space-between;
+    width: min(calc(100vw - 2 * var(--edge)), 420px);
+  }
+  .earth-page .time-slider { display: none; }
+  .earth-clock { min-width: 5.9em; font-size: 0.84rem; }
+  .live-button { min-height: 36px; padding: 0 10px; }
+  .speed-switch { flex: 0 1 190px; }
+  .speed-switch button { min-height: 36px; font-size: 0.78rem; }
+
+  .earth-zoom { top: 124px; bottom: auto; flex-direction: column; }
+  .earth-zoom button { width: 44px; height: 44px; }
+  .earth-zoom button + button { border-left: 0; border-top: 1px solid var(--line); }
+}
+
+@media (max-width: 379px) {
+  .speed-switch { flex: 0 0 116px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .live-button { padding: 0 6px; }
+  .speed-switch::before { width: calc((100% - 6px) / 3); }
+  .speed-switch :nth-child(4) { display: none; }
+  .earth-clock { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .earth-time { max-width: calc(100vw - 16px); }
+}
+
+/* No room beside an open sheet. Pinching still zooms. */
+@media (max-width: 899px) and (max-height: 760px) and (orientation: portrait) {
+  .earth:has(.earth-sheet[data-open]:not([data-open=""])) .earth-zoom { display: none; }
+}
+
+/* Phones on their side: the sheet is a column instead. */
+@media (max-width: 899px) and (orientation: landscape) and (max-height: 500px) {
+  .earth-sheet { inset: 60px auto 0 0; width: 300px; justify-content: flex-end; }
+  .earth-panel { max-height: none; min-height: 0; flex: 0 1 auto; }
+  .earth-card[data-kind="satellite"] .card-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .earth-time { width: auto; top: 8px; left: auto; right: var(--edge); transform: none; }
+  .earth-zoom { top: 64px; }
+}
+
+/* ANIM-41. A ring leaves the next launch site. */
+.site-mark.is-next::before {
+  content: "";
+  position: absolute;
+  inset: 7px;
+  border: 1.5px solid var(--warning);
+  border-radius: 50%;
+  opacity: 0;
+  animation: siteRing 2.8s var(--ease-out) infinite;
+}
+@keyframes siteRing {
+  0% { transform: scale(0.5); opacity: 0.9; }
+  70%, 100% { transform: scale(2.3); opacity: 0; }
+}
+
+/* ANIM-42. The picked satellite's or launch's card comes in. */
+.earth-card.is-entering { animation: cardIn var(--motion-slow) var(--ease-out) both; }
+@keyframes cardIn {
+  from { opacity: 0; transform: translateY(10px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-mark.is-next::before,
+  .earth-card.is-entering { animation: none; }
+}

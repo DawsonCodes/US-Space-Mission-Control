@@ -90,7 +90,9 @@ let undefinedConsts = 0;
 for (const file of files) {
   const src = readFileSync(file, "utf8")
     .replace(/\/\*[\s\S]*?\*\//g, "")
-    .replace(/(^|[^:])\/\/.*$/gm, "$1");
+    .replace(/(^|[^:])\/\/.*$/gm, "$1")
+    // A name inside a quoted string is text, such as the column names of a file.
+    .replace(/"(?:[^"\\\n]|\\.)*"/g, '""');
 
   const known = new Set();
   // import { A, B as C } from "..."

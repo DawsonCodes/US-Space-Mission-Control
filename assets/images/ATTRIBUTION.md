@@ -24,3 +24,18 @@ coordinates Launch Library lists for the pad. The app does not load map tiles.
 
 Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors,
 available under the Open Database License.
+
+## The Earth page
+
+| What | Where it is from |
+|---|---|
+| Earth by day | NASA Blue Marble, by way of the FreeTiler.com packages. NASA Earth Observatory |
+| City lights | NASA Black Marble, by way of the FreeTiler.com packages. NASA Earth Observatory |
+| Borders and country names | [Natural Earth](https://www.naturalearthdata.com/), by way of [world-atlas](https://github.com/topojson/world-atlas) |
+| Stars | [d3-celestial](https://github.com/ofrohn/d3-celestial) by Olaf Frohn |
+| Satellite orbits and owners | [CelesTrak](https://celestrak.org/) |
+| Clouds | [Live Cloud Maps](https://github.com/matteason/live-cloud-maps) by Matt Eason. Contains modified EUMETSAT data |
+
+The clouds load from their own address when the page is opened, and
+`assets/screenshots/earth.jpg` shows them too. Everything else is in
+this repository. Licenses are in [assets/earth/LICENSES.md](../earth/LICENSES.md).

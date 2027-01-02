@@ -330,6 +330,8 @@ body.stats-page:not(.is-ready) .stats-results { visibility: hidden; }
 
 /* Table ------------------------------------------------------------------- */
 .year-table summary {
+  margin: -12px 0;
+  padding: 12px 0;
   cursor: pointer;
   font-weight: 600;
 }
@@ -343,7 +345,7 @@ body.stats-page:not(.is-ready) .stats-results { visibility: hidden; }
 
 .table-scroll {
   max-height: 460px;
-  margin-top: 16px;
+  margin-top: 20px;
   overflow: auto;
 }
 

@@ -61,6 +61,8 @@ history page.
 | ANIM-37 | Photo fades in | It finishes loading |
 | ANIM-39 | Year bars grow and shrink to their new height | The history page loads, or a filter changes |
 | ANIM-40 | Columns and the line move to their new values, one year after another | The stats page loads, or a filter or split changes |
+| ANIM-41 | A ring leaves the next launch site | The globe is showing |
+| ANIM-42 | The card comes in | A satellite or launch is picked on the globe |
 
 ANIM-23, ANIM-30 and ANIM-38 are no longer used.
 
@@ -82,6 +84,16 @@ links, and a click or a key press ends it.
 Each digit is its own cell. A tick rewrites only the digits that changed, and all of
 them share one layout pass, so a page with every launch open still keeps time.
 Screen readers get a single text copy that is not announced every second.
+
+## The globe
+
+The globe is drawn by `js/globe.js`, not with CSS. It turns slowly until it is touched,
+carries on when it is let go mid-spin, and flies to what is picked. With reduced motion
+it does none of that: it stays still and jumps straight to the place. Satellites keep
+moving, because their position is the information.
+
+It draws 20 times a second while nothing but the satellites moves, every frame while
+something else does, and not at all in a hidden tab.
 
 ## Long lists
 
