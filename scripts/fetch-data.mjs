@@ -2,8 +2,8 @@
 //
 // Run by .github/workflows/refresh-data.yml twice an hour. It calls Launch
 // Library 2 from a CI runner, normalizes the payload with the same module the
-// browser uses, and writes data/launches.json and data/previous.json. Visitors
-// then load those static files from their own origin and make no API call at
+// browser uses, and writes data/launches.json, data/previous.json and the launch
+// history under data/history/. Visitors then load those static files from their own origin and make no API call at
 // all, so no one can be rate limited and everyone sees the same complete list.
 //
 // Because this runs on a schedule rather than per visitor, it can afford to do
@@ -23,16 +23,15 @@ import {
   SNAPSHOT_SCHEMA,
   WORKFLOW_MAX_PAGES,
   WORKFLOW_REQUEST_BUDGET,
-  WORKFLOW_REQUEST_CEILING,
   LL2_HOURLY_BUDGET,
   WORKFLOW_RUNS_PER_HOUR,
-  WORKFLOW_RETRIES,
-  WORKFLOW_RETRY_BASE_MS,
   WORKFLOW_REQUEST_GAP_MS
 } from "../js/config.js";
 import { simplifyLaunch, dedupeLaunches } from "../js/normalize.js";
 import { mergePreviousLaunches } from "../js/previous-store.js";
 import { getRecordedWeatherForLaunch } from "../js/weather.js";
+import { log, plannedRequests, request, sleep, usage } from "./launch-library.mjs";
+import { catchUp, readHistory, writeHistory } from "./history-store.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -42,61 +41,10 @@ const OUT_DIR = process.env.USMC_DATA_DIR
   ? resolve(process.env.USMC_DATA_DIR)
   : resolve(ROOT, "data");
 const REQUEST_GAP_MS = Number(process.env.USMC_REQUEST_GAP_MS ?? WORKFLOW_REQUEST_GAP_MS);
-const RETRY_BASE_MS = Number(process.env.USMC_RETRY_BASE_MS ?? WORKFLOW_RETRY_BASE_MS);
 
 const OUT_LAUNCHES = resolve(OUT_DIR, "launches.json");
 const OUT_PREVIOUS = resolve(OUT_DIR, "previous.json");
-
-const sleep = (ms) => (ms > 0 ? new Promise((r) => setTimeout(r, ms)) : Promise.resolve());
-
-function log(message) {
-  console.log(`[fetch-data] ${message}`);
-}
-
-// Every call this run makes, so the cost of the schedule is a published number
-// rather than a guess. Retries count: they are real requests against the same
-// allowance.
-const usage = { total: 0, byFeed: {}, retries: 0 };
-
-function countRequest(url, { retry = false } = {}) {
-  usage.total += 1;
-  if (retry) usage.retries += 1;
-  const feed = url.includes("/previous/") ? "previous" : "upcoming";
-  usage.byFeed[feed] = (usage.byFeed[feed] || 0) + 1;
-}
-
-// One request, with retries. A 429 or a 5xx on a CI runner is worth waiting out;
-// publishing a partial list would leave every visitor with it for half an hour.
-async function request(url, attempt = 0) {
-  countRequest(url, { retry: attempt > 0 });
-  try {
-    const response = await fetch(url, {
-      headers: { "User-Agent": "Space-Mission-Control data refresh (github.com/DawsonCodes)" }
-    });
-
-    if (response.status === 429 || response.status >= 500) {
-      throw new Error(`Launch API returned ${response.status}`);
-    }
-    if (!response.ok) {
-      // A 4xx that is not rate limiting means the query itself is wrong, so
-      // retrying it would just fail the same way.
-      const error = new Error(`Launch API returned ${response.status}`);
-      error.fatal = true;
-      throw error;
-    }
-    return await response.json();
-  } catch (error) {
-    if (error.fatal || attempt >= WORKFLOW_RETRIES) throw error;
-    if (usage.total >= WORKFLOW_REQUEST_CEILING) {
-      log(`${error.message}. Not retrying: this run has used its ${WORKFLOW_REQUEST_CEILING} requests.`);
-      throw error;
-    }
-    const wait = RETRY_BASE_MS * 2 ** attempt;
-    log(`${error.message}. Retrying in ${wait / 1000}s (attempt ${attempt + 1}/${WORKFLOW_RETRIES}).`);
-    await sleep(wait);
-    return request(url, attempt + 1);
-  }
-}
+const OUT_HISTORY = resolve(OUT_DIR, "history");
 
 // Page a feed until it is exhausted. Bounded so a misreported count cannot loop.
 // `reserve` is how many first-page requests are still owed to the feeds after
@@ -110,9 +58,7 @@ async function fetchAll(url, label, { reserve = 0, maxPages = WORKFLOW_MAX_PAGES
   let stoppedForBudget = false;
   for (let page = 1; page < maxPages; page += 1) {
     if (results.length === 0 || total <= results.length) break;
-    // Planned requests only. Counting retries here meant a few failed attempts
-    // used up the pages, and the run published a short list over a full one.
-    if (usage.total - usage.retries + reserve >= WORKFLOW_REQUEST_BUDGET) {
+    if (plannedRequests() + reserve >= WORKFLOW_REQUEST_BUDGET) {
       stoppedForBudget = true;
       break;
     }
@@ -215,8 +161,8 @@ async function readPublished(path) {
 // The completed-launch window. Merged into what is already published rather
 // than replacing it, the way the browser's own store does, so one short answer
 // cannot empty the panel or throw away weather readings already looked up.
-// Returns an empty list when the feed fails: that leaves the published file
-// alone, and is no reason to hold back the upcoming list this run did get.
+// Empty lists when the feed fails: that leaves the published files alone, and is
+// no reason to hold back the upcoming list this run did get.
 async function buildPrevious() {
   let feed;
   try {
@@ -227,14 +173,46 @@ async function buildPrevious() {
     feed = await fetchAll(API_PREVIOUS, "previous", { reserve: 0, maxPages: 1 });
   } catch (error) {
     console.log(`::warning::Completed launches were not refreshed this run: ${error.message}`);
-    return [];
+    return { recent: [], previous: [] };
   }
-  if (feed.results.length === 0) return [];
-  const merged = mergePreviousLaunches(
-    (await readPublished(OUT_PREVIOUS)).launches,
-    feed.results.map(simplifyLaunch)
-  );
-  return attachRecordedWeather(merged);
+  const recent = feed.results.map(simplifyLaunch);
+  if (recent.length === 0) return { recent, previous: [] };
+  const merged = mergePreviousLaunches((await readPublished(OUT_PREVIOUS)).launches, recent);
+  return { recent, previous: await attachRecordedWeather(merged) };
+}
+
+// File the launches just fetched into the history, and spend whatever is left of
+// the budget closing a gap in it. Never a reason to fail the run: the two lists
+// above matter more, and the next run picks up wherever this one stopped.
+async function updateHistory(recent) {
+  if (recent.length === 0) return false;
+  try {
+    const history = await readHistory(OUT_HISTORY);
+    const before = history.rows.size;
+    try {
+      await catchUp(history, {
+        recent,
+        maxRequests: Math.max(0, WORKFLOW_REQUEST_BUDGET - plannedRequests()),
+        request: async (url) => {
+          await sleep(REQUEST_GAP_MS);
+          return request(url);
+        }
+      });
+    } catch (error) {
+      // What did arrive is still worth keeping, and `through` has not moved past it.
+      console.log(`::warning::A page of launch history could not be fetched: ${error.message}`);
+    }
+    const written = await writeHistory(OUT_HISTORY, history);
+    log(
+      `history: ${history.rows.size} launches, ${history.rows.size - before} new, ` +
+        (history.complete ? "complete" : `collected up to ${history.through.slice(0, 10)}`) +
+        (written.length ? ` (${written.join(", ")})` : "")
+    );
+    return written.length > 0;
+  } catch (error) {
+    console.log(`::warning::The launch history was not updated this run: ${error.message}`);
+    return false;
+  }
 }
 
 async function main() {
@@ -267,7 +245,8 @@ async function main() {
   }
 
   await sleep(REQUEST_GAP_MS);
-  const previous = await buildPrevious();
+  const { recent, previous } = await buildPrevious();
+  const changedHistory = await updateHistory(recent);
 
   // Recorded before the write so the published number covers the whole run.
   const apiUsage = {
@@ -306,7 +285,7 @@ async function main() {
     : false;
 
   log(
-    changedLaunches || changedPrevious
+    changedLaunches || changedPrevious || changedHistory
       ? "Snapshot updated."
       : "No changes; nothing to publish."
   );

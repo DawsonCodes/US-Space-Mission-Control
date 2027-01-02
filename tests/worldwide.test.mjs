@@ -1,6 +1,6 @@
 // One feed carries every launch in the world. These pin what depends on that:
 // nothing in the query narrows it to a few providers, a launch from a provider
-// without a tab still says who is flying it, and NASA's own rockets count as
+// outside the busiest few still says who is flying it, and NASA's own rockets count as
 // NASA. Provider names are the ones Launch Library really sends.
 
 import assert from "node:assert/strict";
@@ -15,7 +15,7 @@ globalThis.window = { matchMedia: () => ({ matches: false }), requestAnimationFr
 
 const { API_UPCOMING, API_PREVIOUS } = await import("../js/config.js");
 const { simplifyLaunch, dedupeLaunches } = await import("../js/normalize.js");
-const { isNASA, orgTags, otherProviderLabel, flightType, matchesOrg } = await import("../js/organizations.js");
+const { isNASA, orgTags, flightType, matchesOrg } = await import("../js/organizations.js");
 const { accentStripe, buildPreviousContent } = await import("../js/render.js");
 
 let failures = 0;
@@ -70,27 +70,18 @@ check("missing or placeholder countries come out empty rather than as junk", () 
   assert.equal(l.padCountry, "");
 });
 
-check("a provider without a tab is named, shortened when the name is long", () => {
-  assert.equal(otherProviderLabel(launch(MHI)), "MHI");
-  assert.equal(otherProviderLabel(launch(ROSCOSMOS)), "ROSCOSMOS", "not the unfamiliar RFSA");
-  assert.equal(otherProviderLabel(launch({ id: 115, name: "Arianespace", abbrev: "ASA" })), "Arianespace");
-});
-
-check("a provider with a tab, NASA itself, or nobody yet gets no extra label", () => {
-  assert.equal(otherProviderLabel(launch(ROCKET_LAB)), "");
-  assert.equal(otherProviderLabel(launch(NASA_LSP)), "");
-  assert.equal(otherProviderLabel(launch(NOBODY)), "");
-  assert.equal(otherProviderLabel({}), "");
-});
-
-check("a NASA payload on a provider without a tab shows both", () => {
+check("a NASA payload on a foreign rocket shows both, each in its own colour", () => {
   const html = buildPreviousContent([launch(ROSCOSMOS, { agencies: [NASA_AGENCY] })]);
-  assert.match(html, /org-nasa">NASA</);
-  assert.match(html, /org-other">ROSCOSMOS</);
+  assert.match(html, /--org-accent:var\(--org-nasa, #[0-9a-f]{6}\)">NASA</);
+  assert.match(html, /--org-accent:var\(--org-roscosmos, #[0-9a-f]{6}\)">Roscosmos</);
   const stripe = accentStripe(launch(ROSCOSMOS, { agencies: [NASA_AGENCY] }));
   assert.equal(stripe.bands, 2);
   assert.equal(stripe.primary, "nasa");
-  assert.match(stripe.style, /--accent-2:var\(--org-other\)/);
+  assert.match(stripe.style, /--accent-2:var\(--org-roscosmos,/);
+});
+
+check("a launch nobody has been chosen for carries no badge", () => {
+  assert.deepEqual(orgTags(launch(NOBODY)), []);
 });
 
 check("a provider name is escaped like everything else", () => {

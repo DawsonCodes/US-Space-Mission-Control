@@ -54,14 +54,16 @@ npx serve .
 ```
 
 Then manually exercise the features you touched: loading published data, the
-organization tabs and overview tiles, Debug data at the foot of the page, search,
-mission-type and flight-type filters, sorting, favorites, the local/UTC toggle,
-and the countdowns. If you touched classification or the API merge, also run the
-logic tests with Node:
+provider and country tabs, overview tiles, Debug data at the foot of the page,
+search, mission-type and flight-type filters, sorting, favorites, the local/UTC
+toggle, and the countdowns. If you touched classification, providers or the data
+scripts, also run the logic tests with Node:
 
 ```bash
 node tests/classification.test.mjs
 node tests/worldwide.test.mjs
+node tests/providers.test.mjs
+node tests/history.test.mjs
 ```
 
 Check the browser console for errors and confirm the page still works at mobile,

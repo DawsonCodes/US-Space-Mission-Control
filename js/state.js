@@ -19,9 +19,11 @@ export const state = {
   apiUsage: null,
   // Time display mode: local | utc | site (launch-site timezone).
   dateMode: "local",
-  // Active organization tab/tile filter (all | nasa | spacex | blue-origin |
-  // rocket-lab | ula | firefly).
+  // Whose launches are shown: "all", a provider key such as "spacex", or a
+  // country key such as "country-fr". See providers.js.
   activeOrg: "all",
+  // Whether the tabs and overview tiles list providers or countries.
+  groupBy: "provider",
   missionType: "all",
   // Flight-type filter (all | orbital | suborbital). "unknown" launches are
   // never matched by the explicit orbital/suborbital filters.

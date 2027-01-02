@@ -29,12 +29,7 @@ import { keepFocus } from "./focus.js";
 import { WEATHER_FORECAST_DAYS } from "./config.js";
 import {
   ORG,
-  ORG_LABELS,
-  ORG_BADGE_CLASS,
-  PROVIDER_ORGS,
-  ORG_MATCHERS,
   orgTags,
-  otherProviderLabel,
   classifyMissionType,
   missionTypeBadgeClass,
   MISSION_TYPE_LABELS,
@@ -49,6 +44,8 @@ import {
   OUTCOME_LABELS,
   OUTCOME_MEANING
 } from "./organizations.js";
+import { countCountries, countryTotals, orgColor, orgName, providerTotals } from "./providers.js";
+import { buildTabsHtml, buildTilesHtml, TILE_COUNT, totalsFor } from "./provider-view.js";
 import { resolveLaunchImage, launchImageAlt, launchImageLabel } from "./images.js";
 import {
   weatherCodeLabel,
@@ -73,11 +70,16 @@ export const els = {
   upNext: document.getElementById("upNext"),
   coverageNote: document.getElementById("coverageNote"),
   activeFilters: document.getElementById("activeFilters"),
+  overviewStats: document.getElementById("overviewStats"),
   overviewTiles: document.getElementById("overviewTiles"),
+  overviewNote: document.getElementById("overviewNote"),
   insightsToggle: document.getElementById("insightsToggle"),
   insightsBody: document.getElementById("insightsBody"),
   insightsChips: document.getElementById("insightsChips"),
   orgTabs: document.getElementById("orgTabs"),
+  btnProviders: document.getElementById("btnProviders"),
+  providersModal: document.getElementById("providersModal"),
+  providersContent: document.getElementById("providersContent"),
   btnCustomizeColors: document.getElementById("btnCustomizeColors"),
   orgColorsModal: document.getElementById("orgColorsModal"),
   orgColorsContent: document.getElementById("orgColorsContent"),
@@ -327,38 +329,19 @@ function concise(launch) {
 // equal band per organization, so you can tell at a glance whose launch it is
 // and when two of them are flying it together.
 
-// Everyone without a tab of their own shares one neutral accent.
-const OTHER_PROVIDER = "other";
-
-const ORG_ACCENT_VAR = {
-  [ORG.NASA]: "--org-nasa",
-  [ORG.SPACEX]: "--org-spacex",
-  [ORG.BLUE_ORIGIN]: "--org-blueorigin",
-  [ORG.ROCKET_LAB]: "--org-rocketlab",
-  [ORG.ULA]: "--org-ula",
-  [ORG.FIREFLY]: "--org-firefly",
-  [OTHER_PROVIDER]: "--org-other"
-};
-
 // Bands stay readable up to three; beyond that the stripe would be mush.
 const MAX_ACCENT_BANDS = 3;
 
 // The stripe references the live :root tokens rather than resolved hex values,
 // so a colour customized in the panel restyles every stripe immediately.
 export function accentStripe(launch) {
-  // NASA leads when it is on the mission. It is the agency whose payload is
-  // flying, it reads first in the badge row, and it makes the top band the one
-  // that names the mission rather than the rocket.
-  const tags = orgTags(launch).filter((tag) => ORG_ACCENT_VAR[tag]);
-  if (otherProviderLabel(launch)) tags.push(OTHER_PROVIDER);
-  const ordered = [...tags.filter((t) => t === ORG.NASA), ...tags.filter((t) => t !== ORG.NASA)];
-  const bands = ordered.slice(0, MAX_ACCENT_BANDS);
+  const bands = orgTags(launch).slice(0, MAX_ACCENT_BANDS);
 
   if (bands.length === 0) return { primary: "", bands: 0, style: "" };
   return {
     primary: bands[0],
     bands: bands.length,
-    style: bands.map((tag, i) => `--accent-${i + 1}:var(${ORG_ACCENT_VAR[tag]})`).join(";")
+    style: bands.map((tag, i) => `--accent-${i + 1}:${orgColor(tag)}`).join(";")
   };
 }
 
@@ -373,13 +356,9 @@ function accentAttrs(launch, extraStyle = "") {
 // ----- Badge builders -----------------------------------------------------
 
 function orgBadgesHtml(launch) {
-  const badge = (className, label) =>
-    `<span class="badge org-badge ${className}">${escapeHtml(label)}</span>`;
-  const other = otherProviderLabel(launch);
-  return (
-    orgTags(launch).map((tag) => badge(ORG_BADGE_CLASS[tag], ORG_LABELS[tag])).join("") +
-    (other ? badge("org-other", other) : "")
-  );
+  return orgTags(launch)
+    .map((tag) => `<span class="badge org-badge" style="--org-accent:${escapeHtml(orgColor(tag))}">${escapeHtml(orgName(tag))}</span>`)
+    .join("");
 }
 
 function missionTypeBadgeHtml(launch) {
@@ -513,12 +492,12 @@ export function setLoadingState() {
   }
 
   if (els.overviewTiles) {
-    els.overviewTiles.innerHTML = Array.from({ length: 8 })
+    els.overviewTiles.innerHTML = Array.from({ length: TILE_COUNT })
       .map(() => `<div class="overview-tile is-skeleton" aria-hidden="true"><span class="skeleton-num"></span><span class="skeleton-label"></span></div>`)
       .join("");
   }
   if (els.insightsChips) {
-    els.insightsChips.innerHTML = Array.from({ length: 6 })
+    els.insightsChips.innerHTML = Array.from({ length: 8 })
       .map(() => `<div class="insight-chip is-skeleton" aria-hidden="true"></div>`)
       .join("");
   }
@@ -694,7 +673,7 @@ function paintHero() {
     els.nextLaunchCard.innerHTML = `
       <div class="empty-state motion-fade-in">
         <strong>No matching mission</strong>
-        <span>Try another organization, or change your filters.</span>
+        <span>Try another provider or country, or change your filters.</span>
       </div>
     `;
     if (lastHeroId !== null) {
@@ -705,9 +684,8 @@ function paintHero() {
   }
 
   const locationLabel = [launch.padName, launch.location].filter(Boolean).join(" • ");
-  const tags = orgTags(launch);
-  const accent =
-    tags.find((t) => t !== ORG.NASA) || (otherProviderLabel(launch) ? OTHER_PROVIDER : tags[0] || "");
+  // The rocket's own colour: whoever flies it, rather than NASA when it is on board.
+  const accent = orgTags(launch).at(-1) || "";
   const status = normalizeStatus(launch);
   const isGo = status.key === "go";
   // Restrained final-hour emphasis (no aggressive flashing; reduced-motion safe).
@@ -717,6 +695,7 @@ function paintHero() {
   const ringClass = `countdown-ring${isFinalHour ? " is-final-hour" : ""}`;
 
   els.nextLaunchCard.dataset.accent = accent;
+  els.nextLaunchCard.style.setProperty("--card-accent", orgColor(accent));
 
   els.nextLaunchCard.innerHTML = `
     <div class="spotlight-head">
@@ -760,62 +739,51 @@ function paintHero() {
 }
 
 // ----- Mission overview ---------------------------------------------------
-// Tile counts use documented semantics:
-//  - "Showing" reflects the final filtered result set + current pagination.
-//  - Organization tiles reflect the matching manifest after non-org filters but
-//    BEFORE the active-org filter, so visitors can compare/switch organizations
-//    without the other tiles collapsing to zero. Counts overlap intentionally.
-//  - "Saved" reflects saved missions and updates immediately.
-
-// Tile labels for each organization (provider-specific wording).
-const ORG_TILE_LABELS = {
-  nasa: "NASA missions",
-  spacex: "SpaceX launches",
-  "blue-origin": "Blue Origin flights",
-  "rocket-lab": "Rocket Lab launches",
-  ula: "ULA launches",
-  firefly: "Firefly launches"
-};
+// The headline numbers describe what is on screen now. The tiles count the whole
+// schedule after the other filters but BEFORE the chosen provider or country, so
+// one can be compared with another without the rest collapsing to zero.
 
 export function renderOverview() {
+  renderOverviewStats();
   keepFocus(els.overviewTiles, paintOverview);
+  renderActiveFilters();
+  renderInsights();
+}
+
+const statHtml = (className) => (value, label) => `
+    <div class="${className}">
+      <strong>${escapeHtml(value)}</strong>
+      <span>${escapeHtml(label)}</span>
+    </div>`;
+
+function renderOverviewStats() {
+  if (!els.overviewStats) return;
+  const pool = state.filteredLaunches;
+  const providers = providerTotals(pool, orgTags).length;
+  const countries = countCountries(countryTotals(pool));
+  const week = pool.filter((l) => matchesDateRange(l, "7d")).length;
+  const stat = statHtml("overview-stat");
+  els.overviewStats.innerHTML =
+    stat(pool.length, pool.length === 1 ? "Upcoming launch" : "Upcoming launches") +
+    stat(week, "In the next 7 days") +
+    stat(providers, providers === 1 ? "Provider" : "Providers") +
+    stat(countries, countries === 1 ? "Country" : "Countries");
 }
 
 function paintOverview() {
-  const total = state.filteredLaunches.length;
-  const visible = Math.min(state.visibleCount, total);
-  const base = baseManifest();
-  const saved = state.favorites.length;
-
-  const showingDesc = `Showing ${visible} of ${total} matching launch${total === 1 ? "" : "es"}. Activate to show all launches.`;
-
-  const orgTile = (org) => {
-    const value = base.filter(ORG_MATCHERS[org]).length;
-    const activeAttr = state.activeOrg === org ? "true" : "false";
-    return `
-      <button class="overview-tile is-org" data-org="${org}" data-count-key="${org}" data-count="${value}" type="button" aria-pressed="${activeAttr}">
-        <strong>${escapeHtml(value)}</strong>
-        <span>${escapeHtml(ORG_TILE_LABELS[org])}</span>
-      </button>`;
-  };
-
-  const orgOrder = [ORG.NASA, ...PROVIDER_ORGS];
-
-  els.overviewTiles.innerHTML = `
-    <button class="overview-tile is-showing" data-action="showing" type="button" aria-label="${escapeHtml(showingDesc)}">
-      <strong>${escapeHtml(visible)} / ${escapeHtml(total)}</strong>
-      <span aria-hidden="true">Showing</span>
-    </button>
-    ${orgOrder.map(orgTile).join("")}
-    <button class="overview-tile is-saved" data-action="saved" data-count-key="saved" data-count="${saved}" type="button" aria-label="Open saved missions (${saved})">
-      <strong>${escapeHtml(saved)}</strong>
-      <span>Saved</span>
-    </button>
-  `;
-
+  els.overviewTiles.innerHTML = buildTilesHtml({
+    launches: state.launches,
+    base: baseManifest(),
+    groupBy: state.groupBy,
+    active: state.activeOrg
+  });
+  if (els.overviewNote) {
+    els.overviewNote.textContent =
+      state.groupBy === "country"
+        ? "By the provider's home country, wherever the rocket lifts off."
+        : "A NASA mission also counts under whoever flies it.";
+  }
   animateOverviewNumbers();
-  renderActiveFilters();
-  renderInsights();
 }
 
 // Animate single-number tile values from their previous value to the new one.
@@ -834,9 +802,7 @@ function animateOverviewNumbers() {
     prevOverviewCounts[key] = to;
     const strong = tile.querySelector("strong");
     if (!strong) return;
-    // The Saved tile updates instantly — a rolling count there reads as noise
-    // rather than feedback when you save or remove a mission.
-    if (key === "saved" || reduce || from === undefined || from === to || Math.abs(to - from) > 200) {
+    if (reduce || from === undefined || from === to || Math.abs(to - from) > 200) {
       strong.textContent = String(to);
       return;
     }
@@ -893,7 +859,7 @@ const SORT_LABELS = {
 export function renderActiveFilters() {
   if (!els.activeFilters) return;
   const chips = [];
-  if (state.activeOrg !== "all") chips.push(ORG_LABELS[state.activeOrg] || state.activeOrg);
+  if (state.activeOrg !== "all") chips.push(orgName(state.activeOrg) || "Selected provider");
   if (state.keyword.trim()) chips.push(`Search: “${state.keyword.trim()}”`);
   if (state.missionType !== "all") chips.push(MISSION_TYPE_LABELS[state.missionType] || state.missionType);
   if (state.flightType !== "all") chips.push(FLIGHT_TYPE_LABELS[state.flightType] || state.flightType);
@@ -917,7 +883,7 @@ export function renderActiveFilters() {
 }
 
 // ----- Mission insights ----------------------------------------------------
-// Compact chips derived from the CURRENT filtered manifest (never all-time
+// Compact figures derived from the CURRENT filtered manifest (never all-time
 // statistics). Recomputed alongside the overview tiles, so every org/filter/
 // search change refreshes both.
 
@@ -929,7 +895,6 @@ export function renderInsights() {
 
   // The same rule the date filter uses, so a chip and the filter it describes
   // can never give two different numbers.
-  const within7 = pool.filter((l) => matchesDateRange(l, "7d")).length;
   const within30 = pool.filter((l) => matchesDateRange(l, "30d")).length;
   const webcasts = pool.filter((l) => safeUrl(l.webcast)).length;
   const orbital = pool.filter((l) => flightType(l) === "orbital").length;
@@ -942,45 +907,35 @@ export function renderInsights() {
     if (!hasLaunchTime(l) || hasFlown(l, now)) return false;
     return new Date(l.net).getTime() <= weatherHorizon;
   }).length;
-  // "Unknown" is how Launch Library says nobody has been chosen, not a provider.
-  const providers = new Set(
-    pool.map((l) => l.providerName).filter((name) => name && name !== "Unknown")
-  );
-
-  const chip = (value, label) => `
-    <div class="insight-chip">
-      <strong>${escapeHtml(value)}</strong>
-      <span>${escapeHtml(label)}</span>
-    </div>`;
+  const chip = statHtml("insight-chip");
 
   els.insightsChips.innerHTML =
-    chip(within7, "Launches in the next 7 days") +
-    chip(within30, "Launches in the next 30 days") +
-    chip(webcasts, "Webcasts available") +
-    chip(orbital, "Orbital missions") +
-    chip(suborbital, "Suborbital flights") +
-    chip(crew, "Crew missions") +
-    chip(science, "Science missions") +
-    chip(sites, "Active launch sites") +
-    chip(weatherable, "Weather outlooks available") +
-    chip(providers.size, "Providers represented");
+    chip(within30, "Next 30 days") +
+    chip(orbital, "Orbital") +
+    chip(suborbital, "Suborbital") +
+    chip(crew, "Crewed") +
+    chip(science, "Science") +
+    chip(sites, "Launch pads") +
+    chip(webcasts, "Webcasts") +
+    chip(weatherable, "Weather outlooks");
 }
 
-// Keep organization tabs (and the active tile state) in sync with state.
+// The tabs, the button beside them and the Providers / Countries switches.
 export function renderOrgControls() {
+  const totals = totalsFor(state.launches, state.groupBy);
   if (els.orgTabs) {
-    els.orgTabs.querySelectorAll("[data-org]").forEach((tab) => {
-      const selected = tab.getAttribute("data-org") === state.activeOrg;
-      tab.setAttribute("aria-selected", String(selected));
-      tab.classList.toggle("is-active", selected);
-      tab.tabIndex = selected ? 0 : -1;
+    keepFocus(els.orgTabs, () => {
+      els.orgTabs.innerHTML = buildTabsHtml(totals, state.activeOrg);
     });
   }
-  if (els.overviewTiles) {
-    els.overviewTiles.querySelectorAll(".is-org[data-org]").forEach((tile) => {
-      tile.setAttribute("aria-pressed", String(tile.getAttribute("data-org") === state.activeOrg));
-    });
+  if (els.btnProviders) {
+    const byCountry = state.groupBy === "country";
+    const count = byCountry ? countCountries(totals) : totals.length;
+    els.btnProviders.textContent = ["All", count || "", byCountry ? "countries" : "providers"].filter(Boolean).join(" ");
   }
+  document.querySelectorAll("[data-group-by]").forEach((button) => {
+    button.setAttribute("aria-pressed", String(button.getAttribute("data-group-by") === state.groupBy));
+  });
 }
 
 export function renderCoverageNote() {
@@ -1068,7 +1023,7 @@ export function renderResults({ append = false, entrance = "none" } = {}) {
     els.results.innerHTML = `
       <div class="empty-state motion-fade-in">
         <strong>No launches match your filters</strong>
-        <span>Try a different organization, search, or reset the filters.</span>
+        <span>Try another provider, country or search, or reset the filters.</span>
       </div>
     `;
     els.resultsMeta.textContent = "0 matches";
@@ -1417,21 +1372,13 @@ export function buildAboutContent() {
     </section>
 
     <section class="about-block">
-      <h3 class="about-subhead">Organizations</h3>
-      <div class="badge-row">
-        <span class="badge org-badge org-nasa">NASA</span>
-        <span class="badge org-badge org-spacex">SpaceX</span>
-        <span class="badge org-badge org-blueorigin">Blue Origin</span>
-        <span class="badge org-badge org-rocketlab">Rocket Lab</span>
-        <span class="badge org-badge org-ula">ULA</span>
-        <span class="badge org-badge org-firefly">Firefly</span>
-      </div>
+      <h3 class="about-subhead">Providers</h3>
       <p class="about-note">
-        These six have a tab of their own. NASA is an agency and the other five
-        are launch providers, so a NASA mission also counts under whoever flies
-        it. Everyone else is under All launches. Some countries, China above
-        all, announce most launches only days ahead, so their upcoming lists
-        look shorter than they are.
+        Every provider Launch Library lists is here, under its own colour and its
+        home country. NASA is an agency rather than a launch company, so a NASA
+        mission also counts under whoever flies it. Some countries, China above
+        all, announce most launches only days ahead, so their upcoming lists look
+        shorter than they are.
       </p>
     </section>
 

@@ -26,13 +26,13 @@ body {
   }
 
   /* Keep the search prominent; filters drop to two readable columns. */
-  .field-search {
-    flex: 1 1 100%;
-  }
-
   .field {
     flex: 1 1 calc(50% - 12px);
     min-width: 0;
+  }
+
+  .field-search {
+    flex: 1 1 100%;
   }
 
   .active-filters-clear {
@@ -46,14 +46,6 @@ body {
 
   .footer-links {
     gap: 6px 10px;
-  }
-}
-
-/* Very small phones (≤360): overview tiles still read as two clean columns. */
-@media (max-width: 380px) {
-  .overview-tiles {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
   }
 }
 
@@ -94,16 +86,30 @@ body {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .overview-tiles {
-    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  .overview-stats,
+  .insights-chips {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
-  .insights-chips {
-    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  .overview-tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+
+  .toolbar-row {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .field-search,
+  .toolbar-actions { grid-column: 1 / -1; }
+
+  .field { min-width: 0; }
+
+  /* Seven menus over four columns: the last fills the gap it would leave. */
+  .toolbar-row > .field:nth-of-type(8) { grid-column: span 2; }
 }
 
-/* Comfortable desktop: aim for a balanced four-per-row overview (4 × 2). */
+/* Comfortable desktop: twelve overview tiles as 4 x 3. */
 @media (min-width: 900px) {
   .overview-tiles {
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -128,6 +134,20 @@ body {
   .launch-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+
+  .overview-tiles {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .insights-chips {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+
+  /* Search and the buttons on one line, the seven menus on the next. */
+  .toolbar-row { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .field-search { grid-column: 1 / 5; grid-row: 1; }
+  .toolbar-actions { grid-column: 5 / -1; grid-row: 1; justify-content: flex-end; }
+  .toolbar-row > .field:nth-of-type(8) { grid-column: auto; }
 }
 
 /* Footer: stacked on mobile, side-by-side on desktop; links always wrap. */

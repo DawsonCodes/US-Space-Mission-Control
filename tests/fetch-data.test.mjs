@@ -188,11 +188,11 @@ await check("the run publishes exactly what it spent on the API", async () => {
   const snap = await readSnapshot(dir, "launches.json");
 
   assert.ok(snap.apiUsage, "apiUsage missing from the snapshot");
-  // 3 upcoming pages + 1 previous for this fixture.
-  assert.equal(snap.apiUsage.requests, 4, `unexpected request count: ${snap.apiUsage.requests}`);
-  assert.deepEqual(snap.apiUsage.byFeed, { upcoming: 3, previous: 1 });
+  // 3 upcoming pages + 1 previous + 1 page of history for this fixture.
+  assert.equal(snap.apiUsage.requests, 5, `unexpected request count: ${snap.apiUsage.requests}`);
+  assert.deepEqual(snap.apiUsage.byFeed, { upcoming: 3, previous: 1, history: 1 });
   assert.equal(snap.apiUsage.retries, 0);
-  assert.match(out, /API requests this run: 4/);
+  assert.match(out, /API requests this run: 5/);
   await rm(dir, { recursive: true, force: true });
 });
 
@@ -202,7 +202,7 @@ await check("the completed-launch feed is never paged", async () => {
   // throw away and burnt most of the run budget, which then starved the
   // upcoming feed and truncated the list everyone actually reads.
   const { dir, out, calls } = await runScript({ total: 237, previousTotal: 20 });
-  const previousCalls = calls.filter((c) => c.includes("/previous/"));
+  const previousCalls = calls.filter((c) => c.includes("/previous/") && !c.includes("net__gte="));
   assert.equal(previousCalls.length, 1, `previous feed made ${previousCalls.length} requests`);
   assert.ok(!previousCalls.some((c) => c.includes("offset=")), "the previous feed was paged");
 
@@ -332,6 +332,33 @@ await check("a failing completed-launch feed does not hold back the upcoming lis
   assert.equal(code, 0, out.slice(-200));
   assert.equal((await readSnapshot(dir, "launches.json")).launches.length, 4);
   assert.match(out, /::warning::/, "it should still be visible in the run");
+  await rm(dir, { recursive: true, force: true });
+});
+
+await check("the refresh files what it fetched in the launch history", async () => {
+  const { dir, out } = await runScript({ total: 4, previousTotal: 12 });
+  const index = JSON.parse(await readFile(join(dir, "data", "history", "index.json"), "utf8"));
+  assert.ok(index.total >= 12, `only ${index.total} launches filed`);
+  assert.match(out, /history: \d+ launches/);
+  await rm(dir, { recursive: true, force: true });
+});
+
+await check("history that cannot be fetched does not hold back anything else", async () => {
+  const { dir, code, out } = await runScript({ total: 4, previousTotal: 12, fail: "net__gte=" });
+  assert.equal(code, 0, out);
+  assert.equal((await readSnapshot(dir, "launches.json")).launches.length, 4);
+  assert.equal((await readSnapshot(dir, "previous.json")).launches.length, 12);
+  const index = JSON.parse(await readFile(join(dir, "data", "history", "index.json"), "utf8"));
+  assert.equal(index.total, 12, "the newest launches should still be filed");
+  assert.equal(index.complete, false);
+  await rm(dir, { recursive: true, force: true });
+});
+
+await check("a full schedule leaves history one request, and never goes over the budget", async () => {
+  const { dir, calls } = await runScript({ total: 495, previousTotal: 20 });
+  const api = calls.filter((c) => !c.includes("open-meteo"));
+  assert.ok(api.length <= 7, `${api.length} requests in one run`);
+  assert.equal(calls.filter((c) => c.includes("net__gte=")).length, 1);
   await rm(dir, { recursive: true, force: true });
 });
 

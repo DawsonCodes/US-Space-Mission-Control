@@ -11,11 +11,7 @@ import {
   launchSiteCategory,
   orgTags,
   isNASA,
-  isSpaceX,
-  isBlueOrigin,
-  isRocketLab,
-  isULA,
-  isFirefly
+  matchesOrg
 } from "../js/organizations.js";
 
 const NASA = { id: 44, name: "National Aeronautics and Space Administration", type: "Government", abbrev: "NASA" };
@@ -63,8 +59,8 @@ try {
 try {
   const overlap = { providerName: "SpaceX", providerId: 121, agencies: [NASA] };
   assert.ok(isNASA(overlap), "overlap is NASA");
-  assert.ok(isSpaceX(overlap), "overlap is SpaceX");
-  assert.ok(!isBlueOrigin(overlap), "overlap is not Blue Origin");
+  assert.ok(matchesOrg(overlap, "spacex"), "overlap is SpaceX");
+  assert.ok(!matchesOrg(overlap, "blue-origin"), "overlap is not Blue Origin");
   assert.deepEqual(orgTags(overlap).sort(), ["nasa", "spacex"], "overlap org tags");
   console.log("ok  - NASA-on-SpaceX overlap tags both organizations");
 } catch (err) {
@@ -76,11 +72,11 @@ try {
 try {
   const overlap = { providerName: "Rocket Lab", providerId: 147, agencies: [NASA] };
   assert.ok(isNASA(overlap), "overlap is NASA");
-  assert.ok(isRocketLab(overlap), "overlap is Rocket Lab");
+  assert.ok(matchesOrg(overlap, "rocket-lab"), "overlap is Rocket Lab");
   assert.deepEqual(orgTags(overlap).sort(), ["nasa", "rocket-lab"], "overlap org tags");
 
   const commercial = { providerName: "Rocket Lab", providerId: 147, agencies: [] };
-  assert.ok(isRocketLab(commercial), "commercial is Rocket Lab");
+  assert.ok(matchesOrg(commercial, "rocket-lab"), "commercial is Rocket Lab");
   assert.ok(!isNASA(commercial), "commercial is not NASA");
   assert.deepEqual(orgTags(commercial), ["rocket-lab"], "commercial org tags");
   console.log("ok  - NASA-on-Rocket-Lab overlap; commercial Rocket Lab stays NASA-free");
@@ -92,7 +88,7 @@ try {
 // NASA-on-Blue-Origin overlap.
 try {
   const overlap = { providerName: "Blue Origin", providerId: 141, agencies: [NASA] };
-  assert.ok(isNASA(overlap) && isBlueOrigin(overlap), "overlap tags");
+  assert.ok(isNASA(overlap) && matchesOrg(overlap, "blue-origin"), "overlap tags");
   assert.deepEqual(orgTags(overlap).sort(), ["blue-origin", "nasa"], "overlap org tags");
   console.log("ok  - NASA-on-Blue-Origin overlap tags both organizations");
 } catch (err) {
@@ -103,10 +99,10 @@ try {
 // NASA-on-ULA overlap; commercial ULA stays NASA-free.
 try {
   const overlap = { providerName: "United Launch Alliance", providerId: 124, agencies: [NASA] };
-  assert.ok(isNASA(overlap) && isULA(overlap), "overlap tags");
+  assert.ok(isNASA(overlap) && matchesOrg(overlap, "ula"), "overlap tags");
   assert.deepEqual(orgTags(overlap).sort(), ["nasa", "ula"], "overlap org tags");
   const commercial = { providerName: "United Launch Alliance", providerId: 124, agencies: [] };
-  assert.ok(isULA(commercial) && !isNASA(commercial), "commercial ULA not NASA");
+  assert.ok(matchesOrg(commercial, "ula") && !isNASA(commercial), "commercial ULA not NASA");
   assert.deepEqual(orgTags(commercial), ["ula"], "commercial org tags");
   console.log("ok  - NASA-on-ULA overlap; commercial ULA stays NASA-free");
 } catch (err) {
@@ -117,10 +113,10 @@ try {
 // NASA-on-Firefly overlap; commercial Firefly stays NASA-free.
 try {
   const overlap = { providerName: "Firefly Aerospace", providerId: 265, agencies: [NASA] };
-  assert.ok(isNASA(overlap) && isFirefly(overlap), "overlap tags");
+  assert.ok(isNASA(overlap) && matchesOrg(overlap, "firefly"), "overlap tags");
   assert.deepEqual(orgTags(overlap).sort(), ["firefly", "nasa"], "overlap org tags");
   const commercial = { providerName: "Firefly Aerospace", providerId: 265, agencies: [] };
-  assert.ok(isFirefly(commercial) && !isNASA(commercial), "commercial Firefly not NASA");
+  assert.ok(matchesOrg(commercial, "firefly") && !isNASA(commercial), "commercial Firefly not NASA");
   assert.deepEqual(orgTags(commercial), ["firefly"], "commercial org tags");
   console.log("ok  - NASA-on-Firefly overlap; commercial Firefly stays NASA-free");
 } catch (err) {

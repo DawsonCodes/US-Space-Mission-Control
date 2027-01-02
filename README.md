@@ -17,37 +17,48 @@ The startup sequence, before the title flies into the hero.
 ![The startup screen, with the product title mid-shimmer above a loading spinner](assets/screenshots/startup.png)
 
 Saved missions, soonest first. The coloured edge on each card is the
-organization flying it, split into a band each when two share a mission.
+provider flying it, split into a band each when two share a mission.
 
 ![The saved missions drawer, with four saved launches and their countdowns](assets/screenshots/saved-missions.png)
+
+Every provider with a launch coming up, grouped by country.
+
+![The full provider list, grouped by country, with a search box](assets/screenshots/providers.png)
 
 The layout on a phone.
 
 ![The dashboard on a narrow phone screen](assets/screenshots/mobile.png)
 
-## How the organizations work
+## Providers and countries
 
-Every launch Launch Library lists is on the dashboard, whoever flies it. Six
-organizations also have a tab and a count of their own. NASA is an agency;
-SpaceX, Blue Origin, Rocket Lab, ULA and Firefly are launch providers. Everyone
-else is under All launches, with the provider named on the card.
+Every launch Launch Library lists is on the dashboard, whoever flies it. The tabs
+and the overview tiles switch between providers and countries. They show the
+busiest few, and the button beside them opens the full list, grouped by country
+with a search box.
 
-A NASA payload usually flies on someone else's rocket, so it shows up under NASA
-and under the provider flying it. The counts overlap on purpose and will not add
-up to the total.
+A country means the home of the company or agency flying the rocket, not where it
+lifts off. Rocket Lab counts under the United States even when it launches from
+New Zealand.
+
+NASA is an agency rather than a launch company, and its payloads usually fly on
+someone else's rocket, so a NASA mission counts under NASA and under whoever
+flies it. The provider counts overlap on purpose and will not add up to the
+total. The country counts do.
 
 Some countries, China above all, announce most launches only days ahead. Their
 upcoming lists look shorter than they really are.
 
-Cards carry a coloured edge showing whose launch it is. When two organizations
-share a mission the edge splits into a band for each.
+Every provider has its own colour, used for its badge, its tile and the edge of
+its cards. When two organizations share a mission the edge splits into a band for
+each. Names, home countries and colours are listed in `js/providers.js`. A
+provider that is not listed there still appears, with a colour worked out from
+its id.
 
 ## Features
 
 Missions
 
-- Every upcoming launch worldwide, with tabs and clickable overview tiles for six
-  organizations
+- Every upcoming launch worldwide, browsable by provider or by country
 - A featured spotlight for the next mission matching your current view, with the
   three after it alongside
 - Dates shown only as precisely as they are known. A launch with a set time gets
@@ -63,7 +74,7 @@ Missions
 Finding things
 
 - Search across mission name, rocket, location, status, provider and agency
-- Filters for organization, mission type, flight type, date range, launch site
+- Filters for provider, country, mission type, flight type, date range, launch site
   and orbit
 - Sort by soonest, latest, name, launch probability or recently updated
 - Ten results at a time with Load more and Show all
@@ -79,7 +90,8 @@ Keeping things
 Presentation
 
 - Local, UTC or launch-site time
-- Customizable organization colours saved on your device
+- A colour for every provider, each of which can be changed and is saved on your
+  device
 - Animated starfield background and a numbered motion system, all of which
   honours `prefers-reduced-motion`
 - Responsive from phone to wide desktop
@@ -175,6 +187,26 @@ completed launches. Each time anyone flies the new launch enters the top
 and the oldest drops off, taking its stored weather with it, so the saved data
 cannot grow.
 
+## Launch history
+
+Every completed launch since Sputnik is being collected under `data/history/`,
+one file per year, for the history pages that are on the way. Nothing on the
+dashboard reads it yet.
+
+Each refresh files the newest launches it has already fetched, which costs
+nothing extra. Whatever is left of its seven requests goes to filling the gap
+between those and the oldest launches, a hundred at a time. About 7,700 launches
+take roughly two days of refreshes, and after that the history stays current by
+itself. If the schedule ever stops for a few weeks, the same step fills the hole.
+
+Launches are added and corrected but never removed, and `index.json` records how
+far the collection has got. To build it in one sitting instead, at a pace that
+stays inside Launch Library's limit:
+
+```bash
+node scripts/fetch-history.mjs
+```
+
 Launch images come from Launch Library 2. When there is none, a neutral
 placeholder is shown instead of stand-in artwork. See
 [`assets/images/ATTRIBUTION.md`](assets/images/ATTRIBUTION.md).
@@ -223,12 +255,14 @@ js/
   normalize.js        Launch normalization, shared with the workflow
   api.js              Snapshot loading, API fallback, paging, rate limiting
   organizations.js    Organization, mission type, orbit, site, status, outcome
+  providers.js        Every provider: name, home country and colour
+  provider-view.js    Tabs, overview tiles and the full provider list
   images.js           Launch-image resolver
   filters.js          Keyword, date, site, orbit and sorting pipeline
   calendar.js         Calendar file generation
   deeplink.js         Shareable mission links
   status-timer.js     How long a notification stays on screen
-  org-theme.js        Organization colours and saved customization
+  org-theme.js        Colours the reader has chosen
   customize.js        Colour customization panel
   search-hint.js      Typewriter search hint
   weather.js          Open-Meteo forecast and recorded conditions
@@ -239,9 +273,13 @@ js/
   main.js             Composition root, loading, events, wiring
 scripts/
   fetch-data.mjs      Builds data/*.json; run by the scheduled workflow
+  fetch-history.mjs   Collects every past launch in one sitting
+  history-store.mjs   Reads, fills and writes data/history/
+  launch-library.mjs  Counted, retried requests to Launch Library
 data/
   launches.json       Published upcoming launches, refreshed twice an hour
   previous.json       Published completed launches
+  history/            Every past launch collected so far, one file per year
 assets/screenshots/   README images
 tests/                Plain-Node suites, one per behaviour area
 .github/workflows/

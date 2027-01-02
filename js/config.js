@@ -23,12 +23,8 @@ export function toDevEndpoint(url) {
   return String(url).replace(LL2_BASE, LL2_DEV_BASE);
 }
 
-// Verified provider / agency IDs (see docs links in the PR description).
-export const SPACEX_PROVIDER_ID = 121;
-export const BLUE_ORIGIN_PROVIDER_ID = 141;
-export const ROCKET_LAB_PROVIDER_ID = 147;
-export const ULA_PROVIDER_ID = 124; // United Launch Alliance
-export const FIREFLY_PROVIDER_ID = 265; // Firefly Aerospace
+// NASA is matched as an agency as well as a provider. The providers themselves,
+// with their ids, are listed in providers.js.
 export const NASA_AGENCY_ID = 44;
 
 // ---- Snapshot (the normal source of data) --------------------------------
@@ -93,7 +89,8 @@ export const WORKFLOW_MAX_PAGES = 8;
 // rather than silently short.
 //
 // The completed-launch feed takes one request and is never paged, so six of the
-// seven are available to the upcoming feed. At 100 records a request that is up
+// seven are available to the upcoming feed. Whatever that leaves goes to filling
+// gaps in the launch history, which can always wait for the next run. At 100 records a request that is up
 // to 600 launches, against 495 worldwide when the feed was widened in v4.0.0. If
 // the schedule ever outgrows that, the furthest-out launches are the ones left
 // off, the run logs a warning and the page says its list is partial.
@@ -133,6 +130,20 @@ export const PREVIOUS_LIMIT = 20;
 export const API_PREVIOUS =
   `${LL2_PREVIOUS}?include_suborbital=true&mode=detailed` +
   `&limit=${PREVIOUS_LIMIT}&ordering=-net`;
+
+// Every completed launch back to 1957, one file per year, kept current by the
+// same workflow. See scripts/history-store.mjs for the layout.
+export const HISTORY_SCHEMA = 1;
+
+// Completed launches from a moment onward, oldest first. Ordered this way the
+// pages never shift underneath a slow collection, because anything new lands at
+// the far end.
+export function historyUrl(from) {
+  return (
+    `${LL2_PREVIOUS}?include_suborbital=true&mode=detailed&limit=${FEED_PAGE_SIZE}` +
+    `&ordering=net&net__gte=${from}`
+  );
+}
 
 // How long the previous-launch list stays fresh before the panel refetches.
 export const PREVIOUS_TTL_MS = 1000 * 60 * 30;
