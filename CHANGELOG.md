@@ -31,6 +31,18 @@ Launch history
 - New launches are added after they fly. Older ones are still being collected and
   appear by themselves
 
+Launch stats
+
+- New Stats page. Filter it by year, country, provider or rocket
+- Launches per year, split by country, provider or result. Point at a year for its
+  numbers and click to pick it
+- Success rate for every year
+- Rankings of the busiest providers, countries and rockets with their success rates.
+  Click a row to filter by it
+- Records, such as the busiest month and the most successes in a row
+- See launches opens the same filters on the History page
+- A success rate only says 100% when nothing failed, here and on the History page
+
 Search and filters
 
 - The typing in the search field no longer stops early now and then

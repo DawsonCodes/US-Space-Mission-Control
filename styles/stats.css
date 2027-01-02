@@ -1,0 +1,382 @@
+/* The stats page. The header and filter styles come from history.css and the others. */
+
+.stats-results {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+
+/* Nothing to add up until the list has loaded. */
+body.stats-page:not(.is-ready) .stats-results { visibility: hidden; }
+.stats-page.has-failed .stats-results,
+.stats-page.has-failed .toolbar { display: none; }
+
+.stats-page .empty-state[hidden] { display: none; }
+
+.stats-panel { padding: 20px; }
+.stats-panel .panel-head { margin-bottom: 14px; }
+
+.stats-panel h2 {
+  font-size: 1.2rem;
+  font-weight: 650;
+}
+
+/* Filters ----------------------------------------------------------------- */
+.stats-toolbar {
+  display: grid;
+  gap: 12px;
+}
+
+.stats-page .filter-bar { margin-top: 0; }
+.stats-page .toolbar-actions .btn { text-decoration: none; }
+
+@media (min-width: 600px) {
+  .stats-page .filter-bar { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+@media (min-width: 860px) {
+  .stats-toolbar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+}
+
+/* Countries / Providers / Results. The highlight is ANIM-34, a third as wide. */
+.segmented.is-three { grid-template-columns: repeat(3, 1fr); }
+.segmented.is-three::before { width: calc((100% - 6px) / 3); }
+.segmented.is-three:has(:nth-child(2)[aria-pressed="true"])::before { transform: translateX(100%); }
+.segmented.is-three:has(:nth-child(3)[aria-pressed="true"])::before { transform: translateX(200%); }
+
+/* Charts ------------------------------------------------------------------ */
+/* ANIM-40 is in js/charts.js, which draws every frame of it. */
+.chart {
+  position: relative;
+  min-width: 0;
+  touch-action: pan-y;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.chart svg {
+  display: block;
+  max-width: 100%;
+  overflow: visible;
+}
+
+@media (hover: hover) {
+  .chart svg { cursor: pointer; }
+}
+
+.chart-grid line { stroke: rgba(255, 255, 255, 0.07); }
+.chart-grid line.is-base { stroke: var(--line-strong); }
+
+.chart-grid text {
+  fill: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-part { fill: var(--mark); }
+
+.chart-line {
+  fill: none;
+  stroke: var(--mark);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+/* Years outside the picked ones, dimmed in place. */
+.chart-veil {
+  fill: #14161b;
+  opacity: 0.72;
+  pointer-events: none;
+}
+
+.chart-over {
+  fill: rgba(255, 255, 255, 0.07);
+  opacity: 0;
+}
+.chart-over.is-shown { opacity: 1; }
+
+.chart-dot {
+  fill: var(--accent);
+  stroke: #14161b;
+  stroke-width: 2;
+  opacity: 0;
+  pointer-events: none;
+}
+.chart-dot.is-shown { opacity: 1; }
+
+.chart-tip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background-color: var(--panel-solid);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  font-size: 0.84rem;
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--motion-fast) var(--ease-standard);
+}
+.chart-tip.is-shown { opacity: 1; }
+
+.chart-tip strong {
+  display: block;
+  font-weight: 650;
+}
+.chart-tip > span { color: var(--muted); }
+
+.chart-tip ul,
+.chart-legend {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+}
+
+.chart-tip ul { margin-top: 7px; }
+.chart-tip b {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.chart-tip i {
+  display: inline-block;
+  width: 10px;
+  height: 3px;
+  margin-right: 8px;
+  border-radius: 2px;
+  vertical-align: middle;
+}
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin-bottom: 8px;
+  font-size: 0.84rem;
+}
+
+.chart-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.chart-legend i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+/* Rankings ---------------------------------------------------------------- */
+.rank-grid {
+  display: grid;
+  gap: 18px;
+}
+/* One long list does not stretch the two beside it. */
+.rank-grid:has([aria-expanded="true"]) { align-items: start; }
+
+@media (min-width: 960px) {
+  .rank-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+.rank-panel { min-width: 0; }
+
+.rank-panel ol {
+  margin: 0 -8px;
+  padding: 0;
+  list-style: none;
+}
+
+.rank-head,
+.rank-row {
+  display: grid;
+  grid-template-columns: 1.4rem minmax(0, 1fr) 3.9rem 3.3rem;
+  column-gap: 6px;
+  align-items: baseline;
+  width: 100%;
+}
+
+.rank-head {
+  margin: 12px 0 4px;
+  color: var(--muted);
+  font-size: 0.76rem;
+  text-align: right;
+}
+.rank-head span:first-child { grid-column: 3; }
+
+.rank-row {
+  position: relative;
+  cursor: pointer;
+  padding: 8px;
+  border-radius: 10px;
+  background: transparent;
+  font-size: 0.92rem;
+  text-align: left;
+  transition: background-color var(--motion-fast) var(--ease-standard);
+}
+
+@media (hover: hover) {
+  .rank-row:hover { background-color: rgba(255, 255, 255, 0.045); }
+}
+
+.rank-row[aria-pressed="true"] { background-color: rgba(255, 255, 255, 0.09); }
+
+.rank-row:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.rank-place {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.rank-place,
+.rank-count,
+.rank-rate { font-variant-numeric: tabular-nums; }
+
+.rank-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rank-count {
+  font-weight: 600;
+  text-align: right;
+}
+
+.rank-rate {
+  color: var(--muted);
+  text-align: right;
+}
+
+.rank-bar {
+  grid-column: 2 / -1;
+  height: 5px;
+  margin-top: 6px;
+  border-radius: 3px;
+  background-color: rgba(255, 255, 255, 0.06);
+}
+
+.rank-bar i {
+  display: block;
+  min-width: 3px;
+  height: 100%;
+  border-radius: 3px;
+  background-color: var(--accent);
+  transform-origin: left;
+}
+
+.rank-note {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+.rank-panel .btn { margin-top: 12px; }
+
+/* Records ----------------------------------------------------------------- */
+.records {
+  display: grid;
+  gap: 20px 24px;
+  margin: 16px 0 0;
+}
+
+@media (min-width: 560px) {
+  .records { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (min-width: 960px) {
+  .records { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+.records dt {
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.records dd {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 3px 0 0;
+}
+
+.records strong {
+  font-size: 1.3rem;
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.records a { color: inherit; text-underline-offset: 3px; text-decoration-color: var(--line-strong); }
+.records a:hover { text-decoration-color: currentColor; }
+
+.records dd span {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+/* Table ------------------------------------------------------------------- */
+.year-table summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.year-table summary:focus-visible,
+.table-scroll:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+
+.table-scroll {
+  max-height: 460px;
+  margin-top: 16px;
+  overflow: auto;
+}
+
+.year-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.year-table :is(th, td) {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  font-weight: 400;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.year-table thead th {
+  position: sticky;
+  top: 0;
+  background-color: #16181e;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.year-table :is(th, td):first-child { text-align: left; }
+
+@media (max-width: 599px) {
+  .stats-panel { padding: 18px 16px; }
+  .stats-page .toolbar-actions { width: 100%; }
+  .stats-page .toolbar-actions .btn { flex: 1; width: auto; }
+  .segmented.is-three { width: 100%; }
+  .segmented.is-three button { padding-inline: 6px; }
+  .year-table :is(th, td) { padding-inline: 6px; }
+}

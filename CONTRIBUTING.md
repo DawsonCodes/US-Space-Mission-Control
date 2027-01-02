@@ -14,7 +14,7 @@ Bug fixes, documentation, accessibility work and new features are welcome.
 - Use relative paths such as `js/main.js`, never `/js/main.js`. The site is served
   from <https://dawsoncodes.github.io/Space-Mission-Control/>, so a leading slash
   points at the wrong place.
-- Keep `index.html` and `history.html` at the root of the repository.
+- Keep `index.html`, `history.html` and `stats.html` at the root of the repository.
 - The dashboard covers every launch provider in every country. Do not limit the
   feed to some of them.
 
@@ -55,13 +55,15 @@ phone, tablet and desktop widths.
 
 | Path | What it is |
 |---|---|
-| `index.html`, `history.html` | The two pages |
+| `index.html`, `history.html`, `stats.html` | The pages |
 | `styles/` | Base tokens, layout, components and breakpoints |
 | `js/main.js` | Loads data and connects everything |
 | `js/render.js` | Draws the dashboard |
 | `js/launch-view.js` | The parts of a launch both pages show, and the details of a past one |
 | `js/filters.js`, `js/filter-options.js`, `js/menu.js` | Search, filters and their menus |
 | `js/history-page.js`, `js/history-filters.js`, `js/history-data.js` | The history page |
+| `js/stats-page.js`, `js/stats-data.js`, `js/charts.js` | The stats page |
+| `js/history-ui.js` | What those two pages share |
 | `js/providers.js` | Provider names, home countries and colors |
 | `js/motion.js` | Movement between renders. See [ANIMATIONS.md](ANIMATIONS.md) |
 | `js/config.js` | Addresses, limits and timings |
@@ -71,11 +73,12 @@ phone, tablet and desktop widths.
 
 ## Launch data
 
-Launch Library allows about 15 requests an hour. `refresh-data.yml` is scheduled
-for 17 and 47 minutes past the hour, but GitHub only starts it about four times a day.
-A run uses at most seven requests, plus retries. While `data/history/` is collecting
-every launch since 1957, one run an hour also uses what is left of the allowance. Each year
-has a file with full details, and `all.json` is the short list the history page reads.
+Launch Library allows about 15 requests an hour. `refresh-data.yml` is scheduled for
+17 and 47 minutes past the hour, but GitHub only starts it about four times a day. A
+run uses at most seven requests, plus retries. While `data/history/` is collecting
+every launch since 1957, one run an hour also uses what is left of the allowance. Each
+year has a file with full details, and `all.json` is the short list the history and
+stats pages read.
 
 To fetch the data yourself:
 

@@ -205,7 +205,8 @@ await check("names from Launch Library are escaped", () => {
 });
 
 await check("the page reads published files only, and a year's file when it is needed", () => {
-  const reads = page.match(/fetch\(\w+/g).sort();
+  const shared = readFileSync("js/history-ui.js", "utf8");
+  const reads = (page + shared).match(/fetch\(\w+/g).sort();
   assert.deepEqual(reads, ["HISTORY_" + "LIST", "historyYearUrl"].map((name) => `fetch(${name}`));
   assert.ok(!/thespacedevs\.com\/2/.test(page + html));
   assert.ok(existsSync("data/history/all.json"));
@@ -229,12 +230,13 @@ await check("a link to a mission that has flown goes to its entry here", () => {
   assert.match(readFileSync("index.html", "utf8"), /<a class="more-menu-item" href="history\.html"[^>]*>Launch history<\/a>/);
 });
 
-await check("both pages link to each other and mark where you are", () => {
+await check("every page links to the others and marks where you are", () => {
   const home = readFileSync("index.html", "utf8");
-  for (const [name, source, current] of [["index.html", home, "\\./"], ["history.html", html, "history\\.html"]]) {
+  for (const [name, source, current] of [["index.html", home, "\\./"], ["history.html", html, "history\\.html"], ["stats.html", readFileSync("stats.html", "utf8"), "stats\\.html"]]) {
     const nav = /<nav class="site-nav"[\s\S]*?<\/nav>/.exec(source)[0];
     assert.match(nav, /href="\.\/"/, name);
     assert.match(nav, /href="history\.html"/, name);
+    assert.match(nav, /href="stats\.html"/, name);
     assert.match(nav, new RegExp(`href="${current}" aria-current="page"`), name);
   }
 });
