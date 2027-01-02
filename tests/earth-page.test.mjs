@@ -12,6 +12,7 @@ const { groupRows, launchCard, launchRows, launchWhen, miles, missionClock, mph,
 const { coordinates, placeName, seaName, unpackCountries } = await import("../js/places.js");
 const { placeOf } = await import("../js/globe-camera.js");
 const { unpackBorders } = await import("../js/globe.js");
+const { clearSky, coldness, SKY_HEIGHT, SKY_WIDTH } = await import("../js/clouds.js");
 const { globeLinkHtml } = await import("../js/launch-view.js");
 const html = readFileSync("earth.html", "utf8");
 const page = readFileSync("js/earth-page.js", "utf8");
@@ -193,6 +194,20 @@ check("countries and seas have their names", () => {
   assert.equal(seaName(-65, 0), "the Southern Ocean");
   for (const lat of [-90, -45, 0, 45, 90]) for (let lon = -180; lon <= 180; lon += 30) assert.ok(placeName(map, lat, lon));
   for (const name of map.names.slice(1)) assert.doesNotMatch(name, /\b(Is|Rep|Ter|Fr|Eq|Dem)\./, name);
+});
+
+check("cold ground is not taken for cloud", () => {
+  // The north is as bright as the clouds over the warm sea in the south.
+  const map = new Uint8Array(SKY_WIDTH * SKY_HEIGHT).map((_, i) => (i < (SKY_WIDTH * SKY_HEIGHT) / 2 ? 236 : 40));
+  const cloud = (SKY_HEIGHT - 12) * SKY_WIDTH + 60;
+  map[cloud] = 245;
+  const level = clearSky(map);
+  assert.equal(level.length, map.length);
+  const over = (i) => coldness(map[i]) - (level[i] / 255) * 4;
+  between(over(10 * SKY_WIDTH + 30), -0.1, 0.1, "frozen ground above its own level");
+  assert.ok(over(cloud) > 2, "the cloud is lost");
+  for (let x = 1; x < SKY_WIDTH; x += 1) assert.ok(Math.abs(level[x] - level[x - 1]) < 8, "a step shows");
+  assert.match(readFileSync("js/globe.js", "utf8"), /cold = -log\(1\.02 - /);
 });
 
 check("every map the globe asks for is there, and the first ones are small", () => {

@@ -34,6 +34,7 @@ in vec3 vAt;
 uniform sampler2D uDay;
 uniform sampler2D uLights;
 uniform sampler2D uClouds;
+uniform sampler2D uClearSky;
 uniform vec3 uSun;
 uniform vec3 uEye;
 uniform float uReady;
@@ -44,6 +45,13 @@ out vec4 color;
 vec3 tone(vec3 c) {
   c = c * (1.0 + c * 0.16) / (1.0 + c * 0.42);
   return pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
+}
+
+// How much cloud there is: what is colder than the ground around it. See js/clouds.js.
+float cloudAt(vec2 uv) {
+  float cold = -log(1.02 - texture(uClouds, uv).r);
+  float clear = texture(uClearSky, uv).r * 4.0;
+  return smoothstep(max(0.9, clear + 0.15), max(2.3, clear + 1.1), cold);
 }
 
 void main() {
@@ -71,10 +79,12 @@ void main() {
     vec3 east = normalize(vec3(-n.y, n.x, 0.0001));
     vec3 north = cross(n, east);
     vec2 away = vec2(dot(uSun, east) / max(0.2, length(n.xy)), -dot(uSun, north)) * vec2(0.5, 1.0) * 0.0016;
-    cloud = texture(uClouds, vUv).r;
-    float shade = texture(uClouds, vUv + away).r;
-    cloud = smoothstep(0.06, 0.95, cloud) * uCloudy;
-    shade = smoothstep(0.1, 0.95, shade) * uCloudy;
+    cloud = cloudAt(vUv);
+    float shade = cloudAt(vUv + away);
+    // The satellites that make the map sit above the equator and cannot see the poles.
+    float seen = (1.0 - smoothstep(0.82, 0.91, abs(n.z))) * uCloudy;
+    cloud *= seen;
+    shade *= seen;
     base *= 1.0 - 0.5 * shade * (1.0 - cloud);
   }
 
@@ -373,7 +383,21 @@ export function createGlobe(canvas) {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 255]));
     return texture;
   };
-  const textures = { day: blank(), lights: blank(), clouds: blank() };
+  const textures = { day: blank(), lights: blank(), clouds: blank(), clearSky: blank() };
+
+  // One byte for each point of a small grid.
+  function setGrid(name, bytes, width, height) {
+    const texture = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, width, height, 0, gl.RED, gl.UNSIGNED_BYTE, bytes);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.deleteTexture(textures[name]);
+    textures[name] = texture;
+  }
 
   function setTexture(name, image) {
     const texture = gl.createTexture();
@@ -606,6 +630,7 @@ export function createGlobe(canvas) {
     bind(0, u.uDay, textures.day);
     bind(1, u.uLights, textures.lights);
     bind(2, u.uClouds, textures.clouds);
+    bind(3, u.uClearSky, textures.clearSky);
     gl.uniform3fv(u.uSun, sun);
     gl.uniform3fv(u.uEye, view.eye);
     gl.uniform1f(u.uReady, scene.ready);
@@ -652,7 +677,7 @@ export function createGlobe(canvas) {
     gl.bindVertexArray(null);
   }
 
-  return { draw, resize, setTexture, setStars, setGroupStyles, setSatellites, satelliteAt, createLine, largest, context: gl };
+  return { draw, resize, setTexture, setGrid, setStars, setGroupStyles, setSatellites, satelliteAt, createLine, largest, context: gl };
 }
 
 // Borders as published: whole numbers, each line as steps from its first point.

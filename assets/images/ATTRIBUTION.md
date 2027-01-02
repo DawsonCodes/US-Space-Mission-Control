@@ -36,5 +36,6 @@ available under the Open Database License.
 | Satellite orbits and owners | [CelesTrak](https://celestrak.org/) |
 | Clouds | [Live Cloud Maps](https://github.com/matteason/live-cloud-maps) by Matt Eason. Contains modified EUMETSAT data |
 
-The clouds load from their own address when the page is opened. Everything else is in
+The clouds load from their own address when the page is opened, and
+`assets/screenshots/earth.jpg` shows them too. Everything else is in
 this repository. Licenses are in [assets/earth/LICENSES.md](../earth/LICENSES.md).
