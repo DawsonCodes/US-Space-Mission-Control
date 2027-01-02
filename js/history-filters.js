@@ -42,14 +42,16 @@ export const historyFilterCount = (choices) =>
 
 // ---- Menus -------------------------------------------------------------------
 
-// Each value that is left, with how many launches it has, most first.
+// Each value that is left, with how many launches it has and how many of those
+// succeeded, most first.
 function tally(launches, valuesOf) {
   const seen = new Map();
   for (const launch of launches) {
     for (const [value, label, extra] of valuesOf(launch)) {
+      if (!seen.has(value)) seen.set(value, { value, label, count: 0, success: 0, ...extra });
       const entry = seen.get(value);
-      if (entry) entry.count += 1;
-      else seen.set(value, { value, label, count: 1, ...extra });
+      entry.count += 1;
+      if (launch.result === "success") entry.success += 1;
     }
   }
   return [...seen.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));

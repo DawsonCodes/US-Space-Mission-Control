@@ -14,6 +14,7 @@ Live site: <https://dawsoncodes.github.io/Space-Mission-Control/>
 - Search, and filters for mission type, rocket, date, launch site, orbit and status
 - Launch history since 1957 with results, causes of failures and videos
 - History by year, country, provider, rocket and result
+- Stats with launches per year, success rates, rankings and records
 - Saved missions, calendar files and links to a mission
 - Works on phones, tablets and desktops
 

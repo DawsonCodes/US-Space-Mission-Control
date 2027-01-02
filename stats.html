@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Rocket launch statistics since 1957: launches per year, success rates, and the busiest providers, countries and rockets." />
+    <meta name="theme-color" content="#07090d" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Launch stats | Space Mission Control" />
+    <meta property="og:description" content="Rocket launch statistics since 1957: launches per year, success rates, and the busiest providers, countries and rockets." />
+    <meta property="og:url" content="https://dawsoncodes.github.io/Space-Mission-Control/stats.html" />
+    <meta property="og:image" content="https://dawsoncodes.github.io/Space-Mission-Control/assets/screenshots/dashboard.png" />
+    <title>Launch stats | Space Mission Control</title>
+    <link rel="icon" href="assets/favicon-32.png?v=4" type="image/png" sizes="32x32" />
+    <link rel="icon" href="favicon.svg?v=4" type="image/svg+xml" sizes="any" />
+    <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=4" />
+    <link rel="stylesheet" href="styles/base.css" />
+    <link rel="stylesheet" href="styles/layout.css" />
+    <link rel="stylesheet" href="styles/components.css" />
+    <link rel="stylesheet" href="styles/responsive.css" />
+    <link rel="stylesheet" href="styles/history.css" />
+    <link rel="stylesheet" href="styles/stats.css" />
+  </head>
+  <body class="stats-page">
+    <canvas id="starfield" aria-hidden="true"></canvas>
+
+    <div class="shell">
+      <nav class="site-nav" aria-label="Pages">
+        <a href="./">Upcoming</a>
+        <a href="history.html">History</a>
+        <a href="stats.html" aria-current="page">Stats</a>
+      </nav>
+
+      <header class="panel history-head">
+        <h1>Launch stats</h1>
+        <p class="history-intro">Launches per year, success rates and records since 1957.</p>
+        <p class="history-note" id="statsNote" hidden></p>
+
+        <div class="overview-stats" id="statsFigures"></div>
+
+        <div class="empty-state" id="statsError" hidden>
+          <h2>The stats didn't load</h2>
+          <p>Check your connection and try again.</p>
+          <button class="btn" type="button" data-retry>Try again</button>
+        </div>
+        <noscript><p class="panel-meta">This page needs JavaScript.</p></noscript>
+      </header>
+
+      <section class="toolbar panel" aria-label="Filters">
+        <div class="stats-toolbar">
+          <div class="filter-bar" id="filterBar" role="group" aria-label="Filters">
+            <div class="filter" data-filter="year">
+              <button class="filter-button" type="button" data-menu="year" aria-haspopup="listbox" aria-expanded="false">
+                <span class="filter-label">Year</span>
+                <span class="filter-value" data-value>All years</span>
+              </button>
+              <button class="filter-clear" type="button" data-clear-filter="year" aria-label="Clear the year filter" hidden>&times;</button>
+            </div>
+            <div class="filter" data-filter="country">
+              <button class="filter-button" type="button" data-menu="country" aria-haspopup="listbox" aria-expanded="false">
+                <span class="filter-label">Country</span>
+                <span class="filter-value" data-value>All countries</span>
+              </button>
+              <button class="filter-clear" type="button" data-clear-filter="country" aria-label="Clear the country filter" hidden>&times;</button>
+            </div>
+            <div class="filter" data-filter="provider">
+              <button class="filter-button" type="button" data-menu="provider" aria-haspopup="listbox" aria-expanded="false">
+                <span class="filter-label">Provider</span>
+                <span class="filter-value" data-value>All providers</span>
+              </button>
+              <button class="filter-clear" type="button" data-clear-filter="provider" aria-label="Clear the provider filter" hidden>&times;</button>
+            </div>
+            <div class="filter" data-filter="rocket">
+              <button class="filter-button" type="button" data-menu="rocket" aria-haspopup="listbox" aria-expanded="false">
+                <span class="filter-label">Rocket</span>
+                <span class="filter-value" data-value>All rockets</span>
+              </button>
+              <button class="filter-clear" type="button" data-clear-filter="rocket" aria-label="Clear the rocket filter" hidden>&times;</button>
+            </div>
+          </div>
+          <div class="toolbar-actions">
+            <button id="btnClearFilters" class="btn btn-ghost" type="button" aria-label="Reset filters" disabled>
+              <span>Reset</span> <span class="count-badge" id="filterCount" hidden></span>
+            </button>
+            <a id="seeLaunches" class="btn" href="history.html">See launches</a>
+          </div>
+        </div>
+      </section>
+
+      <main class="stats-results" id="statsResults">
+        <section class="panel stats-panel" aria-labelledby="yearsTitle">
+          <div class="panel-head">
+            <h2 id="yearsTitle">Launches per year</h2>
+            <div class="segmented is-three" id="splitSwitch" role="group" aria-label="Split each year by">
+              <button type="button" data-split="country" aria-pressed="true">Countries</button>
+              <button type="button" data-split="provider" aria-pressed="false">Providers</button>
+              <button type="button" data-split="result" aria-pressed="false">Results</button>
+            </div>
+          </div>
+          <ul class="chart-legend" id="yearsLegend"></ul>
+          <div class="chart" id="yearsChart" role="img"></div>
+        </section>
+
+        <section class="panel stats-panel" aria-labelledby="rateTitle">
+          <div class="panel-head">
+            <div>
+              <h2 id="rateTitle">Success rate</h2>
+              <p class="panel-meta">The share of each year's launches that succeeded. A partial failure does not count.</p>
+            </div>
+          </div>
+          <div class="chart" id="rateChart" role="img"></div>
+        </section>
+
+        <div class="rank-grid">
+          <section class="panel stats-panel rank-panel" data-ranking="provider" aria-labelledby="providerTitle">
+            <h2 id="providerTitle">Busiest providers</h2>
+            <div class="rank-head" aria-hidden="true"><span>Launches</span><span>Success</span></div>
+            <ol></ol>
+            <p class="rank-note">NASA missions also count under the provider flying them.</p>
+            <button class="btn btn-ghost" type="button" data-more aria-expanded="false" hidden>Show all</button>
+          </section>
+          <section class="panel stats-panel rank-panel" data-ranking="country" aria-labelledby="countryTitle">
+            <h2 id="countryTitle">Busiest countries</h2>
+            <div class="rank-head" aria-hidden="true"><span>Launches</span><span>Success</span></div>
+            <ol></ol>
+            <button class="btn btn-ghost" type="button" data-more aria-expanded="false" hidden>Show all</button>
+          </section>
+          <section class="panel stats-panel rank-panel" data-ranking="rocket" aria-labelledby="rocketTitle">
+            <h2 id="rocketTitle">Busiest rockets</h2>
+            <div class="rank-head" aria-hidden="true"><span>Launches</span><span>Success</span></div>
+            <ol></ol>
+            <button class="btn btn-ghost" type="button" data-more aria-expanded="false" hidden>Show all</button>
+          </section>
+        </div>
+
+        <section class="panel stats-panel" id="recordsPanel" aria-labelledby="recordsTitle">
+          <h2 id="recordsTitle">Records</h2>
+          <dl class="records" id="recordsList"></dl>
+        </section>
+
+        <details class="panel stats-panel year-table">
+          <summary>Every year in numbers</summary>
+          <div class="table-scroll" tabindex="0" role="region" aria-label="Every year in numbers">
+            <table>
+              <thead>
+                <tr><th scope="col">Year</th><th scope="col">Launches</th><th scope="col">Successful</th><th scope="col">Partial</th><th scope="col">Failed</th><th scope="col">Success</th></tr>
+              </thead>
+              <tbody id="yearsTable"></tbody>
+            </table>
+          </div>
+        </details>
+      </main>
+
+      <footer class="footer">
+        <div class="footer-main">
+          <strong class="footer-title">Space Mission Control</strong>
+          <span>Built by <a href="https://github.com/DawsonCodes" target="_blank" rel="noopener">DawsonCodes</a></span>
+          <span class="footer-sources">
+            Data from
+            <a href="https://thespacedevs.com/llapi" target="_blank" rel="noopener">Launch Library 2</a>.
+          </span>
+          <nav class="footer-links" aria-label="Project links">
+            <a href="https://github.com/DawsonCodes/Space-Mission-Control" target="_blank" rel="noopener">GitHub</a>
+            <span aria-hidden="true">•</span>
+            <a href="https://github.com/DawsonCodes/Space-Mission-Control/releases" target="_blank" rel="noopener">Releases</a>
+            <span aria-hidden="true">•</span>
+            <a href="CHANGELOG.md" target="_blank" rel="noopener">Changelog</a>
+            <span aria-hidden="true">•</span>
+            <a href="LICENSE" target="_blank" rel="noopener">MIT License</a>
+            <span aria-hidden="true">•</span>
+            <a href="CONTRIBUTING.md" target="_blank" rel="noopener">Contributing</a>
+          </nav>
+          <span class="footer-copy">© 2026 DawsonCodes</span>
+        </div>
+        <span class="footer-meta">Dates are in UTC. Suborbital launches are included.</span>
+      </footer>
+    </div>
+
+    <div id="menuScrim" class="menu-scrim" hidden></div>
+    <div id="menu" class="menu" hidden></div>
+
+    <script type="module" src="js/stats-page.js"></script>
+  </body>
+</html>

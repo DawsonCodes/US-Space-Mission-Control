@@ -1,20 +1,21 @@
 // The history page: loads the launches, draws the years, the list, the filters and
 // the details of one launch, and keeps the address in step with them.
 
-import { HISTORY_LIST, historyYearUrl } from "./config.js";
+import { historyYearUrl } from "./config.js";
 import { escapeHtml } from "./utils.js";
 import { netPeriodLabel, netPrecisionKind } from "./net-precision.js";
 import { OUTCOME_LABELS, outcomeBadgeClass } from "./organizations.js";
 import { orgColor } from "./providers.js";
 import { applyOrgColors } from "./org-theme.js";
-import { glide, replay, rollNumber } from "./motion.js";
+import { glide } from "./motion.js";
 import { setupMenus } from "./menu.js";
 import { closeOverlay, isOverlayOpen, openOverlay } from "./modal.js";
 import { setupImageFallback } from "./images.js";
 import { buildPastLaunch, buildWeatherHtml, hasRecordedWeather } from "./launch-view.js";
 import { getRecordedWeatherForLaunch } from "./weather.js";
 import { setupStarfield } from "./starfield.js";
-import { launchKey, unpackHistory } from "./history-data.js";
+import { launchCount, launchKey, monthFormat, number, providerLabel, successRate } from "./history-data.js";
+import { drawFigures, drawFilters, loadHistory } from "./history-ui.js";
 import {
   emptyChoices,
   filterHistory,
@@ -58,22 +59,10 @@ let visible = STEP;
 
 const DAY = { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" };
 const dayFormat = new Intl.DateTimeFormat("en-US", DAY);
-const monthFormat = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
-const number = new Intl.NumberFormat("en-US");
-
-const plural = (n, one, many) => `${number.format(n)} ${n === 1 ? one : many}`;
-const launchCount = (n) => plural(n, "launch", "launches");
 
 function launchDate(launch) {
   const kind = netPrecisionKind(launch);
   return kind === "time" || kind === "day" ? dayFormat.format(launch.time) : netPeriodLabel(launch);
-}
-
-// The abbreviation Launch Library gives an organization that closed decades ago
-// means little now, so its name is written out where it fits.
-function providerLabel(provider) {
-  if (!provider) return "Provider not listed";
-  return provider.key.startsWith("p-") && provider.full.length <= 34 ? provider.full : provider.name;
 }
 
 // ---- Years -------------------------------------------------------------------
@@ -198,30 +187,15 @@ function renderFigures(found) {
   const countries = new Set(found.map((l) => l.country).filter((c) => c && c !== "EU")).size;
   const figures = [
     [found.length, found.length === 1 ? "Launch" : "Launches"],
-    [found.length ? Math.round((success / found.length) * 100) : 0, "Successful", "%"],
+    [successRate(success, found.length), "Successful", "%"],
     [providers, providers === 1 ? "Provider" : "Providers"],
     [countries, countries === 1 ? "Country" : "Countries"]
   ];
-  const before = Array.from(els.figures.querySelectorAll("b"), (b) => Number(b.textContent.replace(/,/g, "")));
-  els.figures.innerHTML = figures
-    .map(([value, label, unit = ""]) => `<div class="overview-stat"><strong><b>${number.format(value)}</b>${unit}</strong><span>${label}</span></div>`)
-    .join("");
-  els.figures.querySelectorAll("b").forEach((b, i) => rollNumber(b, before[i] ?? 0, figures[i][0]));
+  drawFigures(els.figures, figures);
 }
 
 function renderFilters() {
-  for (const key of HISTORY_FILTERS) {
-    const filter = els.filters.querySelector(`[data-filter="${key}"]`);
-    const value = filter.querySelector("[data-value]");
-    const text = historyLabel(key, history.launches, choices);
-    const active = choices[key] !== "all";
-    if (value.textContent !== text) {
-      value.textContent = text;
-      replay(value, "is-changed", 400);
-    }
-    filter.classList.toggle("is-set", active);
-    filter.querySelector("[data-clear-filter]").hidden = !active;
-  }
+  drawFilters(els.filters, HISTORY_FILTERS, history.launches, choices);
   const sort = document.querySelector('[data-menu="sort"]');
   const label = historyLabel("sort", history.launches, choices);
   sort.querySelector("[data-value]").textContent = label;
@@ -409,9 +383,7 @@ function describe() {
 async function load() {
   els.list.setAttribute("aria-busy", "true");
   try {
-    const response = await fetch(HISTORY_LIST, { cache: "no-cache" });
-    if (!response.ok) throw new Error(`History request failed: ${response.status}`);
-    history = unpackHistory(await response.json());
+    history = await loadHistory();
     choices = fromQuery(window.location.search, history.launches);
     els.search.value = choices.search;
     describe();

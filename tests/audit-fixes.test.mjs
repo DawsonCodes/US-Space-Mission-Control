@@ -93,7 +93,7 @@ check("a hostile URL injects no event handler into the details view", () => {
 });
 
 check("every URL sink in the markup builders is escaped", () => {
-  const src = ["js/render.js", "js/launch-view.js", "js/history-page.js"].map((f) => readFileSync(f, "utf8")).join("\n").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+  const src = ["js/render.js", "js/launch-view.js", "js/history-page.js", "js/stats-page.js"].map((f) => readFileSync(f, "utf8")).join("\n").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
   const sinks = src.match(/(?:href|src)="\$\{[^}]*\}"/g) || [];
   for (const sink of sinks) {
     assert.ok(/escapeHtml\(/.test(sink), `unescaped URL sink: ${sink}`);

@@ -16,8 +16,9 @@ that runs it, so searching for `ANIM-10` finds both.
 - `prefers-reduced-motion` turns all of it off. State still changes, at once.
 
 Movement between two renders, such as a card sliding to a new place in the list,
-is in `js/motion.js`. Everything else is in `styles/components.css`, or in
-`styles/history.css` for the history page.
+is in `js/motion.js`, and the charts on the stats page are in `js/charts.js`.
+Everything else is in `styles/components.css`, or in `styles/history.css` for the
+history page.
 
 ## Catalog
 
@@ -59,6 +60,7 @@ is in `js/motion.js`. Everything else is in `styles/components.css`, or in
 | ANIM-36 | Filter count pops | The count changes |
 | ANIM-37 | Photo fades in | It finishes loading |
 | ANIM-39 | Year bars grow and shrink to their new height | The history page loads, or a filter changes |
+| ANIM-40 | Columns and the line move to their new values, one year after another | The stats page loads, or a filter or split changes |
 
 ANIM-23, ANIM-30 and ANIM-38 are no longer used.
 

@@ -28,6 +28,7 @@ if (!globalThis.document) {
     querySelector: () => null,
     querySelectorAll: () => [],
     createElement: () => makeEl(),
+    createElementNS: () => makeEl(),
     createDocumentFragment: () => makeEl(),
     addEventListener() {},
     removeEventListener() {},
@@ -35,6 +36,8 @@ if (!globalThis.document) {
     get body() { return makeEl(); }
   };
 }
+
+globalThis.ResizeObserver ||= class { observe() {} disconnect() {} };
 
 if (!globalThis.window) {
   globalThis.window = {

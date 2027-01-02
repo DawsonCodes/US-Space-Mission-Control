@@ -102,6 +102,25 @@ export function rocketLine(rocket, family = "") {
   return words ? words[0] : name;
 }
 
+// ---- Words ---------------------------------------------------------------------
+
+export const number = new Intl.NumberFormat("en-US");
+export const monthFormat = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+export const launchCount = (n) => `${number.format(n)} ${n === 1 ? "launch" : "launches"}`;
+
+// The abbreviation Launch Library gives an organization that closed decades ago
+// means little now, so its name is written out where it fits.
+export function providerLabel(provider) {
+  if (!provider) return "Provider not listed";
+  return provider.key.startsWith("p-") && provider.full.length <= 34 ? provider.full : provider.name;
+}
+
+// A whole percentage that only says 100 when nothing failed, and 0 when nothing worked.
+export function successRate(success, count) {
+  if (!count || !success) return 0;
+  return success === count ? 100 : Math.min(99, Math.max(1, Math.round((success / count) * 100)));
+}
+
 // ---- Unpacking ---------------------------------------------------------------
 
 const slug = (text) =>

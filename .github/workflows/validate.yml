@@ -56,6 +56,9 @@ jobs:
       - name: History page (list file, filters, years, links)
         run: node tests/history-page.test.mjs
 
+      - name: Stats page
+        run: node tests/stats.test.mjs
+
       - name: Calendar (.ics) tests
         run: node tests/calendar.test.mjs
 

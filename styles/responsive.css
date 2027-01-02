@@ -133,6 +133,12 @@ body {
   }
 }
 
+/* Three pages and the More menu on one line. */
+@media (max-width: 380px) {
+  .site-nav a,
+  .more-menu > summary { padding-inline: 9px; font-size: 0.9rem; }
+}
+
 @media (max-width: 360px) {
   .toolbar-actions > .btn { padding-inline: 7px; font-size: 0.86rem; }
 }

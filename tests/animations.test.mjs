@@ -127,7 +127,7 @@ check("countdown parts handle passed and invalid dates", () => {
 });
 
 // ---------- documented catalog --------------------------------------------
-const css = readFileSync("styles/components.css", "utf8") + readFileSync("styles/base.css", "utf8") + readFileSync("styles/history.css", "utf8");
+const css = readFileSync("styles/components.css", "utf8") + readFileSync("styles/base.css", "utf8") + readFileSync("styles/history.css", "utf8") + readFileSync("styles/stats.css", "utf8");
 const doc = readFileSync("ANIMATIONS.md", "utf8");
 
 check("every animation in the catalog is documented in ANIMATIONS.md", () => {
